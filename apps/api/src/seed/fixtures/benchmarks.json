@@ -1,0 +1,65 @@
+[
+  {
+    "metric": "Net Production per Exam",
+    "ourValue": 538,
+    "peerMedian": 610,
+    "topQuartile": 695,
+    "unit": "currency",
+    "sampleSize": 42,
+    "direction": "higher-better"
+  },
+  {
+    "metric": "Overhead % of Collections",
+    "ourValue": 64,
+    "peerMedian": 59,
+    "topQuartile": 55,
+    "unit": "percent",
+    "sampleSize": 42,
+    "direction": "lower-better"
+  },
+  {
+    "metric": "Collection Rate",
+    "ourValue": 96.8,
+    "peerMedian": 97.1,
+    "topQuartile": 98.4,
+    "unit": "percent",
+    "sampleSize": 42,
+    "direction": "higher-better"
+  },
+  {
+    "metric": "Hygiene Reappointment Rate",
+    "ourValue": 68,
+    "peerMedian": 79,
+    "topQuartile": 86,
+    "unit": "percent",
+    "sampleSize": 42,
+    "direction": "higher-better"
+  },
+  {
+    "metric": "Schedule Utilization",
+    "ourValue": 82,
+    "peerMedian": 85,
+    "topQuartile": 91,
+    "unit": "percent",
+    "sampleSize": 42,
+    "direction": "higher-better"
+  },
+  {
+    "metric": "Case Acceptance Rate",
+    "ourValue": 61,
+    "peerMedian": 68,
+    "topQuartile": 78,
+    "unit": "percent",
+    "sampleSize": 42,
+    "direction": "higher-better"
+  },
+  {
+    "metric": "AR > 90 days (% of total AR)",
+    "ourValue": 17.4,
+    "peerMedian": 8.5,
+    "topQuartile": 4.2,
+    "unit": "percent",
+    "sampleSize": 42,
+    "direction": "lower-better"
+  }
+]

@@ -1,0 +1,1 @@
+Phase 4 gate: web app uses /api/agent/run SSE; sessions persist; approvals reload-safe.

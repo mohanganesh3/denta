@@ -1,0 +1,26 @@
+[
+  {
+    "providerId": "dr-patel",
+    "date": "May 16, 2026 (tomorrow)",
+    "startTime": "2:00 PM",
+    "endTime": "4:00 PM",
+    "chairMinutes": 120,
+    "reason": "Two restorative slots opened — earlier cancellations"
+  },
+  {
+    "providerId": "dr-patel",
+    "date": "May 18, 2026",
+    "startTime": "10:00 AM",
+    "endTime": "11:30 AM",
+    "chairMinutes": 90,
+    "reason": "Unfilled slot — treatment-plan capacity"
+  },
+  {
+    "providerId": "hyg-torres",
+    "date": "May 16, 2026 (tomorrow)",
+    "startTime": "3:00 PM",
+    "endTime": "4:00 PM",
+    "chairMinutes": 60,
+    "reason": "Hygiene reappointment no-show"
+  }
+]

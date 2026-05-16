@@ -1,0 +1,94 @@
+{
+  "audit": [
+    {
+      "page": "Overview",
+      "checks": {
+        "Today's work queue": false,
+        "$142,380": true,
+        "$138,200": true,
+        "Moneyball": true
+      },
+      "hiddenCount": 0
+    },
+    {
+      "page": "Claims",
+      "checks": {
+        "Claim run": false,
+        "147 claims processed": true,
+        "Daily claim activity": true,
+        "Flagged · requires attention": true
+      },
+      "hiddenCount": 0
+    },
+    {
+      "page": "Schedule",
+      "checks": {
+        "Recovery run": false,
+        "Cancellation tomorrow": true,
+        "Personalized SMS ready": true
+      },
+      "hiddenCount": 0
+    },
+    {
+      "page": "Phone",
+      "checks": {
+        "Call handling rules": false,
+        "Today's calls": true,
+        "Outbound dialed": false
+      },
+      "hiddenCount": 0
+    },
+    {
+      "page": "Payroll",
+      "checks": {
+        "Payroll run": false,
+        "Pay lines · 6 entries": true,
+        "$55,906.55": false,
+        "39.3%": true
+      },
+      "hiddenCount": 0
+    },
+    {
+      "page": "Inventory",
+      "checks": {
+        "Reorder run": false,
+        "Tomorrow's expected consumption": true,
+        "Below par": false
+      },
+      "hiddenCount": 0
+    },
+    {
+      "page": "Reports",
+      "checks": {
+        "Close run": false,
+        "Revenue reconciliation": true,
+        "$119,840": true,
+        "P&L": true
+      },
+      "hiddenCount": 0
+    }
+  ],
+  "cmdKOpen": true,
+  "escapeClosed": true,
+  "morningOk": false,
+  "claimApprovalCount": 3,
+  "guardrailOk": false,
+  "scheduleQueueButtonFound": true,
+  "callFeedCount": 0,
+  "transcriptStreaming": true,
+  "payrollExpanded": true,
+  "payrollQueued": true,
+  "inventoryApproveButtonFound": true,
+  "inventoryQueued": true,
+  "reportsQueued": true,
+  "proactiveOk": true,
+  "consoleErrors": [],
+  "screenshots": [
+    "qa-screenshots/verified-overview.png",
+    "qa-screenshots/verified-claims.png",
+    "qa-screenshots/verified-payroll.png",
+    "qa-screenshots/verified-reports.png",
+    "qa-screenshots/verified-chat-approval.png",
+    "qa-screenshots/verified-proactive-toast.png"
+  ]
+}

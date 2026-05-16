@@ -1,0 +1,51 @@
+[
+  {
+    "id": "clm-8841",
+    "patientDisplay": "Martinez, J.",
+    "patientFirstName": "Jordan",
+    "cdtCode": "D2740",
+    "cdtDescription": "Crown — porcelain/ceramic",
+    "carrier": "Delta Dental PPO",
+    "amount": 2450,
+    "daysOutstanding": 72,
+    "submittedOn": "Mar 2, 2026",
+    "missing": [
+      "Pre-authorization documentation",
+      "Periapical radiograph",
+      "Narrative of medical necessity"
+    ],
+    "draftAppealLetter": "To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8841 · Patient J. Martinez · DOS 03/02/2026\n\nPlease reconsider the above claim for CDT D2740 (porcelain crown, tooth #14). This resubmission includes the pre-authorization documentation originally transmitted on 02/18/2026 (confirmation #PA-44219), a current periapical radiograph, and a clinical narrative documenting medical necessity per the patient's treatment plan dated 02/11/2026.\n\nThe provider reviewed the tooth's restorative history (prior MOD amalgam, 2019) and concluded a full-coverage restoration was indicated to preserve remaining structure. We respectfully request processing per the patient's contracted benefit schedule.\n\nThank you,\nBilling Team · Riverside Dental Group"
+  },
+  {
+    "id": "clm-8856",
+    "patientDisplay": "Thompson, R.",
+    "patientFirstName": "Rachel",
+    "cdtCode": "D2740",
+    "cdtDescription": "Crown — porcelain/ceramic",
+    "carrier": "Delta Dental PPO",
+    "amount": 1340,
+    "daysOutstanding": 69,
+    "submittedOn": "Mar 5, 2026",
+    "missing": [
+      "Pre-authorization documentation",
+      "Narrative of medical necessity"
+    ],
+    "draftAppealLetter": "To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8856 · Patient R. Thompson · DOS 03/05/2026\n\nPlease reconsider the above claim for CDT D2740 (porcelain crown, tooth #19). Attached is the pre-authorization documentation (confirmation #PA-44231) and a clinical narrative supporting medical necessity. The patient presented with a fractured lingual cusp and a failing DO composite; full-coverage restoration was the conservative next step.\n\nThank you,\nBilling Team · Riverside Dental Group"
+  },
+  {
+    "id": "clm-8878",
+    "patientDisplay": "Williams, K.",
+    "patientFirstName": "Kai",
+    "cdtCode": "D2740",
+    "cdtDescription": "Crown — porcelain/ceramic",
+    "carrier": "Delta Dental PPO",
+    "amount": 1100,
+    "daysOutstanding": 67,
+    "submittedOn": "Mar 7, 2026",
+    "missing": [
+      "Pre-authorization documentation",
+      "Periapical radiograph"
+    ],
+    "draftAppealLetter": "To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8878 · Patient K. Williams · DOS 03/07/2026\n\nPlease reconsider the above claim for CDT D2740 (porcelain crown, tooth #30). Attached is the pre-authorization documentation (confirmation #PA-44258) and the current periapical radiograph, together with treatment plan notes indicating cuspal fracture with existing large amalgam.\n\nThank you,\nBilling Team · Riverside Dental Group"
+  }
+]

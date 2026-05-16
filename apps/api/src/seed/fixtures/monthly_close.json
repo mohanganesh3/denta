@@ -1,0 +1,148 @@
+{
+  "month": "May 2026",
+  "status": "draft",
+  "reconciliationSteps": [
+    {
+      "label": "Gross Production",
+      "amount": 142380,
+      "cumulative": 142380
+    },
+    {
+      "label": "Contractual write-offs",
+      "amount": -18440,
+      "cumulative": 123940
+    },
+    {
+      "label": "Accounts Receivable shift",
+      "amount": -4100,
+      "cumulative": 119840
+    },
+    {
+      "label": "Net Collections",
+      "amount": 0,
+      "cumulative": 119840
+    }
+  ],
+  "pnl": [
+    {
+      "category": "revenue",
+      "label": "Net Collections",
+      "amount": 119840,
+      "pctOfRevenue": 100,
+      "source": "QuickBooks"
+    },
+    {
+      "category": "expense",
+      "label": "Clinical Payroll · Doctors",
+      "amount": 29116,
+      "pctOfRevenue": 24.3,
+      "source": "Gusto"
+    },
+    {
+      "category": "expense",
+      "label": "Clinical Payroll · Hygienists",
+      "amount": 17590,
+      "pctOfRevenue": 14.7,
+      "source": "Gusto"
+    },
+    {
+      "category": "expense",
+      "label": "Admin Payroll",
+      "amount": 9200,
+      "pctOfRevenue": 7.7,
+      "source": "Gusto"
+    },
+    {
+      "category": "expense",
+      "label": "Payroll Taxes & Benefits",
+      "amount": 5600,
+      "pctOfRevenue": 4.7,
+      "source": "Gusto"
+    },
+    {
+      "category": "expense",
+      "label": "Dental Supplies · COGS",
+      "amount": 9100,
+      "pctOfRevenue": 7.6,
+      "source": "QuickBooks"
+    },
+    {
+      "category": "expense",
+      "label": "Lab Fees",
+      "amount": 7840,
+      "pctOfRevenue": 6.5,
+      "source": "QuickBooks"
+    },
+    {
+      "category": "expense",
+      "label": "Rent & Utilities",
+      "amount": 8500,
+      "pctOfRevenue": 7.1,
+      "source": "QuickBooks"
+    },
+    {
+      "category": "expense",
+      "label": "Marketing",
+      "amount": 2400,
+      "pctOfRevenue": 2,
+      "source": "QuickBooks"
+    },
+    {
+      "category": "expense",
+      "label": "Software",
+      "amount": 890,
+      "pctOfRevenue": 0.7,
+      "source": "QuickBooks"
+    },
+    {
+      "category": "expense",
+      "label": "Other Overhead",
+      "amount": 3200,
+      "pctOfRevenue": 2.7,
+      "source": "QuickBooks"
+    }
+  ],
+  "netIncome": 26404,
+  "netIncomePctOfRevenue": 22,
+  "benchmarkRangeLow": 20,
+  "benchmarkRangeHigh": 25,
+  "arSnapshot": [
+    {
+      "bucket": "0–30",
+      "insurance": 18400,
+      "patient": 3200
+    },
+    {
+      "bucket": "31–60",
+      "insurance": 7200,
+      "patient": 1800
+    },
+    {
+      "bucket": "61–90",
+      "insurance": 3100,
+      "patient": 640
+    },
+    {
+      "bucket": "90+",
+      "insurance": 6160,
+      "patient": 480
+    }
+  ],
+  "writeOffs": [
+    {
+      "label": "PPO contractual",
+      "amount": 18440,
+      "isNormal": true
+    },
+    {
+      "label": "Courtesy adjustments (employee)",
+      "amount": 240,
+      "isNormal": true
+    },
+    {
+      "label": "Bad debt",
+      "amount": 0,
+      "isNormal": true
+    }
+  ]
+}

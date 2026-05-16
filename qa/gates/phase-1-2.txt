@@ -1,0 +1,1 @@
+Phase 1-2 gate: API healthy at /api/health. Seed loaded 35 tables. autoPosted IDs stable across reseeds.

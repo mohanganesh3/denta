@@ -1,0 +1,20 @@
+[
+  {
+    "source": "Dentrix",
+    "label": "Clinical",
+    "lastSyncMinutesAgo": 2,
+    "status": "healthy"
+  },
+  {
+    "source": "QuickBooks",
+    "label": "Accounting",
+    "lastSyncMinutesAgo": 1,
+    "status": "healthy"
+  },
+  {
+    "source": "Gusto",
+    "label": "Payroll",
+    "lastSyncMinutesAgo": 5,
+    "status": "healthy"
+  }
+]

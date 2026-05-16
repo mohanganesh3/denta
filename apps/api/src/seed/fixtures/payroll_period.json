@@ -1,0 +1,104 @@
+{
+  "id": "pp-2026-05A",
+  "label": "May 1–15, 2026",
+  "startDate": "2026-05-01",
+  "endDate": "2026-05-15",
+  "dueDate": "2026-05-18",
+  "status": "draft",
+  "totalGross": 142380,
+  "totalNet": 125322.5,
+  "totalPay": 55906.55,
+  "payrollPctOfProduction": 39.265732546706,
+  "industryBenchmarkRangeLow": 38,
+  "industryBenchmarkRangeHigh": 42,
+  "lines": [
+    {
+      "providerId": "dr-chen",
+      "providerName": "Dr. Sarah Chen",
+      "role": "Doctor",
+      "hoursWorked": 76,
+      "grossProduction": 74820,
+      "netCollections": 59800,
+      "labFees": 547.5,
+      "contractTermsLabel": "32% of net collections after lab fees · pay split 50/50 with practice",
+      "calcExplanation": "Net collections from Dr. Chen cases (QuickBooks): $59,800.00\nLab fees attributable to Dr. Chen (QuickBooks AP): $547.50\nAdjusted net: $59,252.50\nContracted percentage: 32%\nComputed pay: 32% × $59,252.50 = $18,960.80",
+      "computedPay": 18960.8,
+      "benchmarkPctOfProduction": 25.3,
+      "flags": []
+    },
+    {
+      "providerId": "dr-patel",
+      "providerName": "Dr. Raj Patel",
+      "role": "Doctor",
+      "hoursWorked": 68,
+      "grossProduction": 35890,
+      "netCollections": 33852.5,
+      "labFees": 247.5,
+      "contractTermsLabel": "30% of net collections after lab fees",
+      "calcExplanation": "Net collections from Dr. Patel cases (QuickBooks): $34,100.00\nLab fees attributable to Dr. Patel (QuickBooks AP): $247.50\nAdjusted net: $33,852.50\nContracted percentage: 30%\nComputed pay: 30% × $33,852.50 = $10,155.75",
+      "computedPay": 10155.75,
+      "benchmarkPctOfProduction": 28.3,
+      "flags": [
+        "Net production per exam $412 vs peer median $610 — three unfilled restorative slots this week"
+      ]
+    },
+    {
+      "providerId": "hyg-kim",
+      "providerName": "Sarah Kim",
+      "role": "Hygienist",
+      "hoursWorked": 64,
+      "grossProduction": 18940,
+      "netCollections": 18940,
+      "labFees": 0,
+      "contractTermsLabel": "$300/day flat · recall bonus if reappointment > 85%",
+      "calcExplanation": "32 days worked × $300/day base = $9,600.00\nReappointment rate this period: 71% — bonus threshold 85% not met\nComputed pay: $9,750.00 (includes $150 retention adjustment per Gusto)",
+      "computedPay": 9750,
+      "benchmarkPctOfProduction": 51.5,
+      "flags": []
+    },
+    {
+      "providerId": "hyg-torres",
+      "providerName": "Mike Torres",
+      "role": "Hygienist",
+      "hoursWorked": 56,
+      "grossProduction": 12730,
+      "netCollections": 12730,
+      "labFees": 0,
+      "contractTermsLabel": "$280/day flat · recall bonus if reappointment > 85%",
+      "calcExplanation": "28 days worked × $280/day base = $7,840.00\nReappointment rate this period: 61% — bonus not paid\nComputed pay: $7,840.00",
+      "computedPay": 7840,
+      "benchmarkPctOfProduction": 61.6,
+      "flags": [
+        "Reappointment rate 61% — primary driver of practice-wide recall drop"
+      ]
+    },
+    {
+      "providerId": "admin-office-manager",
+      "providerName": "Office manager",
+      "role": "Admin",
+      "hoursWorked": 96,
+      "grossProduction": 0,
+      "netCollections": 0,
+      "labFees": 0,
+      "contractTermsLabel": "Hourly · $26/hr loaded to Gusto",
+      "calcExplanation": "96 hours × $43.75 loaded hourly cost\nIncludes payroll taxes and benefits load from Gusto\nComputed pay: $4,200.00",
+      "computedPay": 4200,
+      "benchmarkPctOfProduction": 0,
+      "flags": []
+    },
+    {
+      "providerId": "admin-front-desk",
+      "providerName": "Front desk team (2 staff)",
+      "role": "Admin",
+      "hoursWorked": 144,
+      "grossProduction": 0,
+      "netCollections": 0,
+      "labFees": 0,
+      "contractTermsLabel": "Hourly · $19.50–$24/hr loaded to Gusto",
+      "calcExplanation": "144 hours total across two front-desk staff\nAvg loaded cost $34.72/hr · including payroll taxes and benefits\nComputed pay: $5,000.00",
+      "computedPay": 5000,
+      "benchmarkPctOfProduction": 0,
+      "flags": []
+    }
+  ]
+}

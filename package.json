@@ -1,0 +1,42 @@
+{
+  "name": "denta-monorepo",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Denta practice intelligence — web + API.",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm --workspace @denta/api run dev",
+    "dev:web": "npm --workspace @denta/web run dev",
+    "build": "npm --workspace @denta/api run build && npm --workspace @denta/web run build",
+    "preview": "npm --workspace @denta/web run preview",
+    "typecheck": "npm --workspace @denta/web run typecheck && npm --workspace @denta/api run typecheck",
+    "test": "npm --workspace @denta/api run test",
+    "e2e": "node scripts/run-e2e.mjs",
+    "db:reset": "DENTA_RESET=1 npm --workspace @denta/api run seed",
+    "seed": "npm --workspace @denta/api run seed"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.62.7",
+    "lucide-react": "0.468.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "recharts": "2.15.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@tailwindcss/vite": "^4.3.0",
+    "@types/react": "19.0.2",
+    "@types/react-dom": "19.0.2",
+    "@vitejs/plugin-react": "4.3.4",
+    "concurrently": "^9.1.0",
+    "playwright-core": "^1.60.0",
+    "tailwindcss": "^4.3.0",
+    "typescript": "5.7.2",
+    "vite": "6.0.5"
+  }
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "carrier": "Delta Dental PPO",
+    "sharePct": 38
+  },
+  {
+    "carrier": "Cigna DPPO",
+    "sharePct": 24
+  },
+  {
+    "carrier": "MetLife",
+    "sharePct": 18
+  },
+  {
+    "carrier": "Aetna Dental",
+    "sharePct": 12
+  },
+  {
+    "carrier": "Fee-for-service",
+    "sharePct": 8
+  }
+]

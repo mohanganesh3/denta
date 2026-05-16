@@ -1,0 +1,20 @@
+[
+  {
+    "source": "Insurance payment",
+    "amount": 108720,
+    "pctOfTotal": 78.7,
+    "transactionCount": 128
+  },
+  {
+    "source": "Patient payment",
+    "amount": 29480,
+    "pctOfTotal": 21.3,
+    "transactionCount": 94
+  },
+  {
+    "source": "Write-off applied",
+    "amount": -4100,
+    "pctOfTotal": 0,
+    "transactionCount": 18
+  }
+]

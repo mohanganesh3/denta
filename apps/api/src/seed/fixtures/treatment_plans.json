@@ -1,0 +1,156 @@
+[
+  {
+    "id": "tx-101",
+    "patientDisplay": "Nguyen, A.",
+    "patientFirstName": "Anh",
+    "cdtCode": "D2740",
+    "cdtDescription": "Crown — porcelain/ceramic",
+    "chairMinutes": 90,
+    "feeEstimate": 1580,
+    "acceptedOn": "Apr 28, 2026",
+    "carrier": "Delta Dental PPO"
+  },
+  {
+    "id": "tx-102",
+    "patientDisplay": "Park, D.",
+    "patientFirstName": "Daniel",
+    "cdtCode": "D2740",
+    "cdtDescription": "Crown — porcelain/ceramic",
+    "chairMinutes": 90,
+    "feeEstimate": 1620,
+    "acceptedOn": "May 01, 2026",
+    "carrier": "Cigna DPPO"
+  },
+  {
+    "id": "tx-103",
+    "patientDisplay": "Singh, P.",
+    "patientFirstName": "Priya",
+    "cdtCode": "D2750",
+    "cdtDescription": "Crown — porcelain fused metal",
+    "chairMinutes": 90,
+    "feeEstimate": 1380,
+    "acceptedOn": "Apr 30, 2026",
+    "carrier": "MetLife"
+  },
+  {
+    "id": "tx-104",
+    "patientDisplay": "Brown, M.",
+    "patientFirstName": "Marcus",
+    "cdtCode": "D3330",
+    "cdtDescription": "Endodontic therapy — molar",
+    "chairMinutes": 90,
+    "feeEstimate": 1240,
+    "acceptedOn": "May 02, 2026",
+    "carrier": "Delta Dental PPO"
+  },
+  {
+    "id": "tx-105",
+    "patientDisplay": "Davis, L.",
+    "patientFirstName": "Lena",
+    "cdtCode": "D4341",
+    "cdtDescription": "Perio scaling & root planing",
+    "chairMinutes": 60,
+    "feeEstimate": 620,
+    "acceptedOn": "May 05, 2026",
+    "carrier": "Aetna Dental"
+  },
+  {
+    "id": "tx-106",
+    "patientDisplay": "Wilson, T.",
+    "patientFirstName": "Theo",
+    "cdtCode": "D4341",
+    "cdtDescription": "Perio scaling & root planing",
+    "chairMinutes": 60,
+    "feeEstimate": 640,
+    "acceptedOn": "May 06, 2026",
+    "carrier": "Cigna DPPO"
+  },
+  {
+    "id": "tx-107",
+    "patientDisplay": "Garcia, I.",
+    "patientFirstName": "Isabella",
+    "cdtCode": "D2391",
+    "cdtDescription": "Resin composite — posterior",
+    "chairMinutes": 45,
+    "feeEstimate": 290,
+    "acceptedOn": "May 07, 2026",
+    "carrier": "MetLife"
+  },
+  {
+    "id": "tx-108",
+    "patientDisplay": "Lee, S.",
+    "patientFirstName": "Simon",
+    "cdtCode": "D2391",
+    "cdtDescription": "Resin composite — posterior",
+    "chairMinutes": 45,
+    "feeEstimate": 285,
+    "acceptedOn": "May 08, 2026",
+    "carrier": "FFS"
+  },
+  {
+    "id": "tx-109",
+    "patientDisplay": "Okafor, C.",
+    "patientFirstName": "Chidi",
+    "cdtCode": "D6010",
+    "cdtDescription": "Implant placement",
+    "chairMinutes": 120,
+    "feeEstimate": 2640,
+    "acceptedOn": "Apr 22, 2026",
+    "carrier": "FFS"
+  },
+  {
+    "id": "tx-110",
+    "patientDisplay": "Hassan, R.",
+    "patientFirstName": "Rania",
+    "cdtCode": "D2750",
+    "cdtDescription": "Crown — porcelain fused metal",
+    "chairMinutes": 90,
+    "feeEstimate": 1410,
+    "acceptedOn": "May 09, 2026",
+    "carrier": "Cigna DPPO"
+  },
+  {
+    "id": "tx-111",
+    "patientDisplay": "Rivera, J.",
+    "patientFirstName": "Javier",
+    "cdtCode": "D3310",
+    "cdtDescription": "Endodontic therapy — anterior",
+    "chairMinutes": 75,
+    "feeEstimate": 920,
+    "acceptedOn": "May 10, 2026",
+    "carrier": "Delta Dental PPO"
+  },
+  {
+    "id": "tx-112",
+    "patientDisplay": "Cohen, E.",
+    "patientFirstName": "Eli",
+    "cdtCode": "D2950",
+    "cdtDescription": "Core buildup",
+    "chairMinutes": 45,
+    "feeEstimate": 340,
+    "acceptedOn": "May 11, 2026",
+    "carrier": "Aetna Dental"
+  },
+  {
+    "id": "tx-113",
+    "patientDisplay": "Petrov, A.",
+    "patientFirstName": "Anastasia",
+    "cdtCode": "D2740",
+    "cdtDescription": "Crown — porcelain/ceramic",
+    "chairMinutes": 90,
+    "feeEstimate": 1550,
+    "acceptedOn": "May 11, 2026",
+    "carrier": "Delta Dental PPO"
+  },
+  {
+    "id": "tx-114",
+    "patientDisplay": "Johnson, K.",
+    "patientFirstName": "Kenji",
+    "cdtCode": "D4910",
+    "cdtDescription": "Perio maintenance",
+    "chairMinutes": 60,
+    "feeEstimate": 380,
+    "acceptedOn": "May 12, 2026",
+    "carrier": "MetLife"
+  }
+]

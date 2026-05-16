@@ -1,0 +1,1 @@
+Phase 3 gate: 22 vitest specs pass (10 agent eval + adversarial + 11 consistency invariants).

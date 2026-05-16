@@ -1,0 +1,68 @@
+[
+  {
+    "cdtCode": "D2750",
+    "count": 3,
+    "consumes": [
+      {
+        "itemSku": "SEPT-4-100",
+        "perCase": 3
+      },
+      {
+        "itemSku": "AQS-VPS-4",
+        "perCase": 1
+      }
+    ]
+  },
+  {
+    "cdtCode": "D2391",
+    "count": 2,
+    "consumes": [
+      {
+        "itemSku": "SEPT-4-100",
+        "perCase": 1.5
+      },
+      {
+        "itemSku": "COMP-A2-4G",
+        "perCase": 0.5
+      }
+    ]
+  },
+  {
+    "cdtCode": "D7210",
+    "count": 2,
+    "consumes": [
+      {
+        "itemSku": "SEPT-4-100",
+        "perCase": 4
+      },
+      {
+        "itemSku": "SUTURE-3-0",
+        "perCase": 0.25
+      }
+    ]
+  },
+  {
+    "cdtCode": "D3330",
+    "count": 1,
+    "consumes": [
+      {
+        "itemSku": "SEPT-4-100",
+        "perCase": 4
+      }
+    ]
+  },
+  {
+    "cdtCode": "D1110",
+    "count": 8,
+    "consumes": [
+      {
+        "itemSku": "PROPHY-MED-200",
+        "perCase": 0.005
+      },
+      {
+        "itemSku": "GLOVES-NIT-M",
+        "perCase": 0.005
+      }
+    ]
+  }
+]

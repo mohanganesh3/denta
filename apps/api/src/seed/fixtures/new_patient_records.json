@@ -1,0 +1,468 @@
+[
+  {
+    "id": "np-001",
+    "patientDisplay": "Abbott, A.",
+    "date": "May 1, 2026",
+    "source": "Patient referral",
+    "referredBy": "Hart family",
+    "insuranceCarrier": "Aetna Dental",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 364,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-002",
+    "patientDisplay": "Baxter, A.",
+    "date": "May 1, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 320,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-003",
+    "patientDisplay": "Chang, I.",
+    "date": "May 9, 2026",
+    "source": "Walk-in",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 129,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-004",
+    "patientDisplay": "Doyle, C.",
+    "date": "May 11, 2026",
+    "source": "Patient referral",
+    "referredBy": "Keller family",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 252,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-005",
+    "patientDisplay": "Espinoza, Z.",
+    "date": "May 1, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 225,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-006",
+    "patientDisplay": "Franco, Z.",
+    "date": "May 11, 2026",
+    "source": "Patient referral",
+    "referredBy": "Marsh family",
+    "insuranceCarrier": "MetLife",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 321,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-007",
+    "patientDisplay": "Gill, A.",
+    "date": "May 4, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 142,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-008",
+    "patientDisplay": "Hart, U.",
+    "date": "May 1, 2026",
+    "source": "Patient referral",
+    "referredBy": "Olson family",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 146,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-009",
+    "patientDisplay": "Ingle, Q.",
+    "date": "May 15, 2026",
+    "source": "Patient referral",
+    "referredBy": "Palmer family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 118,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-010",
+    "patientDisplay": "Joshi, S.",
+    "date": "May 3, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 321,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-011",
+    "patientDisplay": "Keller, P.",
+    "date": "May 10, 2026",
+    "source": "Walk-in",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 261,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-012",
+    "patientDisplay": "Lund, W.",
+    "date": "May 5, 2026",
+    "source": "Patient referral",
+    "referredBy": "Silva family",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 133,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-013",
+    "patientDisplay": "Marsh, Y.",
+    "date": "May 4, 2026",
+    "source": "Social media",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 290,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-014",
+    "patientDisplay": "Norris, Z.",
+    "date": "May 2, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 212,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-015",
+    "patientDisplay": "Olson, X.",
+    "date": "May 14, 2026",
+    "source": "Patient referral",
+    "referredBy": "Vega family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 205,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-016",
+    "patientDisplay": "Palmer, I.",
+    "date": "May 14, 2026",
+    "source": "Patient referral",
+    "referredBy": "Watts family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 332,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-017",
+    "patientDisplay": "Quinn, Z.",
+    "date": "May 1, 2026",
+    "source": "Patient referral",
+    "referredBy": "Xiong family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 126,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-018",
+    "patientDisplay": "Russo, W.",
+    "date": "May 7, 2026",
+    "source": "Patient referral",
+    "referredBy": "York family",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 275,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-019",
+    "patientDisplay": "Silva, M.",
+    "date": "May 14, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 177,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-020",
+    "patientDisplay": "Tucker, I.",
+    "date": "May 13, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 209,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-021",
+    "patientDisplay": "Unger, V.",
+    "date": "May 14, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 85,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-022",
+    "patientDisplay": "Vega, K.",
+    "date": "May 9, 2026",
+    "source": "Walk-in",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 159,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-023",
+    "patientDisplay": "Watts, T.",
+    "date": "May 4, 2026",
+    "source": "Patient referral",
+    "referredBy": "Dang family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 90,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-024",
+    "patientDisplay": "Xiong, H.",
+    "date": "May 6, 2026",
+    "source": "Social media",
+    "insuranceCarrier": "Aetna Dental",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 205,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-025",
+    "patientDisplay": "York, U.",
+    "date": "May 4, 2026",
+    "source": "Dental society",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 146,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-026",
+    "patientDisplay": "Zane, B.",
+    "date": "May 11, 2026",
+    "source": "Patient referral",
+    "referredBy": "Gupta family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 332,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-027",
+    "patientDisplay": "Amari, V.",
+    "date": "May 10, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 231,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-028",
+    "patientDisplay": "Bello, Y.",
+    "date": "May 9, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 239,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-029",
+    "patientDisplay": "Cortez, I.",
+    "date": "May 11, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 141,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-030",
+    "patientDisplay": "Dang, T.",
+    "date": "May 10, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "MetLife",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 132,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-031",
+    "patientDisplay": "Ewing, A.",
+    "date": "May 2, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 97,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-032",
+    "patientDisplay": "Fields, U.",
+    "date": "May 10, 2026",
+    "source": "Patient referral",
+    "referredBy": "Malik family",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 218,
+    "scheduledNextVisit": false
+  },
+  {
+    "id": "np-033",
+    "patientDisplay": "Gupta, T.",
+    "date": "May 15, 2026",
+    "source": "Patient referral",
+    "referredBy": "Novak family",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 247,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-034",
+    "patientDisplay": "Ho, Y.",
+    "date": "May 8, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "MetLife",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 232,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-035",
+    "patientDisplay": "Irwin, G.",
+    "date": "May 8, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 228,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-036",
+    "patientDisplay": "Jules, Z.",
+    "date": "May 14, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 107,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-037",
+    "patientDisplay": "Kraft, Y.",
+    "date": "May 10, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 151,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-038",
+    "patientDisplay": "Logan, P.",
+    "date": "May 2, 2026",
+    "source": "Patient referral",
+    "referredBy": "Tang family",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 272,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-039",
+    "patientDisplay": "Malik, H.",
+    "date": "May 4, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 312,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-040",
+    "patientDisplay": "Novak, W.",
+    "date": "May 13, 2026",
+    "source": "Walk-in",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 330,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-041",
+    "patientDisplay": "Odom, O.",
+    "date": "May 9, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "MetLife",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 169,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-042",
+    "patientDisplay": "Paz, O.",
+    "date": "May 6, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "Cigna DPPO",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 182,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-043",
+    "patientDisplay": "Ramirez, A.",
+    "date": "May 14, 2026",
+    "source": "Google search",
+    "insuranceCarrier": "FFS",
+    "treatmentAccepted": true,
+    "firstVisitProduction": 332,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-044",
+    "patientDisplay": "Soto, D.",
+    "date": "May 11, 2026",
+    "source": "Insurance directory",
+    "insuranceCarrier": "MetLife",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 113,
+    "scheduledNextVisit": true
+  },
+  {
+    "id": "np-045",
+    "patientDisplay": "Tang, W.",
+    "date": "May 2, 2026",
+    "source": "Patient referral",
+    "referredBy": "Gill family",
+    "insuranceCarrier": "Delta Dental PPO",
+    "treatmentAccepted": false,
+    "firstVisitProduction": 240,
+    "scheduledNextVisit": true
+  }
+]

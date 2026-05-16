@@ -1,0 +1,9 @@
+{
+  "outboundDialed": 23,
+  "outboundConnected": 16,
+  "outboundScheduled": 6,
+  "inboundAnswered": 11,
+  "inboundScheduled": 4,
+  "escalatedToHuman": 2,
+  "estRecoveredProduction": 1710
+}

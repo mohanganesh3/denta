@@ -1,0 +1,1 @@
+Phase 5 gate: All 17 rich-card kinds wired in ChatPanel. Field bugs in 4 components fixed. tsc clean.

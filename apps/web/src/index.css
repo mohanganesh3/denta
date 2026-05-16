@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+/* =============================================================
+   DESIGN TOKENS — locked. No random Tailwind palette, no stock blues.
+   Light, editorial, clinical. Canvas is warm off-white, not pure #FFF.
+   ============================================================= */
+@theme {
+  --color-canvas: #FAFAF7;
+  --color-surface: #FFFFFF;
+  --color-hairline: #E9E9E3;
+  --color-hairline-strong: #D8D8D1;
+
+  --color-ink: #0E1116;
+  --color-ink-muted: #5B6472;
+  --color-ink-tertiary: #8B93A1;
+
+  --color-brand: #2D5BFF;
+  --color-brand-deep: #0B2C8A;
+  --color-brand-wash: #EEF2FF;
+
+  --color-positive: #0E8A5F;
+  --color-positive-wash: #E6F4EE;
+  --color-warning: #B6761D;
+  --color-warning-wash: #FAF2E4;
+  --color-negative: #B4321A;
+  --color-negative-wash: #F8ECE8;
+
+  --color-agent-bubble: #F4F5F2;
+  --color-user-bubble: #0E1116;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system,
+               BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Inter Tight', 'Inter', ui-sans-serif,
+                  system-ui, sans-serif;
+
+  --shadow-xs: 0 1px 1px rgba(14, 17, 22, 0.03),
+               0 1px 2px rgba(14, 17, 22, 0.04);
+  --shadow-sm: 0 1px 1px rgba(14, 17, 22, 0.03),
+               0 2px 6px rgba(14, 17, 22, 0.05);
+  --shadow-md: 0 2px 4px rgba(14, 17, 22, 0.04),
+               0 8px 24px rgba(14, 17, 22, 0.07);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+/* =============================================================
+   BASE STYLES
+   ============================================================= */
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* =============================================================
+   UTILITIES
+   ============================================================= */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.hairline-t { border-top: 1px solid var(--color-hairline); }
+.hairline-b { border-bottom: 1px solid var(--color-hairline); }
+.hairline-r { border-right: 1px solid var(--color-hairline); }
+.hairline-l { border-left: 1px solid var(--color-hairline); }
+
+/* =============================================================
+   MOTION — restrained. No bouncing dots, no particle fields.
+   ============================================================= */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in-soft {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(6px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+@keyframes progress-indeterminate {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.anim-fade-in      { animation: fade-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-fade-in-soft { animation: fade-in-soft 0.35s ease both; }
+.anim-slide-in     { animation: slide-in-right 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-pulse-dot    { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+.progress-bar {
+  position: relative;
+  height: 1px;
+  background: var(--color-hairline);
+  overflow: hidden;
+}
+
+.progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 33%;
+  background: var(--color-ink);
+  animation: progress-indeterminate 1.8s ease-in-out infinite;
+}
+
+/* =============================================================
+   SCROLLBAR — thin, unobtrusive
+   ============================================================= */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-hairline-strong);
+  border-radius: 4px;
+  border: 2px solid var(--color-canvas);
+}
+
+/* =============================================================
+   Recharts overrides — minimal, on-brand
+   ============================================================= */
+.recharts-cartesian-axis-tick text {
+  fill: var(--color-ink-muted);
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: var(--color-hairline);
+}
+
+.recharts-default-tooltip {
+  background: var(--color-ink) !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-md);
+}
+
+.recharts-tooltip-label,
+.recharts-tooltip-item {
+  color: #FFFFFF !important;
+  font-family: var(--font-sans) !important;
+}
+
+/* Suppress default chart animations that feel AI-demo-y */
+.recharts-layer * {
+  transition: none !important;
+}

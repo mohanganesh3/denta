@@ -1,0 +1,152 @@
+[
+  {
+    "id": "gross-production",
+    "label": "Gross Production",
+    "value": "$142,380",
+    "raw": 142380,
+    "unit": "currency",
+    "source": "Dentrix",
+    "goal": "$165,000",
+    "delta": {
+      "value": "86.3%",
+      "direction": "flat",
+      "vs": "goal"
+    },
+    "status": "watch"
+  },
+  {
+    "id": "collections",
+    "label": "Collections",
+    "value": "$138,200",
+    "raw": 138200,
+    "unit": "currency",
+    "source": "QuickBooks",
+    "delta": {
+      "value": "+2.4%",
+      "direction": "up",
+      "vs": "Apr MTD"
+    },
+    "status": "healthy"
+  },
+  {
+    "id": "collection-rate",
+    "label": "Collection Rate",
+    "value": "97.1%",
+    "raw": 97.1,
+    "unit": "percent",
+    "source": "QuickBooks",
+    "moneyball": true,
+    "goal": "98%+",
+    "delta": {
+      "value": "-0.3pt",
+      "direction": "down",
+      "vs": "Apr"
+    },
+    "status": "healthy"
+  },
+  {
+    "id": "net-production-per-exam",
+    "label": "Net Production per Exam",
+    "value": "$538",
+    "raw": 538,
+    "unit": "currency",
+    "source": "Dentrix",
+    "moneyball": true,
+    "delta": {
+      "value": "-$47",
+      "direction": "down",
+      "vs": "peer median $610"
+    },
+    "status": "watch"
+  },
+  {
+    "id": "overhead-pct",
+    "label": "Overhead % of Collections",
+    "value": "64%",
+    "raw": 64,
+    "unit": "percent",
+    "source": "QuickBooks",
+    "moneyball": true,
+    "goal": "≤ 60%",
+    "delta": {
+      "value": "+3pt",
+      "direction": "up",
+      "vs": "Apr"
+    },
+    "status": "watch"
+  },
+  {
+    "id": "hygiene-reappt",
+    "label": "Hygiene Reappointment Rate",
+    "value": "68%",
+    "raw": 68,
+    "unit": "percent",
+    "source": "Dentrix",
+    "moneyball": true,
+    "goal": "85%+",
+    "delta": {
+      "value": "-6pt",
+      "direction": "down",
+      "vs": "Apr"
+    },
+    "status": "flagged"
+  },
+  {
+    "id": "schedule-utilization",
+    "label": "Schedule Utilization",
+    "value": "82%",
+    "raw": 82,
+    "unit": "percent",
+    "source": "Dentrix",
+    "goal": "85%+",
+    "delta": {
+      "value": "-3pt",
+      "direction": "down",
+      "vs": "Apr"
+    },
+    "status": "watch"
+  },
+  {
+    "id": "new-patients",
+    "label": "New Patient Count",
+    "value": "45",
+    "raw": 45,
+    "unit": "number",
+    "source": "Dentrix",
+    "delta": {
+      "value": "+4",
+      "direction": "up",
+      "vs": "Apr MTD"
+    },
+    "status": "healthy"
+  },
+  {
+    "id": "case-acceptance",
+    "label": "Case Acceptance Rate",
+    "value": "61%",
+    "raw": 61,
+    "unit": "percent",
+    "source": "Dentrix",
+    "goal": "78%",
+    "delta": {
+      "value": "+2pt",
+      "direction": "up",
+      "vs": "Apr"
+    },
+    "status": "watch"
+  },
+  {
+    "id": "active-patients",
+    "label": "Active Patient Count",
+    "value": "2,847",
+    "raw": 2847,
+    "unit": "number",
+    "source": "Dentrix",
+    "delta": {
+      "value": "+12",
+      "direction": "up",
+      "vs": "Apr"
+    },
+    "status": "healthy"
+  }
+]

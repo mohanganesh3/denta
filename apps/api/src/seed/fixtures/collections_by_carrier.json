@@ -1,0 +1,37 @@
+[
+  {
+    "carrier": "Delta Dental PPO",
+    "collected": 42180,
+    "outstanding": 18410,
+    "avgDaysToPayment": 19,
+    "claimCount": 56
+  },
+  {
+    "carrier": "Cigna DPPO",
+    "collected": 28340,
+    "outstanding": 10250,
+    "avgDaysToPayment": 21,
+    "claimCount": 35
+  },
+  {
+    "carrier": "MetLife",
+    "collected": 20680,
+    "outstanding": 7800,
+    "avgDaysToPayment": 24,
+    "claimCount": 27
+  },
+  {
+    "carrier": "Aetna Dental",
+    "collected": 12290,
+    "outstanding": 4520,
+    "avgDaysToPayment": 28,
+    "claimCount": 18
+  },
+  {
+    "carrier": "FFS / Self-pay",
+    "collected": 5230,
+    "outstanding": 2220,
+    "avgDaysToPayment": 8,
+    "claimCount": 11
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "carrier": "Delta Dental PPO",
+    "submittedMTD": 56,
+    "autoPostRate": 82,
+    "avgDaysToPayment": 19,
+    "denialRate": 11
+  },
+  {
+    "carrier": "Cigna DPPO",
+    "submittedMTD": 35,
+    "autoPostRate": 79,
+    "avgDaysToPayment": 21,
+    "denialRate": 8
+  },
+  {
+    "carrier": "MetLife",
+    "submittedMTD": 27,
+    "autoPostRate": 74,
+    "avgDaysToPayment": 24,
+    "denialRate": 9
+  },
+  {
+    "carrier": "Aetna Dental",
+    "submittedMTD": 18,
+    "autoPostRate": 68,
+    "avgDaysToPayment": 28,
+    "denialRate": 14
+  },
+  {
+    "carrier": "Other",
+    "submittedMTD": 11,
+    "autoPostRate": 54,
+    "avgDaysToPayment": 31,
+    "denialRate": 18
+  }
+]

@@ -1,0 +1,43 @@
+[
+  {
+    "carrier": "Delta Dental PPO",
+    "current": 9420,
+    "d31_60": 3180,
+    "d61_90": 920,
+    "d90plus": 4890,
+    "total": 18410,
+    "flag": "pattern-match"
+  },
+  {
+    "carrier": "Cigna DPPO",
+    "current": 6110,
+    "d31_60": 2240,
+    "d61_90": 680,
+    "d90plus": 1220,
+    "total": 10250
+  },
+  {
+    "carrier": "MetLife",
+    "current": 4830,
+    "d31_60": 1610,
+    "d61_90": 540,
+    "d90plus": 820,
+    "total": 7800
+  },
+  {
+    "carrier": "Aetna Dental",
+    "current": 2810,
+    "d31_60": 980,
+    "d61_90": 320,
+    "d90plus": 410,
+    "total": 4520
+  },
+  {
+    "carrier": "Other",
+    "current": 1440,
+    "d31_60": 410,
+    "d61_90": 170,
+    "d90plus": 200,
+    "total": 2220
+  }
+]

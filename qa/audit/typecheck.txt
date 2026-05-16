@@ -1,0 +1,20 @@
+src/components/messages/ClaimsReview.tsx(9,1): error TS6133: 'cx' is declared but its value is never read.
+src/components/messages/InventoryBreakdown.tsx(29,61): error TS2339: Property 'parLevel' does not exist on type 'InventoryItem'.
+src/components/messages/InventoryBreakdown.tsx(42,41): error TS2339: Property 'parLevel' does not exist on type 'InventoryItem'.
+src/components/messages/PayrollBreakdown.tsx(42,109): error TS2339: Property 'grossPay' does not exist on type 'PayrollLine'.
+src/components/messages/PayrollBreakdown.tsx(44,26): error TS2339: Property 'payrollPctOfProduction' does not exist on type 'PayrollLine'.
+src/components/messages/PayrollBreakdown.tsx(44,56): error TS2339: Property 'targetPct' does not exist on type 'PayrollLine'.
+src/components/messages/PayrollBreakdown.tsx(45,28): error TS2339: Property 'payrollPctOfProduction' does not exist on type 'PayrollLine'.
+src/components/messages/PayrollBreakdown.tsx(51,17): error TS2339: Property 'flags' does not exist on type 'PayrollPeriod'.
+src/components/messages/PayrollBreakdown.tsx(53,21): error TS2339: Property 'flags' does not exist on type 'PayrollPeriod'.
+src/components/messages/PayrollBreakdown.tsx(53,32): error TS7006: Parameter 'f' implicitly has an 'any' type.
+src/components/messages/PayrollBreakdown.tsx(53,35): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/components/messages/PhoneBreakdown.tsx(36,74): error TS2339: Property 'patientName' does not exist on type 'PhoneCall'.
+src/components/messages/PhoneBreakdown.tsx(37,101): error TS2339: Property 'duration' does not exist on type 'PhoneCall'.
+src/components/messages/ReportsBreakdown.tsx(24,23): error TS2339: Property 'revenueReconciliation' does not exist on type 'MonthClose'.
+src/components/messages/ReportsBreakdown.tsx(24,50): error TS7006: Parameter 'step' implicitly has an 'any' type.
+src/components/messages/ReportsBreakdown.tsx(24,56): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/components/messages/ReportsBreakdown.tsx(37,55): error TS2339: Property 'netRevenue' does not exist on type 'MonthClose'.
+src/components/messages/ReportsBreakdown.tsx(38,58): error TS2339: Property 'totalOverhead' does not exist on type 'MonthClose'.
+src/data/claimsData.ts(10,1): error TS6133: 'formatCurrency' is declared but its value is never read.
+src/lib/useAskDenta.ts(22,7): error TS2739: Type '{ global: { id: string; title: string; subtitle: string; sources: ("Dentrix" | "QuickBooks" | "Gusto")[]; }; production: { id: string; title: string; subtitle: string; sources: ("Dentrix" | "QuickBooks")[]; }; ... 11 more ...; reports: { ...; }; }' is missing the following properties from type 'Record<AskWorkflow, ChatContext>': "claims-review", "claims-posted"

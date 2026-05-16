@@ -1,0 +1,100 @@
+[
+  {
+    "date": "Apr 28",
+    "iso": "2026-04-28",
+    "production": 13840,
+    "collections": 13210,
+    "newPatients": 3
+  },
+  {
+    "date": "Apr 29",
+    "iso": "2026-04-29",
+    "production": 14920,
+    "collections": 14105,
+    "newPatients": 4
+  },
+  {
+    "date": "Apr 30",
+    "iso": "2026-04-30",
+    "production": 13290,
+    "collections": 12980,
+    "newPatients": 2
+  },
+  {
+    "date": "May 1",
+    "iso": "2026-05-01",
+    "production": 15180,
+    "collections": 14690,
+    "newPatients": 5
+  },
+  {
+    "date": "May 2",
+    "iso": "2026-05-02",
+    "production": 9240,
+    "collections": 8910,
+    "newPatients": 2
+  },
+  {
+    "date": "May 4",
+    "iso": "2026-05-04",
+    "production": 14120,
+    "collections": 13780,
+    "newPatients": 4
+  },
+  {
+    "date": "May 5",
+    "iso": "2026-05-05",
+    "production": 15490,
+    "collections": 14920,
+    "newPatients": 5
+  },
+  {
+    "date": "May 6",
+    "iso": "2026-05-06",
+    "production": 14260,
+    "collections": 13845,
+    "newPatients": 3
+  },
+  {
+    "date": "May 7",
+    "iso": "2026-05-07",
+    "production": 13710,
+    "collections": 13410,
+    "newPatients": 4
+  },
+  {
+    "date": "May 8",
+    "iso": "2026-05-08",
+    "production": 14480,
+    "collections": 14190,
+    "newPatients": 4
+  },
+  {
+    "date": "May 11",
+    "iso": "2026-05-11",
+    "production": 14890,
+    "collections": 14520,
+    "newPatients": 5
+  },
+  {
+    "date": "May 12",
+    "iso": "2026-05-12",
+    "production": 13540,
+    "collections": 13180,
+    "newPatients": 3
+  },
+  {
+    "date": "May 14",
+    "iso": "2026-05-14",
+    "production": 14050,
+    "collections": 13690,
+    "newPatients": 4
+  },
+  {
+    "date": "May 15",
+    "iso": "2026-05-15",
+    "production": 9820,
+    "collections": 0,
+    "newPatients": 0
+  }
+]

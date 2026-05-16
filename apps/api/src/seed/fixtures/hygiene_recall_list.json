@@ -1,0 +1,122 @@
+[
+  {
+    "id": "hr-01",
+    "patientDisplay": "Adams, T.",
+    "lastVisit": "Nov 2025",
+    "monthsOverdue": 6,
+    "carrier": "Delta Dental PPO",
+    "remainingBenefits": 820,
+    "recallStatus": "Overdue",
+    "assignedHygienist": "Mike Torres"
+  },
+  {
+    "id": "hr-02",
+    "patientDisplay": "Bell, S.",
+    "lastVisit": "Oct 2025",
+    "monthsOverdue": 7,
+    "carrier": "Cigna DPPO",
+    "remainingBenefits": 640,
+    "recallStatus": "Overdue",
+    "assignedHygienist": "Mike Torres"
+  },
+  {
+    "id": "hr-03",
+    "patientDisplay": "Clark, M.",
+    "lastVisit": "Dec 2025",
+    "monthsOverdue": 5,
+    "carrier": "MetLife",
+    "remainingBenefits": 490,
+    "recallStatus": "Attempted — no answer",
+    "assignedHygienist": "Sarah Kim"
+  },
+  {
+    "id": "hr-04",
+    "patientDisplay": "Dean, R.",
+    "lastVisit": "Nov 2025",
+    "monthsOverdue": 6,
+    "carrier": "Delta Dental PPO",
+    "remainingBenefits": 1100,
+    "recallStatus": "Overdue",
+    "assignedHygienist": "Mike Torres"
+  },
+  {
+    "id": "hr-05",
+    "patientDisplay": "Ellis, J.",
+    "lastVisit": "Sep 2025",
+    "monthsOverdue": 8,
+    "carrier": "Aetna Dental",
+    "remainingBenefits": 380,
+    "recallStatus": "Overdue",
+    "assignedHygienist": "Sarah Kim"
+  },
+  {
+    "id": "hr-06",
+    "patientDisplay": "Ford, K.",
+    "lastVisit": "Jan 2026",
+    "monthsOverdue": 4,
+    "carrier": "Delta Dental PPO",
+    "remainingBenefits": 950,
+    "recallStatus": "Due this month",
+    "assignedHygienist": "Sarah Kim"
+  },
+  {
+    "id": "hr-07",
+    "patientDisplay": "Grant, P.",
+    "lastVisit": "Jan 2026",
+    "monthsOverdue": 4,
+    "carrier": "Cigna DPPO",
+    "remainingBenefits": 720,
+    "recallStatus": "Due this month",
+    "assignedHygienist": "Mike Torres"
+  },
+  {
+    "id": "hr-08",
+    "patientDisplay": "Hayes, L.",
+    "lastVisit": "Dec 2025",
+    "monthsOverdue": 5,
+    "carrier": "MetLife",
+    "remainingBenefits": 560,
+    "recallStatus": "Scheduled",
+    "assignedHygienist": "Sarah Kim"
+  },
+  {
+    "id": "hr-09",
+    "patientDisplay": "Ibarra, V.",
+    "lastVisit": "Oct 2025",
+    "monthsOverdue": 7,
+    "carrier": "Delta Dental PPO",
+    "remainingBenefits": 420,
+    "recallStatus": "Attempted — no answer",
+    "assignedHygienist": "Mike Torres"
+  },
+  {
+    "id": "hr-10",
+    "patientDisplay": "Jones, C.",
+    "lastVisit": "Nov 2025",
+    "monthsOverdue": 6,
+    "carrier": "Aetna Dental",
+    "remainingBenefits": 680,
+    "recallStatus": "Overdue",
+    "assignedHygienist": "Mike Torres"
+  },
+  {
+    "id": "hr-11",
+    "patientDisplay": "Kang, A.",
+    "lastVisit": "Jan 2026",
+    "monthsOverdue": 4,
+    "carrier": "Delta Dental PPO",
+    "remainingBenefits": 1200,
+    "recallStatus": "Scheduled",
+    "assignedHygienist": "Sarah Kim"
+  },
+  {
+    "id": "hr-12",
+    "patientDisplay": "Lane, D.",
+    "lastVisit": "Sep 2025",
+    "monthsOverdue": 8,
+    "carrier": "Cigna DPPO",
+    "remainingBenefits": 310,
+    "recallStatus": "Overdue",
+    "assignedHygienist": "Mike Torres"
+  }
+]

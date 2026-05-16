@@ -1,0 +1,50 @@
+[
+  {
+    "category": "Restorative",
+    "amount": 65370,
+    "pctOfTotal": 45.9,
+    "procedureCount": 79
+  },
+  {
+    "category": "Preventive",
+    "amount": 24850,
+    "pctOfTotal": 17.5,
+    "procedureCount": 152
+  },
+  {
+    "category": "Endodontic",
+    "amount": 12420,
+    "pctOfTotal": 8.7,
+    "procedureCount": 10
+  },
+  {
+    "category": "Periodontic",
+    "amount": 11860,
+    "pctOfTotal": 8.3,
+    "procedureCount": 23
+  },
+  {
+    "category": "Diagnostic",
+    "amount": 14280,
+    "pctOfTotal": 10,
+    "procedureCount": 165
+  },
+  {
+    "category": "Oral Surgery",
+    "amount": 6140,
+    "pctOfTotal": 4.3,
+    "procedureCount": 12
+  },
+  {
+    "category": "Prosthodontic",
+    "amount": 4820,
+    "pctOfTotal": 3.4,
+    "procedureCount": 6
+  },
+  {
+    "category": "Other",
+    "amount": 2640,
+    "pctOfTotal": 1.9,
+    "procedureCount": 8
+  }
+]

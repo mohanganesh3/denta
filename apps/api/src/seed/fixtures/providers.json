@@ -1,0 +1,62 @@
+[
+  {
+    "id": "dr-chen",
+    "name": "Dr. Sarah Chen",
+    "role": "Doctor",
+    "weeklyHours": 38,
+    "hourlyRateGusto": 165,
+    "netProductionMTD": 64820,
+    "examsMTD": 95,
+    "productionPerExam": 682,
+    "productionPerVisit": 410,
+    "payrollMTD": 17710,
+    "payrollPctOfProduction": 27.3,
+    "payrollPctTarget": 28,
+    "note": "Restorative and crown-and-bridge lead. On target."
+  },
+  {
+    "id": "dr-patel",
+    "name": "Dr. Raj Patel",
+    "role": "Doctor",
+    "weeklyHours": 34,
+    "hourlyRateGusto": 125,
+    "netProductionMTD": 32450,
+    "examsMTD": 79,
+    "productionPerExam": 412,
+    "productionPerVisit": 298,
+    "payrollMTD": 11050,
+    "payrollPctOfProduction": 34.1,
+    "payrollPctTarget": 28,
+    "note": "Net Production per Exam $270 below peers. Three unfilled restorative slots this week."
+  },
+  {
+    "id": "hyg-kim",
+    "name": "Sarah Kim",
+    "role": "Hygienist",
+    "weeklyHours": 32,
+    "hourlyRateGusto": 54,
+    "netProductionMTD": 18940,
+    "examsMTD": 62,
+    "productionPerExam": 540,
+    "productionPerVisit": 215,
+    "payrollMTD": 7128,
+    "payrollPctOfProduction": 37.6,
+    "payrollPctTarget": 33,
+    "note": "Reappointment rate 71% — above practice avg. Payroll ratio elevated due to unfilled chair."
+  },
+  {
+    "id": "hyg-torres",
+    "name": "Mike Torres",
+    "role": "Hygienist",
+    "weeklyHours": 28,
+    "hourlyRateGusto": 52,
+    "netProductionMTD": 12730,
+    "examsMTD": 48,
+    "productionPerExam": 415,
+    "productionPerVisit": 198,
+    "payrollMTD": 5824,
+    "payrollPctOfProduction": 45.8,
+    "payrollPctTarget": 33,
+    "note": "Reappointment rate 61% — below practice avg. Primary driver of hygiene recall drop."
+  }
+]
