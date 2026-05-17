@@ -1,6 +1,6 @@
-STATUS: GOAL 4 IN PROGRESS
+STATUS: GOAL 5 IN PROGRESS
 Last compaction: never
-Last commit: c33dd7f
+Last commit: d9d6c43
 Data gaps: (none)
 Open blockers: (none)
 
@@ -80,3 +80,20 @@ GOAL 3 — Deterministic seeded dental dataset  : DONE @ c33dd7f
 - make eval: green scaffold, 13 suites registered
 - evidence: docs/test-evidence/goal-3/seed-summary.json
 - notes: Replaced the header-only CDT file with an operator-approved 100-code public-reference subset, documented the licensing path, and added byte-identical dump invariants.
+
+---
+
+GOAL 4 — KPI service  : DONE @ d9d6c43
+- code: apps/api/src/denta_api/routes/kpis.py; apps/api/src/denta_api/schemas.py; apps/api/tests/test_kpis.py; data/seed/dentalgen.py
+- tests: apps/api/tests/test_kpis.py plus full API, seed, agent-contract, and web smoke suites
+- pnpm test: 4 passed
+- uv run pytest: 21 passed
+- pnpm e2e: 16 passed
+- make seed: green; seed 42 dump sha256 90b8c23bdd92642138434a28a53786197f2ad612bc8e7030a661b8eca7a44e7e
+- pnpm build: green, 23 static pages generated
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: docs/test-evidence/goal-4/kpi-summary.json
+- notes: Added authenticated `/api/kpis/summary` and `/api/kpis/{name}` with SQL-backed KPI calculations and golden tests against the deterministic seed.
