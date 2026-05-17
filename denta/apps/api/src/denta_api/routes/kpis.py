@@ -24,7 +24,7 @@ from denta_api.models import (
     TreatmentPlan,
     User,
 )
-from denta_api.schemas import KpiDatum, KpiSummaryResponse, KpiValue
+from denta_api.schemas import KpiDatum, KpiSummaryResponse, KpiValue, ProviderScorecardResponse
 
 router = APIRouter(prefix="/api/kpis", tags=["kpis"])
 
@@ -67,6 +67,63 @@ def summary(
             name: builder(db, user, start, end, prior_start, prior_end, location_id, provider_id)
             for name, builder in METRICS.items()
         },
+    )
+
+
+@router.get("/provider-scorecards", response_model=ProviderScorecardResponse)
+def provider_scorecards(
+    user: Annotated[User, Depends(tenant_scoped_user)],
+    db: Annotated[Session, Depends(get_db)],
+    range_key: Annotated[KpiRange, Query(alias="range")] = KpiRange.trailing_90d,
+    location_id: str | None = None,
+) -> ProviderScorecardResponse:
+    start, end, _, _ = period_bounds(db, user, range_key)
+    hours = duration_hours(db)
+    stmt = (
+        select(
+            Provider.id,
+            Provider.full_name,
+            Provider.type,
+            Provider.hourly_target_production_cents,
+            func.coalesce(func.sum(Procedure.fee_cents), 0).label("production"),
+            func.count(distinct(Appointment.id)).label("visits"),
+            func.coalesce(func.sum(hours), 0.0).label("hours"),
+        )
+        .select_from(Provider)
+        .join(Appointment, Appointment.provider_id == Provider.id)
+        .join(Procedure, Procedure.appointment_id == Appointment.id)
+        .where(
+            Provider.tenant_id == user.tenant_id,
+            Appointment.status == "completed",
+            Appointment.scheduled_start >= start,
+            Appointment.scheduled_start < end,
+        )
+        .group_by(
+            Provider.id,
+            Provider.full_name,
+            Provider.type,
+            Provider.hourly_target_production_cents,
+        )
+        .order_by(func.coalesce(func.sum(Procedure.fee_cents), 0).desc())
+    )
+    if location_id is not None:
+        stmt = stmt.where(Provider.location_id == location_id)
+    rows = db.execute(stmt).all()
+    return ProviderScorecardResponse(
+        range=range_key.value,
+        providers=[
+            {
+                "provider_id": provider_id,
+                "full_name": full_name,
+                "provider_type": provider_type,
+                "production_cents": int(production or 0),
+                "visits": int(visits or 0),
+                "production_per_visit_cents": round(safe_ratio(production or 0, visits or 0), 2),
+                "production_per_hour_cents": round(safe_ratio(production or 0, row_hours or 0), 2),
+                "target_cents_per_hour": int(target or 0),
+            }
+            for provider_id, full_name, provider_type, target, production, visits, row_hours in rows
+        ],
     )
 
 

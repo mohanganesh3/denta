@@ -36,3 +36,19 @@ class KpiDatum(BaseModel):
 class KpiSummaryResponse(BaseModel):
     range: str
     kpis: dict[str, KpiDatum]
+
+
+class ProviderScorecard(BaseModel):
+    provider_id: str
+    full_name: str
+    provider_type: str
+    production_cents: int
+    visits: int
+    production_per_visit_cents: float
+    production_per_hour_cents: float
+    target_cents_per_hour: int
+
+
+class ProviderScorecardResponse(BaseModel):
+    range: str
+    providers: list[ProviderScorecard]
