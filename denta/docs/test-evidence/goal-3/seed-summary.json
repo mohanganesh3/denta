@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "cdt_rows": 100,
+  "tenants": 2,
+  "providers": 14,
+  "patients": 3500,
+  "appointments": 16000,
+  "procedures": 19153,
+  "claims": 1000,
+  "notes": 12000,
+  "dump_sha256": "7f2e17470841e78503d4a966a7f8f162d1c426ae7417a4037f8c3ca3d0d435e0"
+}

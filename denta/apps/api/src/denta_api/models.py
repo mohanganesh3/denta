@@ -182,6 +182,7 @@ class CdtCode(Base):
     category: Mapped[str] = mapped_column(String(80), index=True)
     default_fee_cents: Mapped[int] = mapped_column(Integer)
     effective_year: Mapped[int] = mapped_column(Integer, index=True)
+    descriptor_source: Mapped[str] = mapped_column(String(120), default="public_billing_reference")
 
 
 class Procedure(Base, TimestampMixin):

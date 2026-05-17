@@ -1,1 +1,101 @@
-code,descriptor,category,default_fee_cents,effective_year
+code,descriptor,category,default_fee_cents,effective_year,descriptor_source
+D0120,Periodic oral evaluation - established patient,Diagnostic,8500,2026,public_billing_reference
+D0140,Limited oral evaluation - problem focused,Diagnostic,11500,2026,public_billing_reference
+D0150,Comprehensive oral evaluation - new or established patient,Diagnostic,13500,2026,public_billing_reference
+D0180,Comprehensive periodontal evaluation - new or established patient,Diagnostic,16000,2026,public_billing_reference
+D0210,Intraoral comprehensive series of radiographic images,Diagnostic,18000,2026,public_billing_reference
+D0220,Intraoral periapical first radiographic image,Diagnostic,4500,2026,public_billing_reference
+D0230,Intraoral periapical each additional radiographic image,Diagnostic,3500,2026,public_billing_reference
+D0272,Bitewings - two radiographic images,Diagnostic,7500,2026,public_billing_reference
+D0274,Bitewings - four radiographic images,Diagnostic,9500,2026,public_billing_reference
+D0330,Panoramic radiographic image,Diagnostic,16000,2026,public_billing_reference
+D1110,Prophylaxis - adult,Preventive,12500,2026,public_billing_reference
+D1120,Prophylaxis - child,Preventive,9500,2026,public_billing_reference
+D1206,Topical application of fluoride varnish,Preventive,6500,2026,public_billing_reference
+D1208,Topical application of fluoride excluding varnish,Preventive,6000,2026,public_billing_reference
+D1330,Oral hygiene instructions,Preventive,6000,2026,public_billing_reference
+D1351,Sealant - per tooth,Preventive,7000,2026,public_billing_reference
+D1352,Preventive resin restoration in moderate to high caries risk patient,Preventive,9500,2026,public_billing_reference
+D1354,Interim caries arresting medicament application,Preventive,6500,2026,public_billing_reference
+D2140,Amalgam - one surface primary or permanent,Restorative,16000,2026,public_billing_reference
+D2150,Amalgam - two surfaces primary or permanent,Restorative,21000,2026,public_billing_reference
+D2160,Amalgam - three surfaces primary or permanent,Restorative,26000,2026,public_billing_reference
+D2161,Amalgam - four or more surfaces primary or permanent,Restorative,31000,2026,public_billing_reference
+D2330,Resin-based composite - one surface anterior,Restorative,19500,2026,public_billing_reference
+D2331,Resin-based composite - two surfaces anterior,Restorative,24000,2026,public_billing_reference
+D2332,Resin-based composite - three surfaces anterior,Restorative,28500,2026,public_billing_reference
+D2335,Resin-based composite - four or more surfaces involving incisal angle anterior,Restorative,35000,2026,public_billing_reference
+D2391,Resin-based composite - one surface posterior,Restorative,23000,2026,public_billing_reference
+D2392,Resin-based composite - two surfaces posterior,Restorative,29000,2026,public_billing_reference
+D2393,Resin-based composite - three surfaces posterior,Restorative,36000,2026,public_billing_reference
+D2394,Resin-based composite - four or more surfaces posterior,Restorative,43000,2026,public_billing_reference
+D2740,Crown - porcelain or ceramic substrate,Restorative,145000,2026,public_billing_reference
+D2750,Crown - porcelain fused to high noble metal,Restorative,135000,2026,public_billing_reference
+D2751,Crown - porcelain fused to predominantly base metal,Restorative,125000,2026,public_billing_reference
+D2790,Crown - full cast high noble metal,Restorative,125000,2026,public_billing_reference
+D2910,Recement or rebond inlay onlay veneer or partial coverage restoration,Restorative,12000,2026,public_billing_reference
+D2920,Recement or rebond crown,Restorative,16000,2026,public_billing_reference
+D2930,Prefabricated stainless steel crown - primary tooth,Restorative,36000,2026,public_billing_reference
+D2950,Core buildup including pins when required,Restorative,32000,2026,public_billing_reference
+D3110,Pulp cap - direct,Endodontics,12000,2026,public_billing_reference
+D3220,Therapeutic pulpotomy,Endodontics,25000,2026,public_billing_reference
+D3310,Endodontic therapy anterior tooth,Endodontics,90000,2026,public_billing_reference
+D3320,Endodontic therapy premolar tooth,Endodontics,110000,2026,public_billing_reference
+D3330,Endodontic therapy molar tooth,Endodontics,135000,2026,public_billing_reference
+D3346,Retreatment of previous root canal therapy anterior tooth,Endodontics,120000,2026,public_billing_reference
+D3347,Retreatment of previous root canal therapy premolar tooth,Endodontics,140000,2026,public_billing_reference
+D3348,Retreatment of previous root canal therapy molar tooth,Endodontics,160000,2026,public_billing_reference
+D4210,Gingivectomy or gingivoplasty - four or more contiguous teeth per quadrant,Periodontics,95000,2026,public_billing_reference
+D4211,Gingivectomy or gingivoplasty - one to three contiguous teeth per quadrant,Periodontics,45000,2026,public_billing_reference
+D4260,Osseous surgery - four or more contiguous teeth per quadrant,Periodontics,180000,2026,public_billing_reference
+D4261,Osseous surgery - one to three contiguous teeth per quadrant,Periodontics,120000,2026,public_billing_reference
+D4341,Periodontal scaling and root planing - four or more teeth per quadrant,Periodontics,34000,2026,public_billing_reference
+D4342,Periodontal scaling and root planing - one to three teeth per quadrant,Periodontics,21000,2026,public_billing_reference
+D4346,Scaling in presence of generalized moderate or severe gingival inflammation,Periodontics,18000,2026,public_billing_reference
+D4910,Periodontal maintenance,Periodontics,16000,2026,public_billing_reference
+D5110,Complete denture - maxillary,Removable prosthodontics,180000,2026,public_billing_reference
+D5120,Complete denture - mandibular,Removable prosthodontics,180000,2026,public_billing_reference
+D5211,Maxillary partial denture - resin base,Removable prosthodontics,175000,2026,public_billing_reference
+D5212,Mandibular partial denture - resin base,Removable prosthodontics,175000,2026,public_billing_reference
+D5410,Adjust complete denture - maxillary,Removable prosthodontics,8500,2026,public_billing_reference
+D5511,Repair broken complete denture base - mandibular,Removable prosthodontics,17000,2026,public_billing_reference
+D5520,Replace missing or broken teeth - complete denture,Removable prosthodontics,15000,2026,public_billing_reference
+D5611,Repair resin partial denture base - mandibular,Removable prosthodontics,20000,2026,public_billing_reference
+D6010,Surgical placement of implant body endosteal implant,Fixed prosthodontics and implants,250000,2026,public_billing_reference
+D6056,Prefabricated abutment,Fixed prosthodontics and implants,85000,2026,public_billing_reference
+D6057,Custom fabricated abutment,Fixed prosthodontics and implants,115000,2026,public_billing_reference
+D6059,Abutment supported porcelain fused to metal crown,Fixed prosthodontics and implants,150000,2026,public_billing_reference
+D6065,Implant supported porcelain or ceramic crown,Fixed prosthodontics and implants,160000,2026,public_billing_reference
+D6240,Pontic - porcelain fused to high noble metal,Fixed prosthodontics and implants,130000,2026,public_billing_reference
+D6245,Pontic - porcelain or ceramic,Fixed prosthodontics and implants,140000,2026,public_billing_reference
+D6750,Retainer crown - porcelain fused to high noble metal,Fixed prosthodontics and implants,135000,2026,public_billing_reference
+D6752,Retainer crown - porcelain fused to noble metal,Fixed prosthodontics and implants,125000,2026,public_billing_reference
+D6930,Recement or rebond fixed partial denture,Fixed prosthodontics and implants,18000,2026,public_billing_reference
+D7111,Extraction coronal remnants - deciduous tooth,Oral surgery,18000,2026,public_billing_reference
+D7140,Extraction erupted tooth or exposed root,Oral surgery,25000,2026,public_billing_reference
+D7210,Surgical removal of erupted tooth,Oral surgery,45000,2026,public_billing_reference
+D7220,Removal of impacted tooth - soft tissue,Oral surgery,55000,2026,public_billing_reference
+D7230,Removal of impacted tooth - partially bony,Oral surgery,75000,2026,public_billing_reference
+D7240,Removal of impacted tooth - completely bony,Oral surgery,95000,2026,public_billing_reference
+D7250,Removal of residual tooth roots,Oral surgery,45000,2026,public_billing_reference
+D7310,Alveoloplasty with extractions - four or more teeth per quadrant,Oral surgery,35000,2026,public_billing_reference
+D7510,Incision and drainage of abscess - intraoral soft tissue,Oral surgery,30000,2026,public_billing_reference
+D7520,Incision and drainage of abscess - extraoral soft tissue,Oral surgery,45000,2026,public_billing_reference
+D7953,Bone replacement graft for ridge preservation,Oral surgery,65000,2026,public_billing_reference
+D7961,Buccal or labial frenectomy,Oral surgery,45000,2026,public_billing_reference
+D8010,Limited orthodontic treatment of primary dentition,Orthodontics,250000,2026,public_billing_reference
+D8020,Limited orthodontic treatment of transitional dentition,Orthodontics,280000,2026,public_billing_reference
+D8030,Limited orthodontic treatment of adolescent dentition,Orthodontics,300000,2026,public_billing_reference
+D8070,Comprehensive orthodontic treatment of transitional dentition,Orthodontics,520000,2026,public_billing_reference
+D8080,Comprehensive orthodontic treatment of adolescent dentition,Orthodontics,580000,2026,public_billing_reference
+D8090,Comprehensive orthodontic treatment of adult dentition,Orthodontics,600000,2026,public_billing_reference
+D9110,Palliative treatment of dental pain per visit,Adjunctive general services,13000,2026,public_billing_reference
+D9215,Local anesthesia in conjunction with operative or surgical procedures,Adjunctive general services,15000,2026,public_billing_reference
+D9230,Inhalation of nitrous oxide anxiolysis or analgesia,Adjunctive general services,8000,2026,public_billing_reference
+D9239,Intravenous moderate conscious sedation first 15 minutes,Adjunctive general services,25000,2026,public_billing_reference
+D9243,Intravenous moderate conscious sedation each subsequent 15 minutes,Adjunctive general services,22000,2026,public_billing_reference
+D9248,Non-intravenous conscious sedation,Adjunctive general services,30000,2026,public_billing_reference
+D9310,Consultation diagnostic service by dentist or physician other than requesting dentist or physician,Adjunctive general services,18000,2026,public_billing_reference
+D9910,Application of desensitizing medicament,Adjunctive general services,9000,2026,public_billing_reference
+D9944,Occlusal guard hard appliance full arch,Adjunctive general services,50000,2026,public_billing_reference
+D9951,Occlusal adjustment limited,Adjunctive general services,12000,2026,public_billing_reference
