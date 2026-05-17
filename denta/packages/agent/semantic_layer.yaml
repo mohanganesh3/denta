@@ -1,0 +1,62 @@
+version: 1
+tenant_scope:
+  column: tenant_id
+allowed_tables:
+  - appointments
+  - patients
+  - procedures
+  - providers
+  - ledger_entries
+  - claims
+  - claim_procedures
+  - documents
+metrics:
+  production_net:
+    expression: sum(procedures.fee_cents) - sum(ledger_entries.amount_cents where type = writeoff)
+    grain: procedure
+    required_tables: [procedures, ledger_entries]
+  collection_rate:
+    expression: payments / net_production
+    grain: tenant_period
+    required_tables: [ledger_entries]
+  ar_aging:
+    expression: claims.total_billed_cents - claims.total_paid_cents grouped by submitted_at age
+    grain: claim
+    required_tables: [claims]
+  weekly_new_patients:
+    expression: count(patients.id) grouped by first_visit_at week
+    grain: patient_week
+    required_tables: [patients]
+dimensions:
+  provider:
+    table: providers
+    key: id
+    label: full_name
+  patient:
+    table: patients
+    key: id
+    label: last_name
+  claim:
+    table: claims
+    key: id
+    label: status
+joins:
+  procedures_provider:
+    left: procedures.provider_id
+    right: providers.id
+    cardinality: many_to_one
+  procedures_appointment:
+    left: procedures.appointment_id
+    right: appointments.id
+    cardinality: many_to_one
+  claim_procedures_claim:
+    left: claim_procedures.claim_id
+    right: claims.id
+    cardinality: many_to_one
+  claim_procedures_procedure:
+    left: claim_procedures.procedure_id
+    right: procedures.id
+    cardinality: many_to_one
+limits:
+  max_joins: 5
+  max_rows: 1000

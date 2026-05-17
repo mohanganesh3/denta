@@ -13,11 +13,26 @@ def make_session_factory(database_url: str | None = None) -> sessionmaker[Sessio
     return sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 
+def make_agent_read_session_factory(database_url: str | None = None) -> sessionmaker[Session]:
+    settings = get_settings()
+    url = database_url or settings.agent_read_database_url or settings.database_url
+    return make_session_factory(url)
+
+
 SessionLocal = make_session_factory()
+AgentReadSessionLocal = make_agent_read_session_factory()
 
 
 def get_db() -> Generator[Session]:
     db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_agent_read_db() -> Generator[Session]:
+    db = AgentReadSessionLocal()
     try:
         yield db
     finally:

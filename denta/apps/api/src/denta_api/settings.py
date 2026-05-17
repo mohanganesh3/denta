@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./denta.local.db"
+    agent_read_database_url: str | None = None
     jwt_secret: str = "local-development-secret-change-before-use"
     access_token_minutes: int = 15
     refresh_token_days: int = 14

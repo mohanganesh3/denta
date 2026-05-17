@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from denta_api.database import get_db
+from denta_api.database import get_agent_read_db, get_db
 from denta_api.deps import tenant_scoped_user
 from denta_api.models import AgentMessage, AgentRun, AgentThread, User, new_id, utc_now
 from denta_api.schemas import AgentStreamRequest
@@ -23,8 +23,9 @@ async def stream_agent(
     payload: AgentStreamRequest,
     user: Annotated[User, Depends(tenant_scoped_user)],
     db: Annotated[Session, Depends(get_db)],
+    agent_db: Annotated[Session, Depends(get_agent_read_db)],
 ) -> StreamingResponse:
-    result = execute_agent_run(db, user=user, payload=payload)
+    result = execute_agent_run(db, agent_db=agent_db, user=user, payload=payload)
 
     async def events():
         for event in result["events"]:
@@ -34,7 +35,9 @@ async def stream_agent(
     return StreamingResponse(events(), media_type="text/event-stream")
 
 
-def execute_agent_run(db: Session, *, user: User, payload: AgentStreamRequest) -> dict[str, Any]:
+def execute_agent_run(
+    db: Session, *, agent_db: Session, user: User, payload: AgentStreamRequest
+) -> dict[str, Any]:
     thread = resolve_thread(db, user=user, thread_id=payload.thread_id)
     run = AgentRun(
         id=new_id(),
@@ -63,7 +66,7 @@ def execute_agent_run(db: Session, *, user: User, payload: AgentStreamRequest) -
     )
     db.flush()
     result = run_readonly_agent(
-        db,
+        agent_db,
         question=payload.message,
         tenant_id=user.tenant_id,
         thread_id=thread.id,

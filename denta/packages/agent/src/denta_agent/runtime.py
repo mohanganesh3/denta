@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-import sqlglot
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from denta_agent.validator import validate_readonly_sql
 
 
 class AgentEvent(BaseModel):
@@ -164,30 +165,14 @@ def sql_drafter_node(state: AgentState) -> dict[str, Any]:
 
 
 def sql_validator_node(state: AgentState) -> dict[str, Any]:
-    parsed = sqlglot.parse_one(state.sql, read="sqlite")
-    if parsed.key.upper() != "SELECT":
-        raise ValueError("agent SQL must be read-only")
-    tables = {table.name for table in parsed.find_all(sqlglot.expressions.Table)}
-    allowed = {
-        "appointments",
-        "patients",
-        "procedures",
-        "providers",
-        "ledger_entries",
-        "claims",
-        "claim_procedures",
-        "documents",
-    }
-    blocked = tables - allowed
-    if blocked:
-        raise ValueError(f"agent SQL uses out-of-scope tables: {sorted(blocked)}")
+    validation = validate_readonly_sql(state.sql)
     return {
         "events": state.events
         + [
             AgentEvent(
                 type="on_tool_end",
                 name="sql_validator",
-                payload={"tables": sorted(tables)},
+                payload={"joins": validation.joins, "tables": validation.tables},
             )
         ],
     }

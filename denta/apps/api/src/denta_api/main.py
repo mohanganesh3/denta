@@ -3,7 +3,7 @@ from collections.abc import Generator
 from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
-from denta_api.database import get_db
+from denta_api.database import get_agent_read_db, get_db
 from denta_api.routes import router
 
 
@@ -21,6 +21,7 @@ def create_app(session_factory: sessionmaker[Session] | None = None) -> FastAPI:
                 db.close()
 
         app.dependency_overrides[get_db] = test_db
+        app.dependency_overrides[get_agent_read_db] = test_db
 
     @app.get("/health")
     async def health() -> dict[str, str]:
