@@ -1,0 +1,32 @@
+@import "./src/button.css";
+
+@theme {
+  --color-bg: #fafaf7;
+  --color-bg-dark: #0b0b0c;
+  --color-fg: #0e0e11;
+  --color-fg-dark: #f4f4f0;
+  --color-accent: #0f6b5c;
+  --color-positive: #1a7f4c;
+  --color-warn: #b66b00;
+  --color-danger: #a8302a;
+}
+
+:root {
+  --color-bg: #fafaf7;
+  --color-bg-dark: #0b0b0c;
+  --color-fg: #0e0e11;
+  --color-fg-dark: #f4f4f0;
+  --color-accent: #0f6b5c;
+  --color-positive: #1a7f4c;
+  --color-warn: #b66b00;
+  --color-danger: #a8302a;
+  --color-border: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  --color-muted: color-mix(in srgb, var(--color-fg) 58%, transparent);
+  --color-subtle: color-mix(in srgb, var(--color-fg) 72%, transparent);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-standard: 200ms;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
