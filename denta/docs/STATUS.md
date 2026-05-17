@@ -1,8 +1,8 @@
-STATUS: GOAL 3 BLOCKED — independent Goal 6 complete
+STATUS: GOAL 4 IN PROGRESS
 Last compaction: never
-Last commit: 1ff4230
-Data gaps: CDT 2026 CSV has no rows; authoritative `data/cdt-2026.csv` required before seeded procedures and claims can be generated.
-Open blockers: Goal 3 cannot pass without CDT rows.
+Last commit: c33dd7f
+Data gaps: (none)
+Open blockers: (none)
 
 ---
 
@@ -62,3 +62,21 @@ GOAL 6 — Marketing site  : DONE @ 1ff4230
 - pnpm scan:secrets: green
 - evidence: docs/test-evidence/goal-6/home.png
 - notes: Added marketing, product, pricing, team, careers, blog, legal, and style routes with crawler checks for links, copy, and forbidden classes.
+
+---
+
+GOAL 3 — Deterministic seeded dental dataset  : DONE @ c33dd7f
+- code: data/cdt-2026.csv; data/seed/{dentalgen.py,__main__.py,tests}; apps/api/src/denta_api/models.py; docs/ADR/cdt-data-source.md
+- tests: data/seed/tests/test_dentalgen.py; apps/api/tests/test_auth.py; apps/web/e2e/{auth,marketing,scaffold}.spec.ts
+- pnpm test: 4 passed
+- uv run pytest: 17 passed
+- pnpm e2e: 16 passed
+- make seed: green; seed 42 wrote 2 tenants, 14 providers, 3,500 patients, 16,000 appointments, 19,153 procedures, 1,000 claims, 12,000 notes
+- alembic: baseline upgrade green against a fresh SQLite database
+- pnpm build: green, 23 static pages generated
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: docs/test-evidence/goal-3/seed-summary.json
+- notes: Replaced the header-only CDT file with an operator-approved 100-code public-reference subset, documented the licensing path, and added byte-identical dump invariants.
