@@ -41,6 +41,73 @@ test("chat streams answer chunks, tool cards, and citation row", async ({ page }
   await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "chat.png") });
 });
 
+test("approval card renders before and after diff for resume decisions", async ({ page }) => {
+  let startCount = 0;
+  await page.route("**/api/agent/actions/start", (route) => {
+    startCount += 1;
+    const requestBody = JSON.parse(route.request().postData() ?? "{}") as { message: string };
+    const claimId =
+      requestBody.message.match(/[0-9a-f-]{36}/)?.[0] ??
+      "11111111-1111-1111-1111-111111111111";
+    route.fulfill({
+      body: JSON.stringify({
+        approval: {
+          action: "post_claim",
+          after: { claim_id: claimId, status: "submitted" },
+          before: { claim_id: claimId, status: "ready" },
+          diff: {
+            after: { status: "submitted" },
+            before: { status: "ready" }
+          },
+          resource: "claims",
+          resource_id: claimId
+        },
+        interrupt_id: `int-${startCount}`,
+        run_id: `run-${startCount}`,
+        status: "interrupted"
+      }),
+      contentType: "application/json",
+      status: 200
+    });
+  });
+  await page.route("**/api/agent/interrupts/**/resume", async (route) => {
+    const requestBody = JSON.parse(route.request().postData() ?? "{}") as { decision: string };
+    route.fulfill({
+      body: JSON.stringify({ status: requestBody.decision }),
+      contentType: "application/json",
+      status: 200
+    });
+  });
+  await page.goto("/chat");
+  await page
+    .getByLabel("Question")
+    .fill("post claim 11111111-1111-1111-1111-111111111111");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByLabel("Approval card")).toBeVisible();
+  await expect(page.getByText("Before")).toBeVisible();
+  await expect(page.getByText("After")).toBeVisible();
+  await expect(page.getByText('"status": "ready"')).toBeVisible();
+  await expect(page.getByText('"status": "submitted"')).toBeVisible();
+
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Approved and applied")).toBeVisible();
+  await expect(page.getByText("approved", { exact: true })).toBeVisible();
+
+  await page
+    .getByLabel("Question")
+    .fill("post claim 22222222-2222-2222-2222-222222222222");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByLabel("Approval card")).toBeVisible();
+  await page.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByText("Rejected with no change")).toBeVisible();
+  await expect(page.getByText("rejected", { exact: true })).toBeVisible();
+
+  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-9");
+  mkdirSync(evidenceDir, { recursive: true });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "chat-approval.png") });
+});
+
 function event(type: string, name: string, payload: Record<string, unknown>) {
   return `data: ${JSON.stringify({ name, payload, type })}\n\n`;
 }

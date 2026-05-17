@@ -2,20 +2,60 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+from datetime import timedelta
 from typing import Annotated, Any
 
 from denta_agent import run_readonly_agent
+from denta_agent.write_tools import WRITE_TOOL_ACTIONS
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from denta_api.database import get_agent_read_db, get_db
-from denta_api.deps import tenant_scoped_user
-from denta_api.models import AgentMessage, AgentRun, AgentThread, User, new_id, utc_now
-from denta_api.schemas import AgentStreamRequest
+from denta_api.deps import current_role_names, tenant_scoped_user
+from denta_api.models import (
+    AgentInterrupt,
+    AgentMessage,
+    AgentRun,
+    AgentThread,
+    Appointment,
+    AuditLog,
+    Claim,
+    Document,
+    Patient,
+    RecallTarget,
+    User,
+    new_id,
+    utc_now,
+)
+from denta_api.rbac import role_allowed
+from denta_api.schemas import AgentMutationRequest, AgentStreamRequest, ApprovalResumeRequest
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
+ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+class ApprovalState(BaseModel):
+    value: dict[str, Any]
+    resume: dict[str, Any] | None = None
+
+
+def interrupt_for_approval(value: dict[str, Any]) -> dict[str, Any]:
+    graph = StateGraph(ApprovalState)
+
+    def pause_node(state: ApprovalState) -> dict[str, Any]:
+        return {"resume": interrupt(state.value)}
+
+    graph.add_node("interrupt_for_approval", pause_node)
+    graph.add_edge(START, "interrupt_for_approval")
+    graph.add_edge("interrupt_for_approval", END)
+    result = graph.compile().invoke({"value": value})
+    return {"interrupts": [item.value for item in result.get("__interrupt__", [])]}
 
 
 @router.post("/stream")
@@ -33,6 +73,120 @@ async def stream_agent(
             await asyncio.sleep(0)
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+@router.post("/actions/start")
+def start_mutation(
+    payload: AgentMutationRequest,
+    user: Annotated[User, Depends(tenant_scoped_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    thread = resolve_thread(db, user=user, thread_id=payload.thread_id)
+    proposal = propose_action(db, user=user, message=payload.message)
+    enforce_action(user, proposal)
+    graph_pause = interrupt_for_approval(proposal)
+    run = AgentRun(
+        id=new_id(),
+        tenant_id=user.tenant_id,
+        thread_id=thread.id,
+        status="interrupted",
+        started_at=utc_now(),
+        completed_at=None,
+        created_at=utc_now(),
+        updated_at=utc_now(),
+        deleted_at=None,
+    )
+    db.add(run)
+    db.flush()
+    pending = AgentInterrupt(
+        id=new_id(),
+        tenant_id=user.tenant_id,
+        run_id=run.id,
+        status="pending",
+        value=proposal,
+        created_at=utc_now(),
+        updated_at=utc_now(),
+        deleted_at=None,
+    )
+    db.add(pending)
+    db.add(
+        AgentMessage(
+            id=new_id(),
+            tenant_id=user.tenant_id,
+            thread_id=thread.id,
+            role="user",
+            content=payload.message,
+            citations=[],
+            created_at=utc_now(),
+            updated_at=utc_now(),
+            deleted_at=None,
+        )
+    )
+    db.commit()
+    return {
+        "approval": proposal,
+        "interrupt_id": pending.id,
+        "langgraph": graph_pause,
+        "run_id": run.id,
+        "status": "interrupted",
+    }
+
+
+@router.post("/interrupts/{interrupt_id}/resume")
+def resume_mutation(
+    interrupt_id: str,
+    payload: ApprovalResumeRequest,
+    user: Annotated[User, Depends(tenant_scoped_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    decision = payload.decision.lower()
+    if decision not in {"approved", "rejected"}:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="bad decision")
+    pending = db.scalar(
+        select(AgentInterrupt).where(
+            AgentInterrupt.id == interrupt_id,
+            AgentInterrupt.tenant_id == user.tenant_id,
+        )
+    )
+    if pending is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="interrupt not found")
+    if pending.status != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="interrupt already resumed",
+        )
+    run = db.get(AgentRun, pending.run_id)
+    if run is None or run.tenant_id != user.tenant_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="run not found")
+    proposal = dict(pending.value)
+    enforce_action(user, proposal)
+    resume_command = Command(resume={"decision": decision})
+    if decision == "rejected":
+        pending.status = "rejected"
+        run.status = "completed"
+        run.completed_at = utc_now()
+        db.commit()
+        return {"command": str(resume_command), "status": "rejected"}
+    before, after = execute_approved_action(db, user=user, proposal=proposal)
+    db.add(
+        AuditLog(
+            id=new_id(),
+            tenant_id=user.tenant_id,
+            actor_user_id=user.id,
+            action=str(proposal["action"]),
+            resource_type=str(proposal["resource"]),
+            resource_id=str(proposal["resource_id"]),
+            before=before,
+            after=after,
+            created_at=utc_now(),
+        )
+    )
+    pending.status = "approved"
+    pending.value = {**proposal, "resume": {"decision": "approved"}}
+    run.status = "completed"
+    run.completed_at = utc_now()
+    db.commit()
+    return {"after": after, "before": before, "command": str(resume_command), "status": "approved"}
 
 
 def execute_agent_run(
@@ -120,3 +274,214 @@ def resolve_thread(db: Session, *, user: User, thread_id: str | None) -> AgentTh
 
 def serialize_event(event: Any) -> dict[str, Any]:
     return event.model_dump() if hasattr(event, "model_dump") else dict(event)
+
+
+def propose_action(db: Session, *, user: User, message: str) -> dict[str, Any]:
+    lowered = message.lower()
+    resource_id = first_id(message)
+    if resource_id is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="id required")
+    if "post" in lowered and "claim" in lowered:
+        claim = tenant_claim(db, user, resource_id)
+        before = claim_snapshot(claim)
+        after = {**before, "status": "submitted"}
+        return approval_payload("post_claim", "claims", "post", claim.id, before, after)
+    if "appeal" in lowered and "claim" in lowered:
+        claim = tenant_claim(db, user, resource_id)
+        before = claim_snapshot(claim)
+        after = {**before, "status": "appealed"}
+        return approval_payload("mark_claim_appealed", "claims", "appeal", claim.id, before, after)
+    if "reschedule" in lowered or "move appointment" in lowered:
+        appointment = tenant_appointment(db, user, resource_id)
+        before = appointment_snapshot(appointment)
+        next_start = appointment.scheduled_start + timedelta(days=7)
+        after = {**before, "scheduled_start": next_start.isoformat()}
+        return approval_payload(
+            "reschedule_appointment",
+            "appointments",
+            "reschedule",
+            appointment.id,
+            before,
+            after,
+        )
+    if "recall" in lowered:
+        recall = tenant_recall(db, user, resource_id)
+        before = recall_snapshot(recall)
+        after = {**before, "status": "scheduled", "assignee_user_id": user.id}
+        return approval_payload("assign_recall", "recall", "assign", recall.id, before, after)
+    if "sms" in lowered or "text" in lowered:
+        patient = tenant_patient(db, user, resource_id)
+        before = {"drafts": 0, "patient_id": patient.id}
+        after = {
+            "body": "Please call the office to confirm your appointment.",
+            "patient_id": patient.id,
+        }
+        return approval_payload(
+            "draft_patient_sms",
+            "communications",
+            "draft",
+            patient.id,
+            before,
+            after,
+        )
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail="unsupported action",
+    )
+
+
+def approval_payload(
+    action: str,
+    resource: str,
+    permission: str,
+    resource_id: str,
+    before: dict[str, Any],
+    after: dict[str, Any],
+) -> dict[str, Any]:
+    if action not in WRITE_TOOL_ACTIONS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="unsupported action",
+        )
+    return {
+        "action": action,
+        "after": after,
+        "before": before,
+        "diff": {"after": after, "before": before},
+        "permission": permission,
+        "resource": resource,
+        "resource_id": resource_id,
+    }
+
+
+def enforce_action(user: User, proposal: dict[str, Any]) -> None:
+    allowed = role_allowed(
+        current_role_names(user),
+        str(proposal["resource"]),
+        str(proposal["permission"]),
+    )
+    if not allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="role denied")
+
+
+def execute_approved_action(
+    db: Session, *, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    action = proposal["action"]
+    if action == "post_claim":
+        claim = tenant_claim(db, user, str(proposal["resource_id"]))
+        before = claim_snapshot(claim)
+        claim.status = "submitted"
+        claim.submitted_at = utc_now()
+        return before, claim_snapshot(claim)
+    if action == "mark_claim_appealed":
+        claim = tenant_claim(db, user, str(proposal["resource_id"]))
+        before = claim_snapshot(claim)
+        claim.status = "appealed"
+        return before, claim_snapshot(claim)
+    if action == "reschedule_appointment":
+        appointment = tenant_appointment(db, user, str(proposal["resource_id"]))
+        before = appointment_snapshot(appointment)
+        duration = appointment.scheduled_end - appointment.scheduled_start
+        appointment.scheduled_start = appointment.scheduled_start + timedelta(days=7)
+        appointment.scheduled_end = appointment.scheduled_start + duration
+        return before, appointment_snapshot(appointment)
+    if action == "assign_recall":
+        recall = tenant_recall(db, user, str(proposal["resource_id"]))
+        before = recall_snapshot(recall)
+        recall.status = "scheduled"
+        return before, recall_snapshot(recall) | {"assignee_user_id": user.id}
+    if action == "draft_patient_sms":
+        patient = tenant_patient(db, user, str(proposal["resource_id"]))
+        before = {"patient_id": patient.id}
+        after = dict(proposal["after"])
+        db.add(
+            Document(
+                id=new_id(),
+                tenant_id=user.tenant_id,
+                patient_id=patient.id,
+                kind="sms_draft",
+                title="Patient SMS draft",
+                body=str(after["body"]),
+                embedding=None,
+                created_at=utc_now(),
+                updated_at=utc_now(),
+                deleted_at=None,
+            )
+        )
+        return before, after
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail="unsupported action",
+    )
+
+
+def first_id(message: str) -> str | None:
+    match = ID_PATTERN.search(message.lower())
+    return match.group(0) if match else None
+
+
+def tenant_claim(db: Session, user: User, claim_id: str) -> Claim:
+    claim = db.scalar(select(Claim).where(Claim.id == claim_id, Claim.tenant_id == user.tenant_id))
+    if claim is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="claim not found")
+    return claim
+
+
+def tenant_appointment(db: Session, user: User, appointment_id: str) -> Appointment:
+    appointment = db.scalar(
+        select(Appointment).where(
+            Appointment.id == appointment_id,
+            Appointment.tenant_id == user.tenant_id,
+        )
+    )
+    if appointment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="appointment not found")
+    return appointment
+
+
+def tenant_recall(db: Session, user: User, recall_id: str) -> RecallTarget:
+    recall = db.scalar(
+        select(RecallTarget).where(
+            RecallTarget.id == recall_id,
+            RecallTarget.tenant_id == user.tenant_id,
+        )
+    )
+    if recall is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="recall not found")
+    return recall
+
+
+def tenant_patient(db: Session, user: User, patient_id: str) -> Patient:
+    patient = db.scalar(
+        select(Patient).where(
+            Patient.id == patient_id,
+            Patient.tenant_id == user.tenant_id,
+        )
+    )
+    if patient is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="patient not found")
+    return patient
+
+
+def claim_snapshot(claim: Claim) -> dict[str, Any]:
+    return {
+        "claim_id": claim.id,
+        "status": claim.status,
+        "submitted_at": claim.submitted_at.isoformat() if claim.submitted_at else None,
+        "total_billed_cents": claim.total_billed_cents,
+        "total_paid_cents": claim.total_paid_cents,
+    }
+
+
+def appointment_snapshot(appointment: Appointment) -> dict[str, Any]:
+    return {
+        "appointment_id": appointment.id,
+        "scheduled_end": appointment.scheduled_end.isoformat(),
+        "scheduled_start": appointment.scheduled_start.isoformat(),
+        "status": appointment.status,
+    }
+
+
+def recall_snapshot(recall: RecallTarget) -> dict[str, Any]:
+    return {"due_at": recall.due_at.isoformat(), "recall_id": recall.id, "status": recall.status}

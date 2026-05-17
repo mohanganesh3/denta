@@ -14,12 +14,30 @@ type Citation = {
   label: string;
 };
 
+type ApprovalPayload = {
+  action: string;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  diff: Record<string, unknown>;
+  resource: string;
+  resource_id: string;
+};
+
+type ApprovalState = {
+  approval: ApprovalPayload;
+  interrupt_id: string;
+  run_id: string;
+  status: string;
+};
+
 export default function ChatClient() {
   const [question, setQuestion] = useState("Show me my top-producing hygienist last quarter");
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const [answer, setAnswer] = useState("");
   const [status, setStatus] = useState("Ready");
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  const [approval, setApproval] = useState<ApprovalState | null>(null);
+  const [approvalResult, setApprovalResult] = useState("");
 
   const toolEvents = useMemo(
     () => events.filter((event) => event.type === "on_tool_start" || event.type === "on_tool_end"),
@@ -35,7 +53,13 @@ export default function ChatClient() {
     event.preventDefault();
     setEvents([]);
     setAnswer("");
+    setApproval(null);
+    setApprovalResult("");
     setSelectedCitation(null);
+    if (needsApproval(question)) {
+      await startApproval(question);
+      return;
+    }
     setStatus("Running SQL-grounded analysis");
     const response = await fetch("/api/agent/stream", {
       body: JSON.stringify({ message: question }),
@@ -67,6 +91,43 @@ export default function ChatClient() {
     setStatus("Complete");
   }
 
+  async function startApproval(message: string) {
+    setStatus("Preparing approval");
+    const response = await fetch("/api/agent/actions/start", {
+      body: JSON.stringify({ message }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      setStatus("Approval unavailable");
+      return;
+    }
+    const body = (await response.json()) as ApprovalState;
+    setApproval(body);
+    setStatus("Approval required");
+    setAnswer("This action is paused until a permitted user reviews the change.");
+  }
+
+  async function resumeApproval(decision: "approved" | "rejected") {
+    if (!approval) {
+      return;
+    }
+    setStatus(decision === "approved" ? "Applying approved change" : "Rejecting change");
+    const response = await fetch(`/api/agent/interrupts/${approval.interrupt_id}/resume`, {
+      body: JSON.stringify({ decision }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      setStatus("Resume denied");
+      setApprovalResult("The approval could not be resumed for this role.");
+      return;
+    }
+    const body = (await response.json()) as { status: string };
+    setApprovalResult(body.status);
+    setStatus(body.status === "approved" ? "Approved and applied" : "Rejected with no change");
+  }
+
   function handleEvent(event: AgentEvent) {
     setEvents((current) => [...current, event]);
     if (event.type === "on_chat_model_stream") {
@@ -88,6 +149,33 @@ export default function ChatClient() {
             <article className="chat-message user-message">{question}</article>
             <article className="chat-message assistant-message">
               {answer || "Run a question to see the answer stream."}
+              {approval ? (
+                <section className="approval-card" aria-label="Approval card">
+                  <div className="approval-card-header">
+                    <span>{approval.approval.action}</span>
+                    <span>{approval.status}</span>
+                  </div>
+                  <div className="approval-diff">
+                    <div>
+                      <p>Before</p>
+                      <pre>{JSON.stringify(approval.approval.before, null, 2)}</pre>
+                    </div>
+                    <div>
+                      <p>After</p>
+                      <pre>{JSON.stringify(approval.approval.after, null, 2)}</pre>
+                    </div>
+                  </div>
+                  <div className="approval-actions">
+                    <button onClick={() => resumeApproval("approved")} type="button">
+                      Approve
+                    </button>
+                    <button onClick={() => resumeApproval("rejected")} type="button">
+                      Reject
+                    </button>
+                    {approvalResult ? <span>{approvalResult}</span> : null}
+                  </div>
+                </section>
+              ) : null}
               {citations.length > 0 ? (
                 <div className="citation-row" aria-label="Citations">
                   {citations.map((citation) => (
@@ -140,4 +228,18 @@ export default function ChatClient() {
       </section>
     </main>
   );
+}
+
+function needsApproval(message: string) {
+  const lowered = message.toLowerCase();
+  return [
+    "post claim",
+    "appeal claim",
+    "reschedule",
+    "move appointment",
+    "assign recall",
+    "draft sms",
+    "draft text",
+    "text patient"
+  ].some((phrase) => lowered.includes(phrase));
 }

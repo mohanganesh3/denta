@@ -15,13 +15,24 @@ m = r.sub == p.sub && keyMatch(r.obj, p.obj) && regexMatch(r.act, p.act)
 """
 
 POLICIES = (
-    ("owner", "claims", "read|post"),
-    ("office_manager", "claims", "read|post"),
-    ("biller", "claims", "read|post"),
+    ("owner", "claims", "read|post|appeal"),
+    ("owner", "appointments", "read|reschedule"),
+    ("owner", "recall", "read|assign"),
+    ("owner", "communications", "read|draft"),
+    ("office_manager", "claims", "read|post|appeal"),
+    ("office_manager", "appointments", "read|reschedule"),
+    ("office_manager", "recall", "read|assign"),
+    ("office_manager", "communications", "read|draft"),
+    ("biller", "claims", "read|post|appeal"),
     ("dentist", "claims", "read"),
     ("hygienist", "claims", "read"),
     ("front_desk", "claims", "read"),
+    ("front_desk", "appointments", "read|reschedule"),
+    ("front_desk", "recall", "read|assign"),
+    ("front_desk", "communications", "read|draft"),
     ("treatment_coordinator", "claims", "read"),
+    ("treatment_coordinator", "recall", "read|assign"),
+    ("treatment_coordinator", "communications", "read|draft"),
 )
 
 

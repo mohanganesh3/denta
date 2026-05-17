@@ -57,3 +57,12 @@ class ProviderScorecardResponse(BaseModel):
 class AgentStreamRequest(BaseModel):
     message: str
     thread_id: str | None = None
+
+
+class AgentMutationRequest(BaseModel):
+    message: str
+    thread_id: str | None = None
+
+
+class ApprovalResumeRequest(BaseModel):
+    decision: str
