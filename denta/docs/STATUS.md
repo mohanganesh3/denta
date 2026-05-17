@@ -1,6 +1,6 @@
-STATUS: GOAL 10 IN PROGRESS
+STATUS: GOAL 11 IN PROGRESS
 Last compaction: 2026-05-17
-Last commit: a1cb250
+Last commit: 2bc6e7c
 Data gaps: (none)
 Open blockers: (none)
 
@@ -163,3 +163,20 @@ GOAL 9 — Write tools + LangGraph HITL interrupts  : DONE @ a1cb250
 - make eval: green scaffold, 13 suites registered
 - evidence: docs/test-evidence/goal-9/
 - notes: Added typed write-tool contracts, LangGraph interrupt pause, approval resume with audit logging, Casbin resume enforcement, and chat ApprovalDiff controls.
+
+---
+
+GOAL 10 — Voice agent (browser ↔ Sarvam Saaras + Bulbul)  : DONE @ 2bc6e7c
+- code: apps/api/src/denta_api/routes/voice.py; apps/web/app/voice; apps/web/public/audio/denta-voice-worklet.js; packages/voice/src/index.ts
+- tests: apps/api/tests/test_voice.py; packages/voice/src/smoke.test.ts; apps/web/e2e/voice.spec.ts
+- pnpm test: 5 passed
+- uv run pytest: 81 passed
+- pnpm e2e: 23 passed
+- alembic: upgrade head green against SQLite
+- pnpm build: green, 30 static/dynamic routes generated
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: docs/test-evidence/goal-10/
+- notes: Added Sarvam-only STT/TTS WebSocket proxies, browser PCM worklet, VAD meter, voice route, first-audio and barge-in checks, reconnect banner, and Goal 10 ADR.
