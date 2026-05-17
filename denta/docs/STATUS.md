@@ -1,6 +1,6 @@
-STATUS: GOAL 12 IN PROGRESS
+STATUS: COMPLETE — all 12 goals green at 55124fb
 Last compaction: 2026-05-17
-Last commit: b934409
+Last commit: 55124fb
 Data gaps: (none)
 Open blockers: (none)
 
@@ -197,3 +197,23 @@ GOAL 11 — Agent stress-test & eval harness  : DONE @ b934409
 - make eval: green, 13 suites passed
 - evidence: docs/test-evidence/goal-11/eval-results.json
 - notes: Replaced suite registration with a seeded mechanical harness for correctness, grounding, HITL, injection, streaming, tool-call, voice-latency, and thinking probes.
+
+---
+
+GOAL 12 — Observability, deploy, demo polish  : DONE @ 55124fb
+- code: docker-compose.yml; infra/{otel-collector.yaml,prometheus.yml,grafana}; scripts/{demo.py,deploy.sh,final_check.sh}; docs/demo.md; README.md
+- tests: scripts/final_check.sh; scripts/demo.py; scripts/deploy.sh --dry-run; docker compose config
+- pnpm test: 5 passed
+- uv run pytest: 81 passed
+- pnpm e2e: 23 passed
+- make up + seed: green; Postgres, Redis, MinIO, Langfuse, OTel Collector, Prometheus, and Grafana running
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- pnpm build: green, 30 static/dynamic routes generated
+- make eval: green, 13 suites passed
+- make demo: green; scripted KPI, five chat questions, HITL approval, and voice transcript path completed
+- evidence: docs/test-evidence/goal-12/demo-run.json
+- notes: Added provisioned observability, one-command deploy dry-run, and a deterministic 90-second demo runner.
+
+STATUS: COMPLETE — all 12 goals green at 55124fb
