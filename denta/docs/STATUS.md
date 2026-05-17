@@ -1,6 +1,6 @@
-STATUS: GOAL 7 IN PROGRESS
+STATUS: GOAL 8 IN PROGRESS
 Last compaction: 2026-05-17
-Last commit: 66f867c
+Last commit: 32bee8c
 Data gaps: (none)
 Open blockers: (none)
 
@@ -113,3 +113,19 @@ GOAL 5 — Dashboard UI (design system v1)  : DONE @ 66f867c
 - make eval: green scaffold, 13 suites registered
 - evidence: docs/test-evidence/goal-5/
 - notes: Added TanStack Query dashboard, API-backed KPI/providercard data, Recharts production split, AR sorting, responsive screenshots, and loading/empty/error states.
+
+---
+
+GOAL 7 — Agent runtime v1 (text chat, read-only)  : DONE @ 32bee8c
+- code: packages/agent/src/denta_agent/{runtime.py,tools.py,checkpointing.py}; apps/api/src/denta_api/routes/agent.py; apps/web/app/chat; apps/web/app/api/agent/stream
+- tests: packages/agent/tests/test_runtime.py; apps/api/tests/test_agent.py; apps/web/e2e/chat.spec.ts plus full existing suites
+- pnpm test: 4 passed
+- uv run pytest: 27 passed
+- pnpm e2e: 21 passed
+- pnpm build: green, 28 static pages/generated routes
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: docs/test-evidence/goal-7/
+- notes: Added SQL-grounded LangGraph read path, typed Pydantic AI tool contract, AsyncPostgresSaver boundary, SSE stream events, chat UI tool cards, and citation row inspection.
