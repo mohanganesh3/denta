@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+KpiValue = int | float | str | dict[str, int | float]
+
 
 class LoginRequest(BaseModel):
     email: str
@@ -21,3 +23,16 @@ class MeResponse(BaseModel):
 
 class MessageResponse(BaseModel):
     detail: str
+
+
+class KpiDatum(BaseModel):
+    value: KpiValue
+    target: str
+    delta_vs_prior_period: float | None
+    last_updated: str
+    source_query: str
+
+
+class KpiSummaryResponse(BaseModel):
+    range: str
+    kpis: dict[str, KpiDatum]

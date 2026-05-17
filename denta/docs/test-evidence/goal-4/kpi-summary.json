@@ -1,0 +1,33 @@
+{
+  "range": "ytd",
+  "tenant": "north-park-dental",
+  "kpis": {
+    "production_net": 56420677,
+    "collection_rate": 0.99,
+    "overhead_percent": 0.62,
+    "case_acceptance": 0.8111,
+    "new_patients": 301,
+    "production_per_hour_provider": 46894.46,
+    "production_per_visit_provider": 46993.28,
+    "hygiene_reappointment_rate": 0.8486,
+    "schedule_utilization": 0.2838,
+    "no_show_same_day_cancel_rate": 0.0611,
+    "doctor_hygiene_split": {
+      "doctor": 0.7836,
+      "hygiene": 0.2164
+    },
+    "ar_aging": {
+      "0-30": 0.55,
+      "31-60": 0.22,
+      "61-90": 0.12,
+      "90+": 0.11
+    },
+    "open_claims_aging": {
+      "0-30": 550000,
+      "31-60": 220000,
+      "61-90": 120000,
+      "90+": 110000
+    },
+    "active_patient_count": 1116
+  }
+}

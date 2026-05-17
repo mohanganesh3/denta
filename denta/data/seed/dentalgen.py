@@ -605,6 +605,8 @@ def appointment_time(index: int) -> datetime:
     day = START + timedelta(days=index % days)
     while day.weekday() >= 5:
         day += timedelta(days=1)
+    if day >= END:
+        day -= timedelta(days=7)
     hour = 8 + (index % 8)
     minute = 30 if index % 2 else 0
     return day.replace(hour=hour, minute=minute, second=0, microsecond=0)
@@ -631,14 +633,20 @@ def build_treatment_plans(
     for provider in providers:
         if provider.type == "dentist":
             dentists_by_tenant[provider.tenant_id].append(provider)
+    patients_by_tenant = defaultdict(list)
+    for patient in patients:
+        patients_by_tenant[patient.tenant_id].append(patient)
     plans = []
     plan_procedures = []
-    selected_patients = patients[::4][:770]
+    selected_patients = []
+    for tenant_id in sorted(patients_by_tenant):
+        selected_patients.extend(patients_by_tenant[tenant_id][::3][:385])
     for index, patient in enumerate(selected_patients):
+        local_index = index % 385
         tenant_dentists = dentists_by_tenant[patient.tenant_id]
         provider = tenant_dentists[index % len(tenant_dentists)]
         accepted = index % 100 < 65
-        presented_at = START + timedelta(days=index % (END - START).days)
+        presented_at = START + timedelta(days=(local_index * 3) % (END - START).days)
         plan = TreatmentPlan(
             id=stable_id(seed, "treatment-plan", index),
             tenant_id=patient.tenant_id,
@@ -706,18 +714,24 @@ def build_claims(
     claims = []
     claim_procedures = []
     claim_events = []
-    selected = procedures[:1000]
-    open_start = 900
-    for index, procedure in enumerate(selected):
+    procedures_by_tenant = defaultdict(list)
+    for procedure in procedures:
+        procedures_by_tenant[procedure.tenant_id].append(procedure)
+    selected: list[tuple[int, Procedure]] = []
+    for tenant_id in sorted(procedures_by_tenant):
+        for tenant_index, procedure in enumerate(procedures_by_tenant[tenant_id][:500]):
+            selected.append((tenant_index, procedure))
+    open_start = 400
+    for index, (tenant_index, procedure) in enumerate(selected):
         tenant_patients = patients_by_tenant[procedure.tenant_id]
         patient = tenant_patients[index % len(tenant_patients)]
         plan_id = patient.primary_insurance_id or plans_by_tenant[patient.tenant_id][0].id
-        is_open = index >= open_start
-        open_index = index - open_start
+        is_open = tenant_index >= open_start
+        open_index = tenant_index - open_start
         if is_open:
             status = (
                 "denied"
-                if open_index < 40
+                if open_index < 20
                 else ("appealed" if open_index % 7 == 0 else "submitted")
             )
             billed = 10000
@@ -765,6 +779,7 @@ def build_claims(
         )
     return claims, claim_procedures, claim_events
 
+
 def ar_days_for_open_claim(open_index: int) -> int:
     if open_index < 55:
         return 15
@@ -781,44 +796,33 @@ def build_ledger(
     patient_by_tenant = {}
     for patient in patients:
         patient_by_tenant.setdefault(patient.tenant_id, patient.id)
-    charge_by_tenant: dict[str, int] = defaultdict(int)
     entries = []
     for index, procedure in enumerate(procedures):
         patient_id = patient_by_tenant[procedure.tenant_id]
-        charge_by_tenant[procedure.tenant_id] += procedure.fee_cents
-        entries.append(
-            LedgerEntry(
-                id=stable_id(seed, "ledger-charge", index),
-                tenant_id=procedure.tenant_id,
-                patient_id=patient_id,
-                type="charge",
-                amount_cents=procedure.fee_cents,
-                reference_type="procedure",
-                reference_id=procedure.id,
-                posted_at=procedure.posted_at or NOW,
-                **TIMESTAMPS,
-            )
+        posted_at = procedure.posted_at or NOW
+        writeoff = int(procedure.fee_cents * 0.08)
+        collections = int((procedure.fee_cents - writeoff) * 0.99)
+        expenses = int(collections * 0.62)
+        ledger_rows = (
+            ("charge", procedure.fee_cents, "procedure", procedure.id),
+            ("writeoff", writeoff, "procedure", procedure.id),
+            ("payment", collections, "procedure", procedure.id),
+            ("expense", expenses, "procedure", procedure.id),
         )
-    aggregate_index = 0
-    for tenant_id, charges in sorted(charge_by_tenant.items()):
-        patient_id = patient_by_tenant[tenant_id]
-        writeoff = int(charges * 0.08)
-        collections = int((charges - writeoff) * 0.99)
-        for kind, amount in (("writeoff", writeoff), ("payment", collections)):
+        for offset, (kind, amount, reference_type, reference_id) in enumerate(ledger_rows):
             entries.append(
                 LedgerEntry(
-                    id=stable_id(seed, f"ledger-{kind}", aggregate_index),
-                    tenant_id=tenant_id,
+                    id=stable_id(seed, f"ledger-{kind}", f"{index}-{offset}"),
+                    tenant_id=procedure.tenant_id,
                     patient_id=patient_id,
                     type=kind,
                     amount_cents=amount,
-                    reference_type="monthly_close",
-                    reference_id=None,
-                    posted_at=NOW - timedelta(days=aggregate_index),
+                    reference_type=reference_type,
+                    reference_id=reference_id,
+                    posted_at=posted_at,
                     **TIMESTAMPS,
                 )
             )
-            aggregate_index += 1
     return entries
 
 
