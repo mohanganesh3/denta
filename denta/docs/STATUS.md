@@ -1,8 +1,8 @@
-STATUS: GOAL 3 NEXT
+STATUS: GOAL 3 BLOCKED
 Last compaction: never
-Last commit: 8ec5505
-Data gaps: (none yet)
-Open blockers: (none)
+Last commit: 50f7e59
+Data gaps: CDT 2026 CSV has no rows; authoritative `data/cdt-2026.csv` required before seeded procedures and claims can be generated.
+Open blockers: Goal 3 cannot pass without CDT rows.
 
 ---
 
@@ -33,3 +33,17 @@ GOAL 2 — Auth + RBAC + multi-tenant skeleton  : DONE @ 8ec5505
 - pnpm scan:secrets: green
 - evidence: docs/test-evidence/goal-2/login.png
 - notes: Added Argon2id login, JWT refresh cookie, Casbin role checks, tenant-scoped claim authorization, and a login route.
+
+---
+
+GOAL 3 — Deterministic seeded dental dataset  : BLOCKED @ 50f7e59
+- code: no seed rows written
+- tests: `wc -l data/cdt-2026.csv` shows header-only source
+- pnpm test: not rerun for blocked data gap
+- uv run pytest: not rerun for blocked data gap
+- pnpm e2e: not rerun for blocked data gap
+- scripts/audit.sh: last green in Goal 2 loop
+- pnpm antislop: last green in Goal 2 loop
+- pnpm scan:secrets: last green in Goal 2 loop
+- evidence: docs/ADR/0002-cdt-2026-data-gap.md
+- notes: Official/public sources confirm CDT descriptors are licensed; I did not fabricate code descriptors or copy prior demo data.
