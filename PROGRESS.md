@@ -1,7 +1,7 @@
 # DENTAL PLATFORM REBUILD — PROGRESS
 
-Last updated: 2026-05-17T10:50:00Z
-Current session working on: Phase 4 telemetry firewall and typed event stream
+Last updated: 2026-05-17T11:02:00Z
+Current session working on: Phase 4 typed approval state and API release behavior
 Last git commit: 429e534 Remediation: real backend, tool-calling agent, persistent approvals, audit log
 
 ## Session Start
@@ -25,11 +25,11 @@ Last git commit: 429e534 Remediation: real backend, tool-calling agent, persiste
 ## PHASE 4 — GRAPH LAYER
 
 - [x] 4.1 Checkpointer boundary — runner now uses `getCheckpointer()`, memory checkpointer removed, SQLite dev mode explicit
-- [ ] 4.2 Telemetry firewall
+- [x] 4.2 Telemetry firewall — `runAgent` and `resumeAgent` now emit only `status`, `card`, `approval_needed`, `answer`, and `error` frames
 - [ ] 4.3 Typed intent classifier
 - [ ] 4.4 Typed intent routing
-- [ ] 4.5 Parallel fetch nodes
-- [ ] 4.6 Typed format nodes
+- [x] 4.5 Parallel fetch nodes — workflow read tools now run with `Promise.all`
+- [~] 4.6 Typed format nodes — deterministic answers added; card payloads still need full typed view-model conversion
 - [ ] 4.7 Durable approval nodes
 - [ ] 4.8 Bounded workflow subgraphs or compatibility executor
 - [ ] 4.9 Root graph/export wiring

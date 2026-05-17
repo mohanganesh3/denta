@@ -13,6 +13,11 @@
 - Added a checkpointer boundary with explicit SQLite compatibility mode.
 - Removed the in-memory checkpointer class from agent graph source.
 - Removed the runtime graph iteration cap and replaced it with compile-time cycle validation.
+- Reworked the agent stream to emit only five dentist-safe event names.
+- Updated the frontend agent stream consumer for the new `status`, `card`, `answer`, `approval_needed`, and `error` events.
+- Removed the visible live-workflow strip from agent text rendering.
+- Replaced generic Sarvam/fallback prose with deterministic dental workflow answers grounded in current mock data.
+- Changed workflow reads from sequential execution to parallel `Promise.all`.
 
 ### Decisions Made
 
@@ -31,3 +36,4 @@
 - Current approval state is split between frontend local status, approval DB status, and graph checkpoint status.
 - Current frontend can still render phase/progress telemetry.
 - Compliance still finds raw `JSON.parse` in `catalog.ts` and `sarvam.ts`; these need to move behind typed parsers outside agent code or be replaced by structured SDK handling.
+- Card payloads are still legacy card data shapes even though the event envelope is now dentist-safe; typed card conversion remains next.

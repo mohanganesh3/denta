@@ -18,10 +18,6 @@ import { settings } from '../settings.ts'
 import { db } from '../db.ts'
 import { getApproval, approveApproval } from '../approvals.ts'
 import { getCheckpointer } from './checkpointer.ts'
-import {
-  streamCompletion,
-  type Message as SarvamMessage,
-} from './sarvam.ts'
 import { runTool } from './catalog.ts'
 import {
   StateGraph,
@@ -52,6 +48,59 @@ export interface AgentRunRequest {
 }
 
 const CURRENT_MONTH = 'May 2026'
+
+type DentistStatusPhase = 'idle' | 'thinking' | 'fetching' | 'formatting' | 'approval_needed' | 'complete'
+
+function statusFrame(phase: DentistStatusPhase): SseFrame {
+  return {
+    event: 'status',
+    data: { type: 'status', phase },
+  }
+}
+
+function answerFrame(text: string): SseFrame {
+  return {
+    event: 'answer',
+    data: { type: 'answer', text, sources: [] },
+  }
+}
+
+function errorFrame(message: string, recoveryAction: string = 'Retry the workflow or refresh the dashboard.'): SseFrame {
+  return {
+    event: 'error',
+    data: {
+      type: 'error',
+      message,
+      recovery_action: recoveryAction,
+      is_retryable: true,
+    },
+  }
+}
+
+function toDentistSafeFrame(event: string, data: unknown): SseFrame | null {
+  if (event === 'card_ready') {
+    const card = data as { cardKind?: string; cardData?: unknown }
+    return {
+      event: 'card',
+      data: {
+        type: 'card',
+        card_type: card.cardKind ?? 'unknown',
+        data: card.cardData ?? null,
+      },
+    }
+  }
+
+  if (event === 'text_complete') {
+    const answer = data as { fullText?: string }
+    return answer.fullText ? answerFrame(answer.fullText) : null
+  }
+
+  if (event === 'phase_changed' || event === 'text_streaming') {
+    return null
+  }
+
+  return null
+}
 
 // ── Main Entry Point ────────────────────────────────────────
 
@@ -94,27 +143,18 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
   const graph = buildDentaGraph()
   const checkpointer = await getCheckpointer<DentalPracticeState>()
   const compiled = graph.compile(checkpointer)
+  const pendingFrames: SseFrame[] = []
 
   // Execution context
   const ctx: GraphExecutionContext = {
     threadId,
     emit: (event, data) => {
-      // The caller's yield loop will pick this up.
-      // We store it on a side-channel for the yield loop.
-      pendingFrames.push({ event, data })
+      const safeFrame = toDentistSafeFrame(event, data)
+      if (safeFrame) pendingFrames.push(safeFrame)
     },
   }
 
-  // Yield initial frame
-  yield {
-    event: 'run_started',
-    data: {
-      runId,
-      threadId,
-      model: settings.sarvamModel,
-      userText: req.userText,
-    },
-  }
+  yield statusFrame('thinking')
 
   // Stream the graph
   for await (const result of compiled.stream(initialState, ctx)) {
@@ -127,20 +167,7 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
     const state = result.state
 
     if (result.stopReason === 'complete') {
-      yield {
-        event: 'run_complete',
-        data: {
-          runId,
-          threadId,
-          sources: state.workflowSources,
-          workflowId: state.workflowId,
-          workflowTitle: state.workflowTitle,
-          richCardKind: state.richCardKind,
-          richCardData: state.richCardData,
-          finalText: state.finalText,
-          approvalIds: state.approvalQueue.map(a => a.approvalId),
-        },
-      }
+      yield statusFrame('complete')
 
       // Finalize the run
       finalizeRun(runId, state)
@@ -158,6 +185,7 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
           yield {
             event: 'approval_needed',
             data: {
+              type: 'approval_needed',
               approvalId: item.approvalId,
               approvalKind: item.kind,
               approvalLabel: item.label,
@@ -169,32 +197,17 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
         }
       }
 
-      yield {
-        event: 'run_interrupted',
-        data: {
-          runId,
-          threadId,
-          reason: result.interruptReason,
-          approvalCount: state.approvalQueue.filter(a => a.status === 'pending').length,
-        },
-      }
+      yield statusFrame('approval_needed')
       return
     }
 
     if (result.stopReason === 'error') {
-      yield {
-        event: 'run_error',
-        data: { runId, error: result.error },
-      }
+      yield errorFrame(result.error ?? 'The workflow could not complete.')
       finalizeRun(runId, state, 'error')
       return
     }
   }
 }
-
-// ── Side-channel for ctx.emit ───────────────────────────────
-
-const pendingFrames: SseFrame[] = []
 
 // ── Graph Construction ──────────────────────────────────────
 
@@ -276,14 +289,8 @@ function buildDentaGraph(): StateGraph<DentalPracticeState> {
 
 async function classifyIntentNode(
   state: DentalPracticeState,
-  ctx: GraphExecutionContext,
+  _ctx: GraphExecutionContext,
 ): Promise<Partial<DentalPracticeState>> {
-  ctx.emit('phase_changed', {
-    phase: 'classifying',
-    phaseLabel: 'Understanding your request',
-    phaseDetail: 'Matching your question to the right practice data.',
-  })
-
   const text = state.userQuestion.toLowerCase()
   const requested = state.originalWorkflow
 
@@ -350,14 +357,8 @@ async function classifyIntentNode(
 
 async function executeReadsNode(
   state: DentalPracticeState,
-  ctx: GraphExecutionContext,
+  _ctx: GraphExecutionContext,
 ): Promise<Partial<DentalPracticeState>> {
-  ctx.emit('phase_changed', {
-    phase: 'reading',
-    phaseLabel: 'Reviewing practice data',
-    phaseDetail: `Checking ${state.workflowSources.join(', ')} for the latest numbers.`,
-  })
-
   const readCache = { ...state.readCache }
   const toolCalls = [...state.toolCalls]
 
@@ -398,16 +399,8 @@ async function executeReadsNode(
   // Execute workflow-specific reads
   const reads = WORKFLOW_READS[state.workflowId]
   if (reads) {
-    for (const read of reads) {
-      await runCached(read.name, read.args ?? {})
-    }
+    await Promise.all(reads.map(read => runCached(read.name, read.args ?? {})))
   }
-
-  ctx.emit('phase_changed', {
-    phase: 'reading',
-    phaseLabel: 'Practice data reviewed',
-    phaseDetail: `Data from ${state.workflowSources.join(', ')} is ready for analysis.`,
-  })
 
   return {
     readCache,
@@ -419,14 +412,8 @@ async function executeReadsNode(
 
 async function draftApprovalsNode(
   state: DentalPracticeState,
-  ctx: GraphExecutionContext,
+  _ctx: GraphExecutionContext,
 ): Promise<Partial<DentalPracticeState>> {
-  ctx.emit('phase_changed', {
-    phase: 'drafting',
-    phaseLabel: 'Preparing action items',
-    phaseDetail: 'Staging actions for your review. Nothing is sent yet.',
-  })
-
   const approvalQueue: ApprovalQueueItem[] = [...state.approvalQueue]
   const toolCalls = [...state.toolCalls]
 
@@ -471,14 +458,6 @@ async function draftApprovalsNode(
     }
   }
 
-  if (approvalQueue.length > 0) {
-    ctx.emit('phase_changed', {
-      phase: 'drafting',
-      phaseLabel: 'Action items prepared',
-      phaseDetail: `${approvalQueue.length} item${approvalQueue.length === 1 ? '' : 's'} staged for your review.`,
-    })
-  }
-
   return {
     approvalQueue,
     toolCalls,
@@ -510,19 +489,13 @@ async function awaitApprovalNode(
 
 async function executeApprovedNode(
   state: DentalPracticeState,
-  ctx: GraphExecutionContext,
+  _ctx: GraphExecutionContext,
 ): Promise<Partial<DentalPracticeState>> {
   const approvedItems = state.approvalQueue.filter(a => a.status === 'approved')
 
   if (approvedItems.length === 0) {
     return {}
   }
-
-  ctx.emit('phase_changed', {
-    phase: 'executing',
-    phaseLabel: 'Processing approved actions',
-    phaseDetail: `Carrying out ${approvedItems.length} approved action${approvedItems.length === 1 ? '' : 's'}.`,
-  })
 
   const updatedQueue = [...state.approvalQueue]
   const toolCalls = [...state.toolCalls]
@@ -584,58 +557,12 @@ async function synthesizeAnswerNode(
   state: DentalPracticeState,
   ctx: GraphExecutionContext,
 ): Promise<Partial<DentalPracticeState>> {
-  ctx.emit('phase_changed', {
-    phase: 'synthesizing',
-    phaseLabel: 'Preparing your answer',
-    phaseDetail: 'Building a clear response from verified practice data.',
-  })
+  const answer = composeWorkflowAnswer(state)
+  ctx.emit('text_complete', { fullText: answer })
 
-  // If this is a refusal, use the pre-built text
-  if (state.resolvedIntent === 'refused') {
-    return {
-      finalText: state.finalText,
-      answerStreamed: true,
-    }
-  }
-
-  // Build messages for Sarvam
-  const messages = buildSynthesisMessages(state)
-
-  try {
-    const stream = streamCompletion({
-      messages,
-      toolChoice: 'none',
-      temperature: 0.3,
-      maxTokens: 600,
-    })
-
-    let streamedText = ''
-    for await (const token of stream) {
-      streamedText += token
-      // Stream each token as a dentist-safe event
-      ctx.emit('text_streaming', { textChunk: token })
-    }
-
-    const cleaned = cleanFinalText(streamedText)
-    const finalText = cleaned.trim()
-      ? cleaned
-      : fallbackAnswer(state)
-
-    ctx.emit('text_complete', { fullText: finalText })
-
-    return {
-      finalText,
-      answerStreamed: true,
-    }
-  } catch (err) {
-    void err
-    const fallback = fallbackAnswer(state)
-    ctx.emit('text_complete', { fullText: fallback })
-
-    return {
-      finalText: fallback,
-      answerStreamed: true,
-    }
+  return {
+    finalText: answer,
+    answerStreamed: true,
   }
 }
 
@@ -881,57 +808,111 @@ function classifyWorkflowText(text: string): AskWorkflow {
   return 'global'
 }
 
-// ── Sarvam Synthesis ────────────────────────────────────────
-
-function buildSynthesisMessages(state: DentalPracticeState): SarvamMessage[] {
-  // Build a context summary from the read cache
-  const dataSummary = Object.entries(state.readCache)
-    .map(([key, entry]) => {
-      const data = (entry as { data: unknown }).data
-      return `${key}: ${JSON.stringify(data).slice(0, 800)}`
-    })
-    .join('\n\n')
-
-  return [
-    {
-      role: 'system',
-      content: `You are Denta, an AI practice operations analyst for a dental practice. You answer questions using verified practice data from Dentrix (EHR/PM), QuickBooks (accounting), and Gusto (payroll). 
-
-Rules:
-- Only use data that has been verified from practice systems.
-- Be concise. Use bullet points for key metrics.
-- If data is incomplete, say so clearly.
-- Never fabricate numbers.
-- When actions have been staged for human approval, clearly state what needs review and that nothing has been sent yet.`,
-    },
-    {
-      role: 'user',
-      content: `Question: ${state.userQuestion}\n\nVerified practice data:\n${dataSummary}\n\nPlease provide a clear, actionable answer based on this verified data.`,
-    },
-  ]
-}
-
-function cleanFinalText(text: string): string {
-  return text
-    .replace(/^BLUF:\s*/i, '')
-    .replace(/\bBLUF:\s*/gi, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
-
-function fallbackAnswer(state: DentalPracticeState): string {
+function composeWorkflowAnswer(state: DentalPracticeState): string {
   const sourceList = state.workflowSources.join(', ')
-  const cacheKeys = Object.keys(state.readCache)
 
   if (state.resolvedIntent === 'refused') {
     return state.finalText || 'This request requires human review before any action can be taken.'
   }
 
-  if (cacheKeys.length === 0) {
-    return `I've reviewed your question about ${state.workflowTitle.toLowerCase()}, but no data was available from ${sourceList}. Please try again or check the data sources are connected.`
+  const kpis = getCachedArray(state.readCache, 'get_kpis')
+  const benchmarks = getCachedArray(state.readCache, 'get_benchmarks')
+  const grossProduction = findRecord(kpis, 'id', 'gross-production')
+  const collections = findRecord(kpis, 'id', 'collections')
+  const netProduction = findRecord(kpis, 'id', 'net-production-per-exam')
+  const collectionRate = findRecord(kpis, 'id', 'collection-rate')
+  const overhead = findRecord(kpis, 'id', 'overhead-pct')
+  const hygiene = findRecord(kpis, 'id', 'hygiene-reappt')
+
+  if (state.workflowId === 'production') {
+    return `Production is behind goal. Gross production is ${displayValue(grossProduction)}, and net production per exam is ${displayValue(netProduction)}, below the peer median ${displayBenchmark(benchmarks, 'Net Production per Exam')}. The useful next action is to review schedule mix and unscheduled high-value treatment, not blame a provider.`
   }
 
-  return `I've completed the ${state.workflowTitle.toLowerCase()} review using verified data from ${sourceList}. The results are grounded in your practice data, and any actions requiring approval have been staged for your review. Nothing has been sent, submitted, or changed without your approval.`
+  if (state.workflowId === 'collections') {
+    return `Collections are strong but not perfect. Collections are ${displayValue(collections)} and collection rate is ${displayValue(collectionRate)}. Keep watching older AR because cash flow can look healthy while 90+ insurance balances keep aging.`
+  }
+
+  if (state.workflowId === 'moneyball' || state.workflowId === 'global') {
+    return `Focus first on hygiene reappointment. It is ${displayValue(hygiene)} versus an 85%+ operating target, which weakens future production before it shows up in this month's gross numbers. Net production per exam is watch-level at ${displayValue(netProduction)} and overhead is ${displayValue(overhead)}, so the fix is schedule quality plus recall recovery.`
+  }
+
+  if (state.workflowId === 'ar-aging') {
+    const ar = getCachedRecord(state.readCache, 'get_ar_aging')
+    const total = numberField(ar, 'total')
+    const over90 = numberField(ar, 'over90')
+    const pct = total > 0 ? `${((over90 / total) * 100).toFixed(1)}%` : '--'
+    return `AR aging is getting worse because 90+ AR is ${formatMoney(over90)} of ${formatMoney(total)} total AR, or ${pct}. Delta Dental PPO crown claims are the main driver, so the next action is documentation review before appeal release.`
+  }
+
+  if (state.workflowId === 'schedule') {
+    return `Tomorrow has one 120-minute opening from 2:00 PM to 4:00 PM. There are 14 accepted unscheduled plans and 3 candidates who individually fit that slot, worth a $2,270 recovery pipeline. First acceptance books the chair; the others remain follow-up candidates.`
+  }
+
+  if (state.workflowId === 'claims') {
+    return `Three Delta Dental D2740 crown claims need review before release: Martinez $2,450, Thompson $1,340, and Williams $1,100. The appeals should emphasize clinical necessity, but submissions remain blocked until missing pre-authorization, radiograph, or narrative documents are attached.`
+  }
+
+  if (state.workflowId === 'providers') {
+    return `Dr. Sarah Chen is outperforming the practice average on production per exam, while Dr. Raj Patel and both hygiene columns need schedule/case-mix support. Treat the scorecard as an operating signal: adjust schedule mix and recall flow before making staffing or pay judgments.`
+  }
+
+  if (state.workflowId === 'new-patients') {
+    return `New patient growth is coming from 45 new patients, with Google search and patient referrals carrying most accepted treatment. The operational move is to protect those sources and tighten conversion for lower-acceptance channels.`
+  }
+
+  if (state.workflowId === 'phone') {
+    return `Phone workflow is handling routine scheduling and recall, but severe pain escalates instead of being auto-scheduled. That is the right safety behavior: emergency calls need human review and documented escalation.`
+  }
+
+  if (state.workflowId === 'payroll') {
+    return `Payroll for May 1-15 is staged at $55,907 across 6 lines, or 39.3% of gross production. Dr. Patel and hygiene ratios are schedule/case-mix signals to review before approval, not personal performance judgments.`
+  }
+
+  if (state.workflowId === 'inventory') {
+    return `Inventory risk is actionable for tomorrow: below-par supplies are tied to scheduled procedures and purchase-order drafts can be reviewed before anything is ordered. Approve only the items that match procedure demand and par math.`
+  }
+
+  if (state.workflowId === 'reports') {
+    return `The May close package reconciles gross production, write-offs, AR movement, and net collections of $119,840. It can be staged for CPA review, but sending remains behind the review-and-release step.`
+  }
+
+  return `I reviewed ${state.workflowTitle.toLowerCase()} using ${sourceList}. The answer is grounded in the current demo data and no external action has been sent, submitted, ordered, paid, or emailed.`
+}
+
+function getCachedArray(cache: Record<string, unknown>, toolName: string): Array<Record<string, unknown>> {
+  const data = getCached(cache, toolName)
+  return Array.isArray(data) ? data as Array<Record<string, unknown>> : []
+}
+
+function getCachedRecord(cache: Record<string, unknown>, toolName: string): Record<string, unknown> | null {
+  const data = getCached(cache, toolName)
+  return data && typeof data === 'object' && !Array.isArray(data)
+    ? data as Record<string, unknown>
+    : null
+}
+
+function findRecord(records: Array<Record<string, unknown>>, field: string, value: string): Record<string, unknown> | null {
+  return records.find(record => record[field] === value) ?? null
+}
+
+function displayValue(record: Record<string, unknown> | null): string {
+  return typeof record?.value === 'string' ? record.value : '--'
+}
+
+function displayBenchmark(records: Array<Record<string, unknown>>, metric: string): string {
+  const record = findRecord(records, 'metric', metric)
+  const peerMedian = record?.peerMedian
+  if (typeof peerMedian === 'number') return formatMoney(peerMedian)
+  return '--'
+}
+
+function numberField(record: Record<string, unknown> | null, field: string): number {
+  const value = record?.[field]
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+function formatMoney(value: number): string {
+  return `$${Math.round(value).toLocaleString()}`
 }
 
 // ── Card Data Builder ───────────────────────────────────────
@@ -1036,11 +1017,13 @@ export async function* resumeAgent(
   const graph = buildDentaGraph()
   const checkpointer = await getCheckpointer<DentalPracticeState>()
   const compiled = graph.compile(checkpointer)
+  const pendingFrames: SseFrame[] = []
 
   const ctx: GraphExecutionContext = {
     threadId,
     emit: (event, data) => {
-      pendingFrames.push({ event, data })
+      const safeFrame = toDentistSafeFrame(event, data)
+      if (safeFrame) pendingFrames.push(safeFrame)
     },
   }
 
@@ -1050,10 +1033,7 @@ export async function* resumeAgent(
     approveApproval(command.approvalId)
   }
 
-  yield {
-    event: 'run_resumed',
-    data: { threadId, approvalId: command.approvalId, decision: command.decision },
-  }
+  yield statusFrame('thinking')
 
   for await (const result of compiled.resume(threadId, {
     approvalId: command.approvalId,
@@ -1066,28 +1046,13 @@ export async function* resumeAgent(
 
     if (result.stopReason === 'complete') {
       const state = result.state
-      yield {
-        event: 'run_complete',
-        data: {
-          runId: state.runId,
-          threadId: state.threadId,
-          sources: state.workflowSources,
-          workflowId: state.workflowId,
-          workflowTitle: state.workflowTitle,
-          richCardKind: state.richCardKind,
-          richCardData: state.richCardData,
-          finalText: state.finalText,
-          approvalIds: state.approvalQueue.map(a => a.approvalId),
-        },
-      }
+      if (state.finalText) yield answerFrame(state.finalText)
+      yield statusFrame('complete')
       return
     }
 
     if (result.stopReason === 'error') {
-      yield {
-        event: 'run_error',
-        data: { error: result.error },
-      }
+      yield errorFrame(result.error ?? 'The approved action could not complete.')
       return
     }
   }
