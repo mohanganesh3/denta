@@ -1,6 +1,6 @@
-STATUS: GOAL 9 IN PROGRESS
+STATUS: GOAL 10 IN PROGRESS
 Last compaction: 2026-05-17
-Last commit: 8a59406
+Last commit: a1cb250
 Data gaps: (none)
 Open blockers: (none)
 
@@ -146,3 +146,20 @@ GOAL 8 — Text-to-SQL hardening + semantic layer  : DONE @ 8a59406
 - make eval: green scaffold, 13 suites registered
 - evidence: packages/agent/tests/test_sql_validator.py
 - notes: Added SQLGlot AST validation, semantic table allow-list, tenant-scope enforcement, join-bomb checks, unsafe-function rejection, and separate agent-read DB dependency.
+
+---
+
+GOAL 9 — Write tools + LangGraph HITL interrupts  : DONE @ a1cb250
+- code: packages/agent/src/denta_agent/write_tools.py; apps/api/src/denta_api/routes/agent.py; apps/api/src/denta_api/rbac.py; apps/web/app/chat
+- tests: apps/api/tests/test_agent.py; packages/agent/tests/test_write_tools.py; apps/web/e2e/chat.spec.ts
+- pnpm test: 4 passed
+- uv run pytest: 78 passed
+- pnpm e2e: 22 passed
+- alembic: upgrade head green against SQLite
+- pnpm build: green, 29 static/dynamic routes generated
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: docs/test-evidence/goal-9/
+- notes: Added typed write-tool contracts, LangGraph interrupt pause, approval resume with audit logging, Casbin resume enforcement, and chat ApprovalDiff controls.
