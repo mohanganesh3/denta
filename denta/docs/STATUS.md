@@ -1,6 +1,6 @@
-STATUS: GOAL 3 BLOCKED
+STATUS: GOAL 3 BLOCKED — independent Goal 6 complete
 Last compaction: never
-Last commit: 50f7e59
+Last commit: 1ff4230
 Data gaps: CDT 2026 CSV has no rows; authoritative `data/cdt-2026.csv` required before seeded procedures and claims can be generated.
 Open blockers: Goal 3 cannot pass without CDT rows.
 
@@ -47,3 +47,18 @@ GOAL 3 — Deterministic seeded dental dataset  : BLOCKED @ 50f7e59
 - pnpm scan:secrets: last green in Goal 2 loop
 - evidence: docs/ADR/0002-cdt-2026-data-gap.md
 - notes: Official/public sources confirm CDT descriptors are licensed; I did not fabricate code descriptors or copy prior demo data.
+
+---
+
+GOAL 6 — Marketing site  : DONE @ 1ff4230
+- code: apps/web/app/{page.tsx,marketing-content.ts,marketing-components.tsx,products/[slug],pricing,about,team,careers,blog,legal,style}; apps/web/e2e/marketing.spec.ts
+- tests: apps/web/e2e/marketing.spec.ts
+- pnpm test: 4 passed
+- uv run pytest: 15 passed
+- pnpm e2e: 16 passed
+- pnpm build: green, 23 static pages generated
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-6/home.png
+- notes: Added marketing, product, pricing, team, careers, blog, legal, and style routes with crawler checks for links, copy, and forbidden classes.
