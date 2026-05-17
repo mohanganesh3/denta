@@ -52,3 +52,8 @@ class ProviderScorecard(BaseModel):
 class ProviderScorecardResponse(BaseModel):
     range: str
     providers: list[ProviderScorecard]
+
+
+class AgentStreamRequest(BaseModel):
+    message: str
+    thread_id: str | None = None

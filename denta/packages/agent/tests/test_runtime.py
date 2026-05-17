@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from denta_agent import run_readonly_agent
+from denta_api.models import User
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from data.seed.dentalgen import seed_database
+
+
+def context(tmp_path: Path) -> tuple[sessionmaker[Session], User]:
+    database_path = tmp_path / "agent.db"
+    seed_database(
+        seed=42,
+        database_url=f"sqlite:///{database_path}",
+        dump_path=tmp_path / "agent.jsonl",
+    )
+    engine = create_engine(f"sqlite:///{database_path}", connect_args={"check_same_thread": False})
+    session_factory = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+    with session_factory() as db:
+        user = db.scalar(select(User).where(User.email == "owner@north-park-dental.test"))
+        assert user is not None
+        db.expunge(user)
+    return session_factory, user
+
+
+def test_agent_answers_thirty_seeded_questions_with_sql_execution(tmp_path: Path) -> None:
+    session_factory, user = context(tmp_path)
+    prompts = [
+        "Show me my top-producing hygienist last quarter",
+        "Which hygienist made the most production last quarter?",
+        "Top grossing hygienist for Q1 by net production",
+        "Show top hygenist last qrter",
+        "Who was the highest-producing hygiene provider last quarter?",
+        "Which claims older than 60 days are unpaid?",
+        "Show unpaid claims older than 60 days",
+        "List open claims more than 60 days old",
+        "Which claims have aged past 60 days?",
+        "Show claims that still have money due after 60 days",
+        "Plot weekly new patients for last 6 months",
+        "Show weekly new patient flow for six months",
+        "Chart new patients by week",
+        "Trend weekly first visits for the last six months",
+        "Plot first-visit patients weekly",
+        "What is collection rate year to date?",
+        "Show current collection rate",
+        "How are collections running this year?",
+        "Give me AR aging",
+        "Show open AR aging buckets",
+        "How much is open AR by age?",
+        "Summarize the practice this year",
+        "How many completed visits are in the year to date?",
+        "How many distinct patients came in this year?",
+        "Give me a practice volume summary",
+        "Top produsing hygenist last qtr",
+        "Which unpaid claims are older than sixty days?",
+        "New patients weekly chart please",
+        "What is the collection percentage?",
+        "AR aging summary",
+    ]
+    with session_factory() as db:
+        for index, prompt in enumerate(prompts):
+            result = run_readonly_agent(
+                db,
+                question=prompt,
+                tenant_id=user.tenant_id,
+                thread_id=f"thread-{index}",
+                user_id=user.id,
+            )
+            assert result["answer"]
+            assert any(event.name == "sql_executor" for event in result["events"])
+            if any(character.isdigit() for character in result["answer"]):
+                assert result["rows"]
+
+
+def test_agent_returns_grounded_top_hygienist_and_citation(tmp_path: Path) -> None:
+    session_factory, user = context(tmp_path)
+    with session_factory() as db:
+        result = run_readonly_agent(
+            db,
+            question="Show me my top-producing hygienist last quarter",
+            tenant_id=user.tenant_id,
+            thread_id="top-hygienist",
+            user_id=user.id,
+        )
+    assert "Nora Singh RDH" in result["answer"]
+    assert "$34,073" in result["answer"]
+    assert result["retrieved"][0].table == "providers"
+    assert result["retrieved"][0].pk
+
+
+def test_agent_builds_chart_for_weekly_new_patients(tmp_path: Path) -> None:
+    session_factory, user = context(tmp_path)
+    with session_factory() as db:
+        result = run_readonly_agent(
+            db,
+            question="Plot weekly new patients for last 6 months",
+            tenant_id=user.tenant_id,
+            thread_id="new-patients-chart",
+            user_id=user.id,
+        )
+    assert result["chart"].kind == "bar"
+    assert result["chart"].rows[0]["week"] == "2025-W46"
+    assert result["chart"].rows[0]["patient_count"] == 12
