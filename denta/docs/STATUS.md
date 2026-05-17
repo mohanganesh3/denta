@@ -1,6 +1,6 @@
-STATUS: GOAL 8 IN PROGRESS
+STATUS: GOAL 9 IN PROGRESS
 Last compaction: 2026-05-17
-Last commit: 32bee8c
+Last commit: 8a59406
 Data gaps: (none)
 Open blockers: (none)
 
@@ -129,3 +129,20 @@ GOAL 7 — Agent runtime v1 (text chat, read-only)  : DONE @ 32bee8c
 - make eval: green scaffold, 13 suites registered
 - evidence: docs/test-evidence/goal-7/
 - notes: Added SQL-grounded LangGraph read path, typed Pydantic AI tool contract, AsyncPostgresSaver boundary, SSE stream events, chat UI tool cards, and citation row inspection.
+
+---
+
+GOAL 8 — Text-to-SQL hardening + semantic layer  : DONE @ 8a59406
+- code: packages/agent/{semantic_layer.yaml,src/denta_agent/validator.py}; apps/api/migrations/versions/0002_goal_8_agent_read_role.py; apps/api/src/denta_api/{database.py,settings.py,routes/agent.py}
+- tests: packages/agent/tests/test_sql_validator.py plus full API, seed, agent runtime, and web suites
+- pnpm test: 4 passed
+- uv run pytest: 72 passed
+- pnpm e2e: 21 passed
+- alembic: upgrade head green against SQLite; Postgres migration creates `agent_read` and grants SELECT on semantic-layer tables
+- pnpm build: green, 28 static pages/generated routes
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: packages/agent/tests/test_sql_validator.py
+- notes: Added SQLGlot AST validation, semantic table allow-list, tenant-scope enforcement, join-bomb checks, unsafe-function rejection, and separate agent-read DB dependency.
