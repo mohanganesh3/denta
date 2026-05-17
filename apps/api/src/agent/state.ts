@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod'
+import { AgentIntentSchema } from './intent/types.ts'
 
 
 export const SourceNameEnum = z.enum(['Dentrix', 'QuickBooks', 'Gusto'])
@@ -107,6 +108,7 @@ export const DentalPracticeStateSchema = z.object({
   })),
 
   resolvedIntent: z.enum(['read_only', 'read_then_write', 'write_direct', 'refused']),
+  agentIntent: AgentIntentSchema.optional(),
   refusalReason: z.string().optional(),
 
   readCache: z.record(z.string(), ReadCacheEntrySchema),

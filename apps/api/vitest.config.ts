@@ -9,7 +9,7 @@ process.env.DENTA_RESET = '1'
 
 export default defineConfig({
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', '../../tests/agent/**/*.spec.ts'],
     testTimeout: 10_000,
     fileParallelism: false,
     pool: 'forks',

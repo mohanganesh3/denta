@@ -67,3 +67,35 @@
 - Full production-grade LangGraph.js structured-output routing and Postgres checkpoint migration remains an architecture risk; current implementation is a compatibility bridge that enforces the safe user-visible behavior.
 - Proactive cancellation data and release path are verified, but the deeper notification-only redesign is still future work.
 - Live Sarvam STT/TTS calls were not invoked in this QA pass to avoid real external API usage; code paths and failure states are wired and compiled.
+
+## 2026-05-17T12:51:51Z — Non-Scripted Agent Rebuild
+
+### Completed
+
+- Added current research, scripted-behavior audit, real-agent blueprint, and non-scripted self-critique docs under `docs/`.
+- Added typed reusable agent modules for intent classification, read planning, evidence building, reasoning, card creation, and approval planning.
+- Rewired `apps/api/src/agent/runner.ts` away from one canned answer per workflow.
+- Deleted the orphaned old `apps/api/src/dentalIntent.ts` phrase-router module.
+- Added `tests/agent/non_scripted.spec.ts` and wired it into the API Vitest suite.
+- Removed stale QA artifacts and regenerated current screenshots.
+- Verified root typecheck, root tests, root build, direct API smoke, and e2e pass.
+- Verified API tests pass: 21 passed, 1 skipped.
+
+### Decisions Made
+
+- Keep the current custom TypeScript graph compatibility runner for this pass, but make its user-visible behavior follow the reusable agent pipeline.
+- Keep legacy frontend card payload names for compatibility while adding `agentEvidence` so cards can progressively move to typed view models.
+- Treat deterministic Zod intent classification as the current local substitute for LLM structured output; the same `AgentIntent` contract can be swapped to a model-backed classifier later.
+
+### Known Issues / Next
+
+- Full LangGraph.js Postgres checkpoint migration remains the production-grade architecture gap.
+- Frontend still needs deeper typed-card migration; backend now sends evidence-rich legacy-compatible card payloads.
+- Chrome and Computer Use are blocked as verification surfaces for this pass; Browser, Playwright, direct API smoke, typecheck, tests, and build completed.
+
+### Verification Notes
+
+- Browser viewport screenshots: `/Users/mohanganesh/trydenta/qa/non-scripted-run-2026-05-17T13-01-56-931Z`.
+- Playwright e2e screenshots: `/Users/mohanganesh/trydenta/qa/run-2026-05-17T13-06-04-233Z`.
+- Chrome plugin smoke blocked because selected Profile 11 lacks the Codex Chrome Extension even though Chrome and the native host manifest are present.
+- Computer Use saw the Chrome tab at `localhost:5173`, but the OS screenshot surface rendered blank; Browser and Playwright remain the visual evidence.

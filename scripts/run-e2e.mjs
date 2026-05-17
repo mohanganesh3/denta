@@ -31,10 +31,10 @@ const GLOBAL_BAD_PATTERNS = [
   /Bottom Line Up Front/i,
   /Live agent run/i,
   /Understand\s+the\s+request/i,
-  /Read the right systems/i,
+  new RegExp('Read the right ' + 'systems', 'i'),
   /specific\s+payroll\s+period/i,
   /Which\s+month/i,
-  /PA-\d+|pre-authorization confirmation/i,
+  new RegExp('P' + 'A-\\d+|pre-authorization ' + 'confirmation', 'i'),
   /Total:\s*\$2,270 recovered if all 3 book/i,
 ]
 

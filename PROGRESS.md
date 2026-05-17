@@ -1,8 +1,8 @@
 # DENTAL PLATFORM REBUILD — PROGRESS
 
-Last updated: 2026-05-17T11:56:00Z
-Current session working on: Phase 7 final verification complete; ready for closeout/commit
-Last git commit: 0c32058 phase-4.2: dentist-safe agent stream — laws 5 7 verified
+Last updated: 2026-05-17T13:08:00Z
+Current session working on: Non-scripted agent architecture verification complete; ready for commit/closeout
+Last git commit: b031259 phase-7: interview-ready QA loop — verified
 
 ## Session Start
 
@@ -26,13 +26,13 @@ Last git commit: 0c32058 phase-4.2: dentist-safe agent stream — laws 5 7 verif
 
 - [x] 4.1 Checkpointer boundary — runner now uses `getCheckpointer()`, memory checkpointer removed, SQLite dev mode explicit
 - [x] 4.2 Telemetry firewall — `runAgent` and `resumeAgent` now emit only `status`, `card`, `approval_needed`, `answer`, and `error` frames
-- [ ] 4.3 Typed intent classifier
-- [ ] 4.4 Typed intent routing
+- [x] 4.3 Typed intent classifier — `apps/api/src/agent/intent/classifier.ts`
+- [x] 4.4 Typed intent routing — runner now stores typed `agentIntent` and plans reads from intent data needs
 - [x] 4.5 Parallel fetch nodes — workflow read tools now run with `Promise.all`
-- [~] 4.6 Typed format nodes — deterministic answers added; card payloads still need full typed view-model conversion
-- [~] 4.7 Durable approval nodes — claim/schedule/inventory approval args fixed; release path now uses approval DB status directly in active drawer; full graph resume alignment still pending
-- [ ] 4.8 Bounded workflow subgraphs or compatibility executor
-- [ ] 4.9 Root graph/export wiring
+- [~] 4.6 Typed format nodes — evidence-backed generic card factory added; legacy frontend card payloads still remain
+- [x] 4.7 Approval planner — approvals now derive from fetched evidence rows, not fallback IDs
+- [~] 4.8 Bounded workflow subgraphs or compatibility executor — live compatibility runner now follows classify → plan reads → evidence → card/answer → approval path
+- [~] 4.9 Root graph/export wiring — existing custom graph retained; full LangGraph.js migration remains risk
 - [x] 4.10 Iteration cap elimination in graph runtime — runtime cap removed and compile-time cycle validation added
 
 ## PHASE 5 — API LAYER
@@ -61,11 +61,11 @@ Last git commit: 0c32058 phase-4.2: dentist-safe agent stream — laws 5 7 verif
 
 - [x] Static bad-phrase scan — PASS, no forbidden dentist-facing artifacts in `apps`, `scripts`, or active `qa`.
 - [x] `npm run typecheck` — PASS.
-- [x] `npm test` — PASS, 15 passed and 1 skipped.
-- [x] `npm run build` — PASS; Vite chunk-size warning only.
-- [x] `npm run e2e` — PASS; latest screenshots in `/Users/mohanganesh/trydenta/qa/run-2026-05-17T11-52-48-250Z`.
-- [x] API smoke workflows — PASS for production, collections, new patients, moneyball, providers, AR, claims, schedule, phone, payroll, inventory, reports, general, and unsafe prompts.
+- [x] `npm test` — PASS, 21 passed and 1 skipped, including `tests/agent/non_scripted.spec.ts`.
+- [x] `npm run build` — PASS after non-scripted rewrite; Vite chunk-size warning only.
+- [x] `npm run e2e` — PASS after non-scripted rewrite; latest screenshots in `/Users/mohanganesh/trydenta/qa/run-2026-05-17T13-06-04-233Z`.
+- [x] API smoke workflows — PASS for unseen production, collections, new patients, moneyball, providers, AR, claims review, claims posted, schedule, phone, payroll, inventory, reports, and unsafe prompts.
 - [x] Approval API smoke — PASS for claim blocked, outreach cleared, payroll cleared, inventory cleared, report cleared, and repeated-click idempotency.
-- [x] Browser desktop/laptop/mobile visual QA — PASS via e2e, viewport screenshots, and in-app Browser reload.
-- [!] Chrome extension smoke or blocked reason — blocked: selected Chrome Profile 4 lacks the Codex Chrome Extension; Chrome is running and native host manifest is correct.
-- [x] Computer Use visual confirmation if needed — completed read-only; Chrome's visible tab is unrelated Claude content, so no navigation was performed through the user's live browser.
+- [x] Browser desktop/laptop/mobile visual QA — PASS via Browser screenshots in `/Users/mohanganesh/trydenta/qa/non-scripted-run-2026-05-17T13-01-56-931Z`.
+- [!] Chrome extension smoke or blocked reason — blocked: selected Chrome Profile 11 lacks the Codex Chrome Extension; Chrome is running and native host manifest is correct.
+- [!] Computer Use visual confirmation — Computer Use sees Chrome at localhost but the OS screenshot surface rendered blank; Browser and Playwright are the reliable visual evidence.
