@@ -9,5 +9,8 @@ pnpm test
 pnpm e2e
 make eval
 scripts/audit.sh
+pnpm antislop
+pnpm scan:secrets
 pnpm build
+scripts/deploy.sh --dry-run
 make demo

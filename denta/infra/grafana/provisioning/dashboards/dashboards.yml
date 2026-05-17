@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Denta Observability
+    uid: denta-observability-provider
+    folder: Denta
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

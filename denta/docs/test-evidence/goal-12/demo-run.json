@@ -1,0 +1,50 @@
+{
+  "approval": {
+    "claim_id": "c95db9c9-fe96-5894-ab3d-46ac37c45e06",
+    "interrupt_id": "380abc15-86f4-4b05-a866-af92043fce31",
+    "status": "approved"
+  },
+  "answers": [
+    {
+      "answer": "Nora Singh RDH was the top-producing hygienist for the requested quarter with $34,073 across 174 completed visits.",
+      "event_count": 14,
+      "question": "Show me my top-producing hygienist last quarter",
+      "transcript": "typed"
+    },
+    {
+      "answer": "I found 10 unpaid claims older than 60 days in the returned set, totaling $1,000. The oldest returned claim is 110 days old.",
+      "event_count": 15,
+      "question": "Which claims older than 60 days are unpaid?",
+      "transcript": "typed"
+    },
+    {
+      "answer": "Weekly new-patient flow totals 387 patients from 2025-W46 through 2026-W19. I built a chart from the weekly SQL result.",
+      "event_count": 14,
+      "question": "Plot weekly new patients for last 6 months",
+      "transcript": "typed"
+    },
+    {
+      "answer": "Collection rate is 99.0% for the current year-to-date period.",
+      "event_count": 12,
+      "question": "What is collection rate year to date?",
+      "transcript": "typed"
+    },
+    {
+      "answer": "Open AR in the returned aging buckets totals $10,000.",
+      "event_count": 12,
+      "question": "Give me AR aging",
+      "transcript": "typed"
+    }
+  ],
+  "kpi_production_net": 56420677,
+  "voice": {
+    "answer": "I found 10 unpaid claims older than 60 days in the returned set, totaling $1,000. The oldest returned claim is 110 days old.",
+    "event_count": 15,
+    "question": "show me unpaid claims older than 60 days for Dr. Patel",
+    "transcript": "voice"
+  },
+  "voice_latency": {
+    "barge_in_ms": 0,
+    "first_audio_ms": 248
+  }
+}
