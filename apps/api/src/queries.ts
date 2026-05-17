@@ -6,7 +6,13 @@
  * the chat rich cards and dashboard widgets don't need a renaming pass.
  */
 
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { db } from './db.ts'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const fixturesDir = path.join(here, 'seed', 'fixtures')
 
 interface KpiRow {
   id: string; label: string; value: string; raw: number; unit: string; source: string;
@@ -457,6 +463,17 @@ export function computeReorderSuggestions(): ReorderSuggestion[] {
     }
   }
   return out
+}
+
+export interface ProcedureConsumptionOut {
+  cdtCode: string
+  count: number
+  consumes: Array<{ itemSku: string; perCase: number }>
+}
+
+export function getTomorrowProcedureConsumption(): ProcedureConsumptionOut[] {
+  const raw = fs.readFileSync(path.join(fixturesDir, 'tomorrow_procedure_consumption.json'), 'utf8')
+  return JSON.parse(raw) as ProcedureConsumptionOut[]
 }
 
 interface PayrollPeriodRow {

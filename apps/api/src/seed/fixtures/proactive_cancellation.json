@@ -1,8 +1,8 @@
 {
-  "providerId": "dr-chen",
+  "providerId": "dr-patel",
   "date": "May 16, 2026 (tomorrow)",
-  "startTime": "2:30 PM",
-  "endTime": "3:30 PM",
-  "chairMinutes": 60,
-  "reason": "Patient called — family conflict. Slot open."
+  "startTime": "2:00 PM",
+  "endTime": "4:00 PM",
+  "chairMinutes": 120,
+  "reason": "Two restorative slots opened — earlier cancellations"
 }

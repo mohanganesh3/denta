@@ -148,8 +148,8 @@ export async function* streamSarvam(
           if (!totalText.trim()) {
             throw new SarvamError(
               sawReasoning
-                ? 'Sarvam returned reasoning but no final answer. Increase max_tokens or retry.'
-                : 'Empty Sarvam model response.'
+                ? 'Voice answer was incomplete. Retry or continue in text-only mode.'
+                : 'Voice answer was empty. Retry or continue in text-only mode.'
             )
           }
           return
@@ -186,8 +186,8 @@ export async function* streamSarvam(
     if (!totalText.trim()) {
       throw new SarvamError(
         sawReasoning
-          ? 'Sarvam returned reasoning but no final answer. Increase max_tokens or retry.'
-          : 'Empty Sarvam model response.'
+          ? 'Voice answer was incomplete. Retry or continue in text-only mode.'
+          : 'Voice answer was empty. Retry or continue in text-only mode.'
       )
     }
   } finally {

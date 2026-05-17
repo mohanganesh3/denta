@@ -16,6 +16,7 @@
  */
 
 import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Boxes,
   AlertTriangle,
@@ -24,45 +25,120 @@ import {
   Check,
   Lock,
 } from 'lucide-react'
-import {
-  inventoryItems,
-  computeReorderSuggestions,
-  tomorrowProcedureConsumption,
-} from '@/data/workflows'
-import { Card, SourceBadge, Button } from '../primitives'
+import { Card, SourceBadge, Button, Skeleton, SkeletonCard, SkeletonTable } from '../primitives'
 import { cx } from '@/lib/util'
 import { useStore } from '@/lib/store'
-import { uid } from '@/lib/util'
-import { formatCurrency } from '@/data/practice'
+import { formatCurrency } from '@/lib/format'
 import { DentaMark } from '../DentaMark'
 import { useAskDenta } from '@/lib/useAskDenta'
+import { api } from '@/lib/api/client'
+
+interface InventoryItem {
+  id: string
+  sku: string
+  name: string
+  category: string
+  vendor: string
+  unit: string
+  onHand: number
+  par: number
+  reorderPoint: number
+  unitCost: number
+  expectedConsumption7d: number
+  daysToExpire?: number
+  lotNumber?: string
+}
+
+interface ReorderSuggestion {
+  itemId: string
+  reason: 'below-par' | 'expiring'
+  suggestedQty: number
+  suggestedCost: number
+  details: string
+}
+
+interface ProcedureConsumption {
+  cdtCode: string
+  count: number
+  consumes: Array<{ itemSku: string; perCase: number }>
+}
 
 export function InventoryPage() {
-  const { addApproval } = useStore()
+  const { addApproval, sessionId } = useStore()
   const { ask } = useAskDenta()
-  const suggestions = useMemo(() => computeReorderSuggestions(), [])
+
+  const { data: invData, isLoading } = useQuery({
+    queryKey: ['inventory'],
+    queryFn: () => api.get<{ items: InventoryItem[]; suggestions: ReorderSuggestion[] }>('/inventory'),
+  })
+
+  const { data: tomorrowProcedureConsumption = [], isLoading: consumptionLoading } = useQuery({
+    queryKey: ['inventory-tomorrow-consumption'],
+    queryFn: () => api.get<ProcedureConsumption[]>('/inventory/tomorrow-consumption'),
+  })
+
+  const inventoryItems: InventoryItem[] = invData?.items ?? []
+  const suggestions: ReorderSuggestion[] = invData?.suggestions ?? []
 
   const reorderTotal = suggestions
     .filter(s => s.reason === 'below-par')
     .reduce((sum, s) => sum + s.suggestedCost, 0)
 
   const [orderState, setOrderState] = useState<Record<string, 'pending' | 'queued'>>({})
+  const [rotationState, setRotationState] = useState<Record<string, 'scheduled' | 'return'>>({})
 
-  const onApproveOrder = (itemId: string) => {
-    setOrderState(s => ({ ...s, [itemId]: 'queued' }))
+  // Derive consumption forecast lookup: SKU -> total tomorrow units
+  const consumption = useMemo(() => {
+    const map: Record<string, number> = {}
+    for (const p of tomorrowProcedureConsumption) {
+      for (const c of p.consumes) {
+        map[c.itemSku] = (map[c.itemSku] || 0) + c.perCase * p.count
+      }
+    }
+    return map
+  }, [tomorrowProcedureConsumption])
+
+  if (isLoading || consumptionLoading) {
+    return (
+      <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="space-y-1.5">
+            <Skeleton width={110} height={22} />
+            <Skeleton width={260} height={12} />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton width={80} height={28} rounded="md" />
+            <Skeleton width={60} height={20} rounded="md" />
+          </div>
+        </div>
+        <SkeletonCard lines={2} />
+        <div className="grid grid-cols-4 gap-3">
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+        </div>
+        <SkeletonTable rows={5} />
+      </div>
+    )
+  }
+
+  const onApproveOrder = async (itemId: string) => {
     const item = inventoryItems.find(i => i.id === itemId)
     const sug = suggestions.find(s => s.itemId === itemId)
     if (!item || !sug) return
-    addApproval({
-      id: uid('apr'),
-      kind: 'purchase-order',
-      label: `Reorder · ${item.name} · ${sug.suggestedQty} ${item.unit}`,
-      meta: `${item.vendor} · ${formatCurrency(sug.suggestedCost)}`,
-      status: 'pending',
-    })
+    setOrderState(s => ({ ...s, [itemId]: 'queued' }))
+    try {
+      const approval = await api.post<any>(`/inventory/${encodeURIComponent(itemId)}/draft-po`, {
+        sessionId: sessionId ?? undefined,
+      })
+      addApproval(approval)
+    } catch {
+      setOrderState(s => ({ ...s, [itemId]: 'pending' }))
+    }
   }
 
-  const onApproveAll = () => {
+  const onApproveAll = async () => {
     const pending = suggestions.filter(s => s.reason === 'below-par' && orderState[s.itemId] !== 'queued')
     if (pending.length === 0) return
     setOrderState(s => {
@@ -70,29 +146,19 @@ export function InventoryPage() {
       for (const sug of pending) next[sug.itemId] = 'queued'
       return next
     })
-    for (const sug of pending) {
-      const item = inventoryItems.find(i => i.id === sug.itemId)
-      if (!item) continue
-      addApproval({
-        id: uid('apr'),
-        kind: 'purchase-order',
-        label: `Reorder · ${item.name} · ${sug.suggestedQty} ${item.unit}`,
-        meta: `${item.vendor} · ${formatCurrency(sug.suggestedCost)}`,
-        status: 'pending',
-      })
-    }
+    await Promise.all(pending.map(async sug => {
+      try {
+        const approval = await api.post<any>(`/inventory/${encodeURIComponent(sug.itemId)}/draft-po`, {
+          sessionId: sessionId ?? undefined,
+        })
+        addApproval(approval)
+      } catch {
+        setOrderState(s => ({ ...s, [sug.itemId]: 'pending' }))
+      }
+    }))
   }
 
-  // Derive consumption forecast lookup: SKU -> total tomorrow units
-  const consumption = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const proc of tomorrowProcedureConsumption) {
-      for (const c of proc.consumes) {
-        map[c.itemSku] = (map[c.itemSku] || 0) + c.perCase * proc.count
-      }
-    }
-    return map
-  }, [])
+
 
   const reorderItems = inventoryItems.filter(i =>
     suggestions.find(s => s.itemId === i.id && s.reason === 'below-par')
@@ -354,12 +420,29 @@ export function InventoryPage() {
                     <div className="flex flex-col items-end gap-1.5 flex-shrink-0 text-[11.5px] text-[var(--color-ink-muted)]">
                       <span>Options:</span>
                       <div className="flex gap-1.5">
-                        <button className="h-6 px-2 rounded-[5px] border border-[var(--color-hairline)] hover:border-[var(--color-ink)] text-[11px] text-[var(--color-ink)]">
-                          Schedule procedures
-                        </button>
-                        <button className="h-6 px-2 rounded-[5px] border border-[var(--color-hairline)] hover:border-[var(--color-ink)] text-[11px] text-[var(--color-ink)]">
-                          Return
-                        </button>
+                        {rotationState[item.id] ? (
+                          <span className="h-6 px-2 inline-flex items-center rounded-[5px] bg-[var(--color-positive-wash)] text-[11px] font-medium text-[var(--color-positive)]">
+                            {rotationState[item.id] === 'scheduled' ? 'Schedule review queued' : 'Return review queued'}
+                          </span>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setRotationState(s => ({ ...s, [item.id]: 'scheduled' }))
+                                ask(`Find schedule opportunities to use ${item.name} before it expires.`, { workflow: 'schedule' })
+                              }}
+                              className="h-6 px-2 rounded-[5px] border border-[var(--color-hairline)] hover:border-[var(--color-ink)] text-[11px] text-[var(--color-ink)]"
+                            >
+                              Schedule procedures
+                            </button>
+                            <button
+                              onClick={() => setRotationState(s => ({ ...s, [item.id]: 'return' }))}
+                              className="h-6 px-2 rounded-[5px] border border-[var(--color-hairline)] hover:border-[var(--color-ink)] text-[11px] text-[var(--color-ink)]"
+                            >
+                              Return
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

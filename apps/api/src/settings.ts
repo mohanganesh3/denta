@@ -19,7 +19,7 @@ export const settings = {
   reset: process.env.DENTA_RESET === '1',
   sarvamKey: (process.env.SARVAM_API_KEY || '').trim(),
   sarvamBase: (process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai').trim(),
-  sarvamModel: (process.env.SARVAM_MODEL || 'sarvam-30b').trim(),
+  sarvamModel: (process.env.SARVAM_MODEL || 'sarvam-105b').trim(),
   openaiKey: (process.env.OPENAI_API_KEY || '').trim(),
   openaiModel: (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim(),
   buildSha: process.env.GIT_SHA || 'dev',

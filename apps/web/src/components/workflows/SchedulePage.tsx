@@ -1,43 +1,45 @@
 /**
  * SchedulePage.tsx — automated scheduling workflow.
  *
- * Demonstrates the full cancellation-recovery loop end-to-end:
- *
- *   1. A live cancellation event is detected (Dr. Chen, 2:30 PM).
- *   2. The agent matches it against the unscheduled-treatment-plan
- *      waitlist using procedure category + chair time + carrier.
- *   3. For each matched patient, the agent personalizes an SMS draft
- *      that references the plan acceptance date, the slot, and the
- *      practice name.
- *   4. Drafts queue for human approval. Nothing sends without an
- *      explicit click — modify-schedule and send-patient-comm are both
- *      gated capabilities per the agent's policy.
- *
- * The point of this page: scheduling, like billing, is not a single
- * "press button" event. It's a sequence of decisions. The agent makes
- * the routing choices and writes the messages; the human keeps the
- * authority to send.
+ * Now fetches all data from the API instead of static imports.
+ * The agent's get_schedule_gaps and get_treatment_plans tools read
+ * the same SQLite tables these API calls hit — single source of truth.
  */
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, AlertCircle, Send, Lock, Check, ChevronRight, Bell, Users, MessageSquare } from 'lucide-react'
-import {
-  scheduleGaps,
-  treatmentPlans,
-  proactiveMatchedTxIds,
-  proactiveCancellation,
-  tomorrowMatchedTxIds,
-  tomorrowEstimatedRecoveredProduction,
-  formatCurrency,
-  practice,
-} from '@/data/practice'
-import { Card, SourceBadge, Button } from '../primitives'
+import { Card, SourceBadge, Button, Skeleton, SkeletonCard } from '../primitives'
 import { DentaMark } from '../DentaMark'
 import { useStore } from '@/lib/store'
 import { uid, cx } from '@/lib/util'
 import { useAskDenta } from '@/lib/useAskDenta'
+import { formatCurrency } from '@/lib/format'
+import { api } from '@/lib/api/client'
 
 type DraftStatus = 'pending' | 'queued' | 'sent'
+
+interface ScheduleGap {
+  id?: string
+  date: string
+  startTime: string
+  endTime: string
+  provider: string
+  chairMinutes: number
+  reason: string
+}
+
+interface TreatmentPlan {
+  id: string
+  patientDisplay: string
+  patientFirstName: string
+  cdtCode: string
+  cdtDescription: string
+  feeEstimate: number
+  carrier: string
+  chairMinutes: number
+  acceptedOn: string
+}
 
 interface OutreachDraft {
   id: string
@@ -71,83 +73,142 @@ function buildSmsDraft(args: {
 }
 
 export function SchedulePage() {
-  const { addApproval } = useStore()
+  const { addApproval, sessionId } = useStore()
   const { ask } = useAskDenta()
   const [tab, setTab] = useState<'today' | 'waitlist'>('today')
 
-  // Compose the live drafts for both gaps as state so we can flip them to "queued"
-  const initialDrafts = useMemo<OutreachDraft[]>(() => {
-    const seed = (gapDate: string, gapStart: string, gapEnd: string) =>
-      (id: string): OutreachDraft | null => {
-        const t = treatmentPlans.find(t => t.id === id)
-        if (!t) return null
-        return {
-          id: uid('draft'),
-          txId: t.id,
-          patientDisplay: t.patientDisplay,
-          patientFirstName: t.patientFirstName,
-          cdtCode: t.cdtCode,
-          cdtDescription: t.cdtDescription,
-          feeEstimate: t.feeEstimate,
-          carrier: t.carrier,
-          acceptedOn: t.acceptedOn,
-          channel: 'SMS',
-          status: 'pending',
-          message: buildSmsDraft({
-            firstName: t.patientFirstName,
-            practiceName: practice.name,
-            date: gapDate,
-            startTime: gapStart,
-            endTime: gapEnd,
-            cdtDescription: t.cdtDescription,
-            acceptedOn: t.acceptedOn,
-          }),
-        }
+  // Fetch live data from API
+  const { data: gaps, isLoading: loadingGaps } = useQuery({
+    queryKey: ['schedule-gaps'],
+    queryFn: () => api.get<ScheduleGap[]>('/schedule/gaps'),
+  })
+
+  const { data: plans, isLoading: loadingPlans } = useQuery({
+    queryKey: ['treatment-plans'],
+    queryFn: () => api.get<TreatmentPlan[]>('/schedule/unscheduled-plans'),
+  })
+
+  const { data: practice } = useQuery({
+    queryKey: ['practice'],
+    queryFn: () => api.get<{ name: string; reportingDate: string }>('/practice'),
+  })
+
+  const scheduleGaps: ScheduleGap[] = gaps ?? []
+  const treatmentPlans: TreatmentPlan[] = plans ?? []
+  const practiceName = practice?.name ?? 'Our Practice'
+
+  // Match treatment plans to gaps based on chair time
+  const gapRows = useMemo(() => {
+    return scheduleGaps.map((gap, idx) => {
+      const matched = treatmentPlans
+        .filter(t => t.chairMinutes <= gap.chairMinutes)
+        .slice(idx * 3, idx * 3 + 3) // distribute plans across gaps
+      const recovered = matched.reduce((s, t) => s + t.feeEstimate, 0)
+      return {
+        gap,
+        providerName: gap.provider,
+        chairLabel: `${gap.chairMinutes} min chair`,
+        matchedPlans: matched,
+        recovered,
+        note: `${matched.length} treatment plan${matched.length !== 1 ? 's' : ''} match this ${gap.chairMinutes}-min slot based on procedure duration and insurance eligibility.`,
       }
+    })
+  }, [scheduleGaps, treatmentPlans])
 
-    const slotPatel = scheduleGaps[0] // tomorrow 2-4PM Patel
-    const drafts = [
-      ...tomorrowMatchedTxIds
-        .map(seed(slotPatel.date.replace(' (tomorrow)', ''), slotPatel.startTime, slotPatel.endTime))
-        .filter(Boolean),
-      ...proactiveMatchedTxIds
-        .map(seed(proactiveCancellation.date.replace(' (tomorrow)', ''), proactiveCancellation.startTime, proactiveCancellation.endTime))
-        .filter(Boolean),
-    ] as OutreachDraft[]
-    return drafts
-  }, [])
+  // Build drafts from matched plans
+  const initialDrafts = useMemo<OutreachDraft[]>(() => {
+    return gapRows.flatMap(row =>
+      row.matchedPlans.map(t => ({
+        id: uid('draft'),
+        txId: t.id,
+        patientDisplay: t.patientDisplay,
+        patientFirstName: t.patientFirstName,
+        cdtCode: t.cdtCode,
+        cdtDescription: t.cdtDescription,
+        feeEstimate: t.feeEstimate,
+        carrier: t.carrier,
+        acceptedOn: t.acceptedOn,
+        channel: 'SMS' as const,
+        status: 'pending' as const,
+        message: buildSmsDraft({
+          firstName: t.patientFirstName,
+          practiceName,
+          date: row.gap.date.replace(' (tomorrow)', ''),
+          startTime: row.gap.startTime,
+          endTime: row.gap.endTime,
+          cdtDescription: t.cdtDescription,
+          acceptedOn: t.acceptedOn,
+        }),
+      }))
+    )
+  }, [gapRows, practiceName])
 
-  const [drafts, setDrafts] = useState<OutreachDraft[]>(initialDrafts)
+  const [drafts, setDrafts] = useState<OutreachDraft[]>([])
+  // Sync drafts when data arrives
+  useEffect(() => {
+    if (initialDrafts.length > 0 && drafts.length === 0) {
+      setDrafts(initialDrafts)
+    }
+  }, [initialDrafts, drafts.length])
 
-  const onQueue = (id: string) => {
+  const onQueue = async (id: string) => {
     setDrafts(d => d.map(x => (x.id === id ? { ...x, status: 'queued' as const } : x)))
     const target = drafts.find(d => d.id === id)
     if (target) {
-      addApproval({
-        id: uid('apr'),
-        kind: 'outreach-batch',
-        label: `SMS · ${target.patientDisplay} · ${target.cdtCode}`,
-        meta: `Est. recovered ${formatCurrency(target.feeEstimate)}`,
-        status: 'pending',
-      })
+      try {
+        const gap = scheduleGaps.find(g => target.message.includes(g.startTime)) ?? scheduleGaps[0]
+        const approval = await api.post<any>('/outreach/queue', {
+          sessionId: sessionId ?? undefined,
+          args: { gapId: gap?.id ?? 'gap-1', planIds: [target.txId], channel: 'sms' },
+        })
+        addApproval(approval)
+      } catch {
+        setDrafts(d => d.map(x => (x.id === id ? { ...x, status: 'pending' as const } : x)))
+      }
     }
   }
 
-  const onQueueAll = () => {
+  const onQueueAll = async () => {
     const pending = drafts.filter(d => d.status === 'pending')
+    if (pending.length === 0) return
     setDrafts(d => d.map(x => (x.status === 'pending' ? { ...x, status: 'queued' as const } : x)))
-    for (const target of pending) {
-      addApproval({
-        id: uid('apr'),
-        kind: 'outreach-batch',
-        label: `SMS · ${target.patientDisplay} · ${target.cdtCode}`,
-        meta: `Est. recovered ${formatCurrency(target.feeEstimate)}`,
-        status: 'pending',
+    try {
+      const approval = await api.post<any>('/outreach/queue', {
+        sessionId: sessionId ?? undefined,
+        args: { gapId: scheduleGaps[0]?.id ?? 'gap-1', planIds: pending.map(p => p.txId), channel: 'sms' },
       })
+      addApproval(approval)
+    } catch {
+      setDrafts(d => d.map(x => (pending.some(p => p.id === x.id) ? { ...x, status: 'pending' as const } : x)))
     }
   }
 
   const queuedCount = drafts.filter(d => d.status === 'queued').length
+  const isLoading = loadingGaps || loadingPlans
+
+  if (isLoading) {
+    return (
+      <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="space-y-1.5">
+            <Skeleton width={120} height={22} />
+            <Skeleton width={280} height={12} />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton width={80} height={28} rounded="md" />
+            <Skeleton width={60} height={20} rounded="md" />
+          </div>
+        </div>
+        <SkeletonCard lines={2} />
+        <div className="grid grid-cols-3 gap-3">
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+        </div>
+        <SkeletonCard lines={5} />
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
@@ -156,7 +217,7 @@ export function SchedulePage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-display font-semibold text-[22px] text-[var(--color-ink)] tracking-[-0.015em]">
-              Schedule
+              Schedule & Recovery
             </h1>
             <span className="text-[10px] uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-[4px] bg-[var(--color-brand-wash)] text-[var(--color-brand)] font-medium">
               Cancellation recovery · Live
@@ -184,30 +245,29 @@ export function SchedulePage() {
       </div>
 
       {/* Live cancellation alert */}
-      <div className="p-4 rounded-[10px] bg-[var(--color-warning-wash)] border border-[color:rgb(182_118_29_/_0.22)] flex items-start gap-3">
-        <div className="w-8 h-8 rounded-[6px] bg-[var(--color-surface)] border border-[color:rgb(182_118_29_/_0.3)] flex items-center justify-center flex-shrink-0">
-          <AlertCircle className="w-4 h-4 text-[var(--color-warning)]" strokeWidth={2} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-[11px] uppercase tracking-[0.08em] font-medium text-[var(--color-warning)]">
-              Live event · just now
-            </p>
-            <span className="text-[11px] text-[var(--color-ink-muted)]">
-              · Detected from Dentrix appointment book
-            </span>
+      {scheduleGaps.length > 0 && (
+        <div className="p-4 rounded-[10px] bg-[var(--color-warning-wash)] border border-[color:rgb(182_118_29_/_0.22)] flex items-start gap-3">
+          <div className="w-8 h-8 rounded-[6px] bg-[var(--color-surface)] border border-[color:rgb(182_118_29_/_0.3)] flex items-center justify-center flex-shrink-0">
+            <AlertCircle className="w-4 h-4 text-[var(--color-warning)]" strokeWidth={2} />
           </div>
-          <p className="text-[14px] text-[var(--color-ink)] mt-1 leading-snug">
-            Cancellation tomorrow{' '}
-            <span className="font-medium tabular">{proactiveCancellation.startTime}</span>{' '}
-            with Dr. Chen · 60 min ·{' '}
-            <span className="text-[var(--color-ink-muted)]">{proactiveCancellation.reason}</span>
-          </p>
-          <p className="text-[12px] text-[var(--color-ink-muted)] mt-1">
-            3 patients on the unscheduled-plan list match this slot. Personalized SMS outreach is ready for review.
-          </p>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="text-[11px] uppercase tracking-[0.08em] font-medium text-[var(--color-warning)]">
+                Live event · detected from Dentrix
+              </p>
+            </div>
+            <p className="text-[14px] text-[var(--color-ink)] mt-1 leading-snug">
+              {scheduleGaps.length} schedule gap{scheduleGaps.length !== 1 ? 's' : ''} detected ·{' '}
+              <span className="font-medium tabular">{scheduleGaps[0].startTime}</span>{' '}
+              with {scheduleGaps[0].provider} · {scheduleGaps[0].chairMinutes} min ·{' '}
+              <span className="text-[var(--color-ink-muted)]">{scheduleGaps[0].reason}</span>
+            </p>
+            <p className="text-[12px] text-[var(--color-ink-muted)] mt-1">
+              {drafts.filter(d => d.status === 'pending').length} personalized SMS drafts ready for review.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Scheduling run summary */}
       <div className="rounded-[10px] border border-[var(--color-hairline)] bg-[var(--color-surface)] overflow-hidden" style={{ boxShadow: 'var(--shadow-xs)' }}>
@@ -227,8 +287,12 @@ export function SchedulePage() {
               <span className="text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--color-warning)]">① Detected</span>
               <span className="ml-auto text-[9.5px] text-[var(--color-ink-tertiary)] uppercase tracking-[0.06em]">Dentrix</span>
             </div>
-            <p className="text-[12.5px] font-semibold text-[var(--color-ink)] leading-snug mb-1">Cancellation detected in real time</p>
-            <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5]">Patient called in. Dr. Chen's 2:30 PM tomorrow just opened — 60 minutes, general chair. The Dentrix appointment book was read instantly.</p>
+            <p className="text-[12.5px] font-semibold text-[var(--color-ink)] leading-snug mb-1">
+              {scheduleGaps.length} gap{scheduleGaps.length !== 1 ? 's' : ''} detected in real time
+            </p>
+            <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5]">
+              The Dentrix appointment book was read for open slots. Found {scheduleGaps.reduce((s, g) => s + g.chairMinutes, 0)} minutes of unbooked chair time.
+            </p>
           </div>
           <div className="p-4">
             <div className="flex items-center gap-1.5 mb-1.5">
@@ -236,8 +300,12 @@ export function SchedulePage() {
               <span className="text-[10px] uppercase tracking-[0.08em] font-semibold text-[var(--color-brand)]">② Matched</span>
               <span className="ml-auto text-[9.5px] text-[var(--color-ink-tertiary)] uppercase tracking-[0.06em]">Dentrix + eligibility</span>
             </div>
-            <p className="text-[12.5px] font-semibold text-[var(--color-ink)] leading-snug mb-1">Found 3 patients who fit this exact slot</p>
-            <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5]">Waitlist filtered by procedure type (45-min chair), insurance eligibility, and acceptance date. 3 composite/buildup plans matched perfectly.</p>
+            <p className="text-[12.5px] font-semibold text-[var(--color-ink)] leading-snug mb-1">
+              Found {drafts.length} patient{drafts.length !== 1 ? 's' : ''} who fit
+            </p>
+            <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5]">
+              Waitlist filtered by procedure type, chair time, insurance eligibility, and acceptance date.
+            </p>
           </div>
           <div className="p-4 bg-[var(--color-positive-wash)]">
             <div className="flex items-center gap-1.5 mb-1.5">
@@ -246,7 +314,9 @@ export function SchedulePage() {
               <span className="ml-auto text-[9.5px] text-[var(--color-ink-tertiary)] uppercase tracking-[0.06em]">Waiting for approval</span>
             </div>
             <p className="text-[12.5px] font-semibold text-[var(--color-ink)] leading-snug mb-1">Personalized SMS ready — won't send without your OK</p>
-            <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5]">Each draft mentions the patient's treatment plan by name, the specific slot, and the practice. Approval releases outreach; reminders follow the same review rule. Est. $915 recovered.</p>
+            <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5]">
+              Each draft mentions the patient's treatment plan, the specific slot, and the practice. Est. {formatCurrency(drafts.reduce((s, d) => s + d.feeEstimate, 0))} recovered.
+            </p>
           </div>
         </div>
       </div>
@@ -284,30 +354,7 @@ export function SchedulePage() {
 
       {tab === 'today' && (
         <div className="space-y-3">
-          {/* Gaps + matched drafts */}
-          {[
-            {
-              gap: scheduleGaps[0],
-              providerName: 'Dr. Patel',
-              chairLabel: 'Restorative chair · Op 2',
-              matchedIds: tomorrowMatchedTxIds,
-              recovered: tomorrowEstimatedRecoveredProduction,
-              note:
-                'Two restorative slots opened from yesterday\'s 4 PM cancellation, plus today\'s 9 AM cancellation. Three D2740/D3330 plans accepted in the last 2 weeks fit the duration and provider.',
-            },
-            {
-              gap: proactiveCancellation,
-              providerName: 'Dr. Chen',
-              chairLabel: 'General chair · Op 1',
-              matchedIds: proactiveMatchedTxIds,
-              recovered: proactiveMatchedTxIds.reduce(
-                (s, id) => s + (treatmentPlans.find(t => t.id === id)?.feeEstimate || 0),
-                0
-              ),
-              note:
-                'Just-detected cancellation. Three composite/buildup plans match the 60-minute window. Two patients have current eligibility (last verified <30 days).',
-            },
-          ].map((row, idx) => (
+          {gapRows.map((row, idx) => (
             <Card key={idx} padding="none" className="overflow-hidden">
               <div className="flex items-center justify-between px-4 py-3 hairline-b">
                 <div className="flex items-center gap-3 min-w-0">
@@ -335,13 +382,18 @@ export function SchedulePage() {
               </p>
               <div className="divide-y divide-[var(--color-hairline)]">
                 {drafts
-                  .filter(d => row.matchedIds.includes(d.txId))
+                  .filter(d => row.matchedPlans.some(p => p.id === d.txId))
                   .map(d => (
                     <DraftCard key={d.id} draft={d} onQueue={onQueue} />
                   ))}
               </div>
             </Card>
           ))}
+          {gapRows.length === 0 && (
+            <div className="text-center py-12 text-[13px] text-[var(--color-ink-muted)]">
+              No open recovery slots for this filter. Recheck after the next cancellation sync.
+            </div>
+          )}
         </div>
       )}
 

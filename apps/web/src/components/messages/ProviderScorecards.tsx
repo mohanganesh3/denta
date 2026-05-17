@@ -1,50 +1,66 @@
 /**
- * ProviderScorecards.tsx — Turn 3.
- *
- * Unified provider view that uses all three data sources:
- *   - Dentrix: Net Production per Exam, Production per Visit
- *   - QuickBooks: Net Production $
- *   - Gusto: Hours, Payroll $, Payroll % of Production (cross-source)
- *
- * Inline Recharts bar chart for per-provider Net Production per Exam vs
- * Production per Visit. Table below adds the payroll ratio. Commentary
- * reframes Dr. Patel as a scheduling conversation, not a performance one.
+ * ProviderScorecards.tsx — Rich card showing provider performance.
+ * Renders from `data` prop (agent pipeline) with API fallback.
  */
-
+import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { providers, benchmarks, formatCurrency, formatPercent } from '@/data/practice'
 import { AgentBubble } from './Bubble'
 import { Card, SourceBadge, BenchmarkLine } from '../primitives'
+import { formatCurrency, formatPercent } from '@/lib/format'
+import { api } from '@/lib/api/client'
 
-export function ProviderScorecards() {
-  const chartData = providers.map(p => ({
-    name: p.name.replace('Dr. ', 'Dr ').replace(/(\w+) (\w+)/, '$1 $2'),
+interface Provider {
+  id: string
+  name: string
+  role: string
+  weeklyHours: number
+  netProductionMTD: number
+  examsMTD: number
+  productionPerExam: number
+  productionPerVisit: number
+  payrollMTD: number
+  payrollPctOfProduction: number
+  payrollPctTarget: number
+  note?: string
+}
+
+interface Benchmark {
+  metric: string
+  ourValue: number | string
+  peerMedian: number | string
+  topQuartile: number | string
+  unit: string
+}
+
+export function ProviderScorecards({ data }: { data?: any }) {
+  const { data: fallbackProviders } = useQuery({
+    queryKey: ['providers'],
+    queryFn: () => api.get<Provider[]>('/providers'),
+    enabled: !data?.providers,
+  })
+
+  const { data: fallbackBenchmarks } = useQuery({
+    queryKey: ['benchmarks'],
+    queryFn: () => api.get<Benchmark[]>('/benchmarks'),
+    enabled: !data?.benchmarks,
+  })
+
+  const providers: Provider[] = data?.providers ?? fallbackProviders ?? []
+  const benchmarks: Benchmark[] = data?.benchmarks ?? fallbackBenchmarks ?? []
+
+  if (providers.length === 0) return null
+
+  const chartData = providers.map((p: Provider) => ({
+    name: p.name.replace('Dr. ', 'Dr '),
     short: p.name.split(' ').slice(-1)[0],
     'Net Production per Exam': p.productionPerExam,
     'Production per Visit': p.productionPerVisit,
   }))
 
-  const npeBench = benchmarks.find(b => b.metric === 'Net Production per Exam')!
+  const npeBench = benchmarks.find((b: Benchmark) => b.metric === 'Net Production per Exam')
 
   return (
     <AgentBubble variant="rich">
-      {/* Prose */}
-      <div className="bg-[var(--color-agent-bubble)] rounded-[10px] px-4 py-3 text-[14px] leading-[1.55] text-[var(--color-ink)]">
-        <p>
-          Three of four providers are on or near peer median. Dr. Patel's{' '}
-          <span className="font-medium">Net Production per Exam</span> is $412 — the rest
-          sit between $415 and $682, with peer median at{' '}
-          <span className="font-medium">$610</span>.
-        </p>
-        <p className="mt-2">
-          Cross-referencing Gusto hours against QuickBooks revenue: his payroll
-          ratio is 34.1% against a 28% target. Looking at Dentrix, the gap is
-          three unfilled restorative slots this week. This isn't a performance
-          conversation — it's a scheduling one. Payroll % self-corrects if
-          restorative utilization returns to baseline.
-        </p>
-      </div>
-
       {/* Chart */}
       <Card padding="none" className="overflow-hidden">
         <div className="flex items-center justify-between px-4 py-2.5 hairline-b">
@@ -104,10 +120,12 @@ export function ProviderScorecards() {
       <Card padding="none" className="overflow-hidden">
         <div className="flex items-center justify-between px-4 py-2.5 hairline-b">
           <div>
-            <h3 className="text-[13px] font-medium">Payroll % of production</h3>
-            <p className="text-[11px] text-[var(--color-ink-tertiary)] mt-0.5">
-              Gusto payroll × QuickBooks revenue · cross-source synthesis
-            </p>
+            <h3 className="text-[13px] font-medium">
+              Payroll % of production
+              <span className="ml-1.5 text-[11px] font-normal text-[var(--color-ink-tertiary)]">
+                — salary cost vs. revenue earned
+              </span>
+            </h3>
           </div>
           <div className="flex items-center gap-1.5">
             <SourceBadge source="Gusto" />
@@ -126,7 +144,7 @@ export function ProviderScorecards() {
             </tr>
           </thead>
           <tbody>
-            {providers.map(p => {
+            {providers.map((p: Provider) => {
               const offTarget = p.payrollPctOfProduction > p.payrollPctTarget + 3
               return (
                 <tr key={p.id} className="hairline-t">
@@ -164,15 +182,17 @@ export function ProviderScorecards() {
       </Card>
 
       {/* Benchmark */}
-      <div className="px-1">
-        <BenchmarkLine
-          label="Net Production per Exam · practice avg"
-          ours="$538"
-          peerMedian={'$' + npeBench.peerMedian}
-          topQuartile={'$' + npeBench.topQuartile}
-          tone="negative"
-        />
-      </div>
+      {npeBench && (
+        <div className="px-1">
+          <BenchmarkLine
+            label="Net Production per Exam · practice avg"
+            ours={'$' + ((providers.reduce((s, p) => s + p.productionPerExam, 0) / providers.length) | 0)}
+            peerMedian={'$' + npeBench.peerMedian}
+            topQuartile={'$' + npeBench.topQuartile}
+            tone="negative"
+          />
+        </div>
+      )}
 
       <p className="text-[12.5px] text-[var(--color-ink-muted)] leading-snug px-1">
         Scorecards are a conversation-starter, not a performance judgment.

@@ -4,11 +4,19 @@
  * Clickable: opens Ask Denta with a relevant question.
  */
 
-import { ArrowUpRight, ArrowDownRight } from 'lucide-react'
-import { kpis } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowUpRight, ArrowDownRight, Loader2 } from 'lucide-react'
 import { useAskDenta } from '@/lib/useAskDenta'
 import { cx } from '@/lib/util'
 import { DentaMark } from '../DentaMark'
+import { Tooltip } from '../primitives'
+import { api } from '@/lib/api/client'
+
+const KPI_TOOLTIPS: Record<string, string> = {
+  'Gross Production': 'Total value of dental services provided this month, before insurance adjustments or write-offs. This is your top-line revenue.',
+  'Collections': 'Cash actually received from patients and insurance companies. Collections trails production by 30-60 days due to insurance processing.',
+  'New Patients': 'First-time patients seen this month. Each new patient is worth ~$2,000/year in lifetime value.',
+}
 
 interface HeroCardData {
   id: string
@@ -21,8 +29,17 @@ interface HeroCardData {
   source: string
 }
 
-function HeroCard({ data }: { data: HeroCardData }) {
+function HeroCard({ data, loading }: { data?: HeroCardData; loading?: boolean }) {
   const { ask } = useAskDenta()
+
+  if (loading || !data) {
+    return (
+      <div className="h-[135px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-hairline)] flex items-center justify-center">
+        <Loader2 className="w-5 h-5 text-[var(--color-ink-tertiary)] animate-spin" />
+      </div>
+    )
+  }
+
   const dirColor =
     data.delta.direction === 'up'
       ? 'text-[var(--color-positive)]'
@@ -41,7 +58,9 @@ function HeroCard({ data }: { data: HeroCardData }) {
     >
       <div className="flex items-start justify-between gap-3 mb-2">
         <span className="text-[11.5px] uppercase tracking-[0.08em] text-[var(--color-ink-tertiary)] font-medium leading-[1.2] max-w-[112px]">
-          {data.label}
+          {KPI_TOOLTIPS[data.label] ? (
+            <Tooltip content={KPI_TOOLTIPS[data.label]} side="bottom">{data.label}</Tooltip>
+          ) : data.label}
         </span>
         <span className="text-[10.5px] text-[var(--color-ink-tertiary)] uppercase tracking-[0.06em] whitespace-nowrap flex-shrink-0">
           {data.source}
@@ -57,7 +76,7 @@ function HeroCard({ data }: { data: HeroCardData }) {
           {data.delta.direction === 'up' && <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />}
           {data.delta.direction === 'down' && <ArrowDownRight className="w-3.5 h-3.5" strokeWidth={2} />}
           <span className="font-medium">{data.delta.value}</span>
-          <span className="text-[var(--color-ink-tertiary)]">{data.vs}</span>
+          <span className="text-[var(--color-ink-tertiary)] ml-1">{data.vs}</span>
         </div>
         <button
           onClick={onAsk}
@@ -73,47 +92,54 @@ function HeroCard({ data }: { data: HeroCardData }) {
 }
 
 export function KpiHero() {
-  const production = kpis.find(k => k.id === 'gross-production')!
-  const collections = kpis.find(k => k.id === 'collections')!
-  const newPatients = kpis.find(k => k.id === 'new-patients')!
+  const { data: kpis, isLoading } = useQuery({
+    queryKey: ['kpis-hero'],
+    queryFn: () => api.get<any[]>('/kpis'),
+  })
+
+  const findKpi = (id: string) => kpis?.find(k => k.id === id)
+
+  const production = findKpi('gross-production')
+  const collections = findKpi('collections')
+  const newPatients = findKpi('new-patients')
 
   const cards: HeroCardData[] = [
     {
       id: 'production',
       label: 'Gross Production',
-      value: production.value,
-      delta: { value: production.delta?.value || '—', direction: production.delta?.direction || 'flat' },
-      vs: 'toward ' + (production.goal || 'goal'),
+      value: production?.value || '—',
+      delta: { value: production?.delta?.value || '—', direction: production?.delta?.direction || 'flat' },
+      vs: 'toward ' + (production?.goal || 'goal'),
       askText: 'How are we tracking against our production goal this month?',
       workflow: 'production',
-      source: production.source,
+      source: production?.source || 'Dentrix',
     },
     {
       id: 'collections',
       label: 'Collections',
-      value: collections.value,
-      delta: { value: collections.delta?.value || '—', direction: collections.delta?.direction || 'flat' },
+      value: collections?.value || '—',
+      delta: { value: collections?.delta?.value || '—', direction: collections?.delta?.direction || 'flat' },
       vs: 'vs Apr MTD',
-      askText: 'How is our collection rate trending this month?',
+      askText: 'How is our collections performance trending?',
       workflow: 'collections',
-      source: collections.source,
+      source: collections?.source || 'QuickBooks',
     },
     {
       id: 'new-patients',
       label: 'New Patients',
-      value: newPatients.value,
-      delta: { value: newPatients.delta?.value || '—', direction: newPatients.delta?.direction || 'flat' },
+      value: newPatients?.value || '—',
+      delta: { value: newPatients?.delta?.value || '—', direction: newPatients?.delta?.direction || 'flat' },
       vs: 'vs Apr MTD',
-      askText: 'How is our new patient flow this month compared to peers?',
+      askText: 'What is driving our new patient growth this month?',
       workflow: 'new-patients',
-      source: newPatients.source,
+      source: newPatients?.source || 'Dentrix',
     },
   ]
 
   return (
     <div className="grid grid-cols-3 gap-3">
       {cards.map(c => (
-        <HeroCard key={c.id} data={c} />
+        <HeroCard key={c.id} data={c} loading={isLoading} />
       ))}
     </div>
   )

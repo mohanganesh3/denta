@@ -2,10 +2,13 @@
  * TopBar.tsx — primary product chrome.
  */
 
-import { ChevronDown, Search } from 'lucide-react'
-import { practice } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { ChevronDown, HelpCircle, Search } from 'lucide-react'
 import { useStore } from '@/lib/store'
 import { DentaMark } from './DentaMark'
+import { api } from '@/lib/api/client'
+import { GuidedExplanation } from './GuidedExplanation'
 
 function DentaLogo() {
   return (
@@ -17,6 +20,12 @@ function DentaLogo() {
 
 export function TopBar() {
   const { openChat, chatOpen, setChatContext } = useStore()
+  const [showExplanation, setShowExplanation] = useState(false)
+
+  const { data: practice } = useQuery({
+    queryKey: ['practice'],
+    queryFn: () => api.get<{ name: string; reportingMonth: string }>('/practice'),
+  })
 
   const openPracticeChat = () => {
     setChatContext({
@@ -29,8 +38,9 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex items-center justify-between gap-3 px-5 h-14 bg-[var(--color-surface)] hairline-b flex-shrink-0">
-      <div className="flex items-center gap-4 min-w-0">
+    <header className="flex items-center justify-between gap-2 px-2 sm:px-5 h-14 bg-[var(--color-surface)] hairline-b flex-shrink-0">
+      {showExplanation && <GuidedExplanation onClose={() => setShowExplanation(false)} />}
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         <div className="flex items-center gap-2">
           <DentaLogo />
           <span className="font-display font-semibold text-[16px] text-[var(--color-ink)] tracking-[-0.015em]">
@@ -38,26 +48,34 @@ export function TopBar() {
           </span>
         </div>
 
-        <div className="h-5 w-px bg-[var(--color-hairline)]" />
+        <div className="hidden sm:block h-5 w-px bg-[var(--color-hairline)]" />
 
         <button
-          className="flex items-center gap-1.5 px-2 h-8 rounded-[6px] hover:bg-[var(--color-canvas)] transition-colors max-w-[190px]"
+          className="hidden sm:flex items-center gap-1.5 px-2 h-8 rounded-[6px] hover:bg-[var(--color-canvas)] transition-colors max-w-[190px]"
           aria-label="Switch practice"
         >
           <span className="text-[13px] font-medium text-[var(--color-ink)] truncate whitespace-nowrap">
-            {practice.name}
+            {practice?.name || 'Loading...'}
           </span>
           <ChevronDown className="w-3.5 h-3.5 text-[var(--color-ink-tertiary)]" strokeWidth={2} />
         </button>
 
-        <div className="h-5 w-px bg-[var(--color-hairline)]" />
+        <button
+          onClick={() => setShowExplanation(true)}
+          className="hidden md:flex items-center gap-1.5 h-8 px-2 rounded-[6px] text-[var(--color-brand)] bg-[var(--color-brand-wash)] hover:bg-[var(--color-brand-wash)]/80 transition-colors"
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+          <span className="text-[11.5px] font-semibold">How it works</span>
+        </button>
+
+        <div className="hidden sm:block h-5 w-px bg-[var(--color-hairline)]" />
 
         <button
-          className="flex items-center gap-1.5 px-2 h-8 rounded-[6px] hover:bg-[var(--color-canvas)] transition-colors"
+          className="hidden sm:flex items-center gap-1.5 px-2 h-8 rounded-[6px] hover:bg-[var(--color-canvas)] transition-colors"
           aria-label="Change period"
         >
           <span className="text-[12.5px] text-[var(--color-ink-muted)]">
-            {practice.reportingMonth}
+            {practice?.reportingMonth || 'MTD'}
           </span>
           <ChevronDown className="w-3 h-3 text-[var(--color-ink-tertiary)]" strokeWidth={2} />
         </button>
@@ -78,7 +96,7 @@ export function TopBar() {
 
         <button
           onClick={openPracticeChat}
-          className="flex items-center gap-1.5 h-8 px-3 rounded-[6px] bg-[var(--color-ink)] text-white hover:bg-black transition-colors"
+          className="flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-[6px] bg-[var(--color-ink)] text-white hover:bg-black transition-colors"
           aria-label="Open Ask Denta"
           aria-expanded={chatOpen}
         >
@@ -86,10 +104,10 @@ export function TopBar() {
           <span className="text-[12.5px] font-medium whitespace-nowrap">Ask Denta</span>
         </button>
 
-        <div className="h-5 w-px bg-[var(--color-hairline)] mx-1" />
+        <div className="hidden sm:block h-5 w-px bg-[var(--color-hairline)] mx-1" />
 
         <div
-          className="w-7 h-7 rounded-full bg-[var(--color-ink-muted)] text-white flex items-center justify-center text-[11.5px] font-semibold"
+          className="hidden sm:flex w-7 h-7 rounded-full bg-[var(--color-ink-muted)] text-white items-center justify-center text-[11.5px] font-semibold"
           title="Practice owner"
           aria-label="Account"
         >

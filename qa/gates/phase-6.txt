@@ -1,1 +1,0 @@
-Phase 6 gate: approval state machine on server. Audit log row per transition with simulated=true. Reload-safe.

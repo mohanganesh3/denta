@@ -29,7 +29,7 @@ const FALLBACK_SYNOPSIS: Record<string, string> = {
   'schedule-match':
     'Found tomorrow\'s 2-4PM gap with Dr. Patel and matched 3 unscheduled accepted treatment plans (Nguyen D2740, Park D2740, Brown D3330). Estimated recovered production $4,440. Outreach drafts queued for approval.',
   'proactive-alert':
-    'Surfaced a fresh cancellation: Dr. Chen tomorrow 2:30 PM (60 min). Three patients on the waitlist fit the slot.',
+    'Surfaced a fresh cancellation: Dr. Raj Patel tomorrow 2:00-4:00 PM (120 min). Three accepted plans individually fit the slot; first acceptance books after review.',
 }
 
 export function buildModelHistory(messages: Message[]): ChatTurn[] {

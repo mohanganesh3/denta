@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   CheckCircle2,
   Lock,
@@ -20,35 +21,89 @@ import {
   AlertTriangle,
   Send,
 } from 'lucide-react'
-import { currentPayrollPeriod, type PayrollLine } from '@/data/workflows'
-import { Card, SourceBadge, Button } from '../primitives'
+import { Card, SourceBadge, Button, Skeleton, SkeletonCard, SkeletonTable } from '../primitives'
 import { cx } from '@/lib/util'
 import { useStore } from '@/lib/store'
-import { uid } from '@/lib/util'
-import { formatCurrency } from '@/data/practice'
+import { formatCurrency } from '@/lib/format'
 import { DentaMark } from '../DentaMark'
 import { useAskDenta } from '@/lib/useAskDenta'
+import { api } from '@/lib/api/client'
+
+interface PayrollLine {
+  providerId: string
+  providerName: string
+  role: string
+  contractTermsLabel: string
+  hoursWorked: number
+  netCollections: number
+  labFees: number
+  computedPay: number
+  calcExplanation: string
+  flags: string[]
+}
+
+interface PayrollPeriod {
+  id: string
+  label: string
+  dueDate: string
+  totalGross: number
+  totalNet: number
+  totalPay: number
+  payrollPctOfProduction: number
+  industryBenchmarkRangeLow: number
+  industryBenchmarkRangeHigh: number
+  lines: PayrollLine[]
+}
 
 export function PayrollPage() {
-  const { addApproval } = useStore()
+  const { addApproval, sessionId } = useStore()
   const { ask } = useAskDenta()
   const [expanded, setExpanded] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(false)
 
-  const period = currentPayrollPeriod
+  const { data: period, isLoading } = useQuery({
+    queryKey: ['payroll-current'],
+    queryFn: () => api.get<PayrollPeriod>('/payroll/current'),
+  })
+
+  if (isLoading || !period) {
+    return (
+      <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="space-y-1.5">
+            <Skeleton width={100} height={22} />
+            <Skeleton width={240} height={12} />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton width={80} height={28} rounded="md" />
+            <Skeleton width={60} height={20} rounded="md" />
+          </div>
+        </div>
+        <SkeletonCard lines={2} />
+        <div className="grid grid-cols-3 gap-3">
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+        </div>
+        <SkeletonTable rows={4} />
+      </div>
+    )
+  }
+
   const benchmarkOk =
     period.payrollPctOfProduction >= period.industryBenchmarkRangeLow &&
     period.payrollPctOfProduction <= period.industryBenchmarkRangeHigh
 
-  const onSubmitForApproval = () => {
+  const onSubmitForApproval = async () => {
     setSubmitted(true)
-    addApproval({
-      id: uid('apr'),
-      kind: 'payroll-run',
-      label: `Payroll · ${period.label} · ${formatCurrency(period.totalPay)}`,
-      meta: `${period.lines.length} lines · ${period.payrollPctOfProduction.toFixed(1)}% of production`,
-      status: 'pending',
-    })
+    try {
+      const approval = await api.post<any>(`/payroll/${encodeURIComponent(period.id)}/submit-for-approval`, {
+        sessionId: sessionId ?? undefined,
+      })
+      addApproval(approval)
+    } catch {
+      setSubmitted(false)
+    }
   }
 
   return (
@@ -58,7 +113,7 @@ export function PayrollPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-display font-semibold text-[22px] text-[var(--color-ink)] tracking-[-0.015em]">
-              Payroll
+              Payroll Run Review
             </h1>
             <span className="text-[10px] uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-[4px] bg-[var(--color-warning-wash)] text-[var(--color-warning)] font-medium">
               {submitted ? 'Awaiting approval' : 'Draft'}

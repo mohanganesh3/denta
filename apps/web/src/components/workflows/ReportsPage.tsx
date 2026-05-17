@@ -13,35 +13,108 @@
  */
 
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Download, Send, Lock, CheckCircle2, FileText } from 'lucide-react'
-import { mayClose } from '@/data/workflows'
-import { Card, SourceBadge, Button } from '../primitives'
+import { Card, SourceBadge, Button, Skeleton, SkeletonCard, SkeletonTable } from '../primitives'
 import { cx } from '@/lib/util'
-import { formatCurrency } from '@/data/practice'
+import { formatCurrency } from '@/lib/format'
 import { useStore } from '@/lib/store'
-import { uid } from '@/lib/util'
 import { DentaMark } from '../DentaMark'
 import { useAskDenta } from '@/lib/useAskDenta'
+import { api } from '@/lib/api/client'
+
+interface PnlLine {
+  label: string
+  amount: number
+  pctOfRevenue: number
+  category: 'revenue' | 'expense'
+  source: string
+}
+
+interface ArRow {
+  bucket: string
+  insurance: number
+  patient: number
+}
+
+interface WriteOff {
+  label: string
+  amount: number
+  isNormal: boolean
+}
+
+interface ReconciliationStep {
+  label: string
+  amount: number
+  cumulative: number
+}
+
+interface MonthlyClose {
+  month: string
+  status: 'draft' | 'final'
+  pnl: PnlLine[]
+  arSnapshot: ArRow[]
+  writeOffs: WriteOff[]
+  reconciliationSteps: ReconciliationStep[]
+  netIncome: number
+  netIncomePctOfRevenue: number
+  benchmarkRangeLow: number
+  benchmarkRangeHigh: number
+}
 
 export function ReportsPage() {
-  const { addApproval } = useStore()
+  const { addApproval, sessionId } = useStore()
   const { ask } = useAskDenta()
   const [sentToCpa, setSentToCpa] = useState(false)
-  const close = mayClose
+  const [pdfPrepared, setPdfPrepared] = useState(false)
+
+  const { data: close, isLoading } = useQuery({
+    queryKey: ['monthly-close', 'May 2026'],
+    queryFn: () => api.get<MonthlyClose>('/reports/monthly-close/May%202026'),
+  })
+
+  if (isLoading || !close) {
+    return (
+      <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="space-y-1.5">
+            <Skeleton width={90} height={22} />
+            <Skeleton width={300} height={12} />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton width={80} height={28} rounded="md" />
+            <Skeleton width={60} height={20} rounded="md" />
+          </div>
+        </div>
+        <SkeletonCard lines={3} />
+        <SkeletonTable rows={6} />
+        <div className="grid grid-cols-2 gap-3">
+          <SkeletonTable rows={4} />
+          <SkeletonCard lines={4} />
+        </div>
+      </div>
+    )
+  }
 
   const revenue = close.pnl.filter(l => l.category === 'revenue')
   const expenses = close.pnl.filter(l => l.category === 'expense')
   const totalExpenses = expenses.reduce((s, l) => s + l.amount, 0)
 
-  const onSendToCpa = () => {
+  const onSendToCpa = async () => {
     setSentToCpa(true)
-    addApproval({
-      id: uid('apr'),
-      kind: 'report-package',
-      label: `Monthly close · ${close.month} · send to CPA`,
-      meta: `5 reports · PDF package`,
-      status: 'pending',
-    })
+    try {
+      const approval = await api.post<any>(`/reports/${encodeURIComponent(close.month)}/send-to-cpa`, {
+        sessionId: sessionId ?? undefined,
+      })
+      addApproval(approval)
+    } catch {
+      setSentToCpa(false)
+    }
+  }
+
+  const onPreparePdf = () => {
+    setPdfPrepared(true)
+    window.setTimeout(() => window.print(), 120)
   }
 
   return (
@@ -51,7 +124,7 @@ export function ReportsPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-display font-semibold text-[22px] text-[var(--color-ink)] tracking-[-0.015em]">
-              Reports
+              Monthly Close Review
             </h1>
             <span className="text-[10px] uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-[4px] bg-[var(--color-brand-wash)] text-[var(--color-brand)] font-medium">
               Monthly close · {close.status === 'draft' ? 'Draft' : 'Final'}
@@ -376,10 +449,15 @@ export function ReportsPage() {
             </ul>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <Button variant="default" size="sm">
+            <Button variant="default" size="sm" onClick={onPreparePdf}>
               <Download className="w-3 h-3" strokeWidth={2} />
-              Download all as PDF
+              {pdfPrepared ? 'PDF package prepared' : 'Prepare PDF package'}
             </Button>
+            {pdfPrepared && (
+              <p className="max-w-[180px] text-right text-[10.5px] leading-snug text-[var(--color-ink-tertiary)]">
+                Reconciliation package is ready for CPA review.
+              </p>
+            )}
             {!sentToCpa ? (
               <Button variant="primary" size="sm" onClick={onSendToCpa}>
                 <Send className="w-3 h-3" strokeWidth={2} />

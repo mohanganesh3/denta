@@ -18,6 +18,9 @@
 - Removed the visible live-workflow strip from agent text rendering.
 - Replaced generic Sarvam/fallback prose with deterministic dental workflow answers grounded in current mock data.
 - Changed workflow reads from sequential execution to parallel `Promise.all`.
+- Fixed dynamic approval draft arguments for claims, schedule, and inventory so approval rows are no longer created with undefined claim/item data.
+- Changed active drawer approval release to trust the approval API terminal status instead of forcing `approved-cleared`.
+- Updated proactive/schedule candidate IDs to the canonical Johnson, Cohen, Petrov set worth $2,270.
 
 ### Decisions Made
 
@@ -37,3 +40,30 @@
 - Current frontend can still render phase/progress telemetry.
 - Compliance still finds raw `JSON.parse` in `catalog.ts` and `sarvam.ts`; these need to move behind typed parsers outside agent code or be replaced by structured SDK handling.
 - Card payloads are still legacy card data shapes even though the event envelope is now dentist-safe; typed card conversion remains next.
+- `/api/agent/resume` still has graph-local `approved/rejected` statuses; active UI bypasses that mismatch through the approval API until graph state is fully aligned.
+
+## 2026-05-17T11:56:00Z — Phase 7 Final Verification
+
+### Completed
+
+- Re-ran affected web typecheck after responsive Overview/TopBar changes.
+- Generated fresh laptop and mobile viewport screenshots in `/Users/mohanganesh/trydenta/qa/run-2026-05-17T11-34-viewport-checks-2`.
+- Re-ran full command gates: forbidden-artifact `rg`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run e2e`.
+- Re-ran direct API workflow smoke for all Ask Denta workflows and unsafe prompt handling.
+- Re-ran approval smoke for claim blocked, outreach cleared, payroll cleared, inventory cleared, report cleared, and repeated-click idempotency.
+- Verified in-app Browser reload at `http://localhost:5173/`; overview/work queue were visible and forbidden dentist-facing artifacts were absent.
+- Fixed D1110 terminology to `Adult prophylaxis` across web data and API fixtures, then reran typecheck, tests, build, and e2e.
+- Fixed local Sarvam voice dev proxy by adding `/sarvam-api` Vite proxy with server-side API-key injection.
+- Updated `qa/INTERVIEW_READY_QA.md` from scratch-level stale statuses to current evidence-based verified/blocked statuses.
+
+### Decisions Made
+
+- Browser remains the primary localhost evidence path. Browser's live console-log API was not exposed in this session, so console-error coverage comes from the Playwright/e2e and viewport runs.
+- Chrome smoke is blocked, not failed product behavior: Chrome is running and the native host manifest is correct, but selected Profile 4 does not have the Codex Chrome Extension installed/enabled.
+- Computer Use was kept read-only because the visible Chrome tab is unrelated Claude content and navigating it would interfere with the user's live browser session.
+
+### Known Issues / Next
+
+- Full production-grade LangGraph.js structured-output routing and Postgres checkpoint migration remains an architecture risk; current implementation is a compatibility bridge that enforces the safe user-visible behavior.
+- Proactive cancellation data and release path are verified, but the deeper notification-only redesign is still future work.
+- Live Sarvam STT/TTS calls were not invoked in this QA pass to avoid real external API usage; code paths and failure states are wired and compiled.

@@ -8,56 +8,44 @@
  */
 
 import { useState } from 'react'
-import { ChevronRight, ChevronDown, X } from 'lucide-react'
-import { stalledClaims, formatCurrency } from '@/data/practice'
+import { ChevronRight, ChevronDown, ShieldCheck } from 'lucide-react'
 import { AgentBubble } from './Bubble'
-import { Button, Card, SourceBadge } from '../primitives'
-import { useStore } from '@/lib/store'
-import { cx, uid } from '@/lib/util'
+import { Card, SourceBadge } from '../primitives'
+import { cx } from '@/lib/util'
+import { formatCurrency } from '@/lib/format'
 
-export function ClaimActions() {
+interface Claim {
+  id: string
+  patientDisplay: string
+  cdtCode: string
+  cdtDescription: string
+  carrier: string
+  amount: number
+  daysOutstanding: number
+  submittedOn: string
+  missing: string[]
+  draftAppealLetter: string
+}
+
+export function ClaimActions({ data }: { data?: { claims: Claim[] } }) {
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [actioned, setActioned] = useState<Record<string, 'approved-holding' | 'skipped'>>({})
-  const { updateApproval, addMessage, approvals } = useStore()
 
-  const onApprove = (claimId: string) => {
-    const claim = stalledClaims.find(c => c.id === claimId)!
-    // find the matching approval row (kind: 'claim', label contains patient display)
-    const row = approvals.find(
-      a => a.kind === 'claim' && a.label.includes(claim.patientDisplay)
-    )
-    if (row) {
-      updateApproval(row.id, 'approved-blocked', 'missing pre-auth documentation')
-    }
-    setActioned(s => ({ ...s, [claimId]: 'approved-holding' }))
-    // agent pushes a brief refusal message
-    addMessage({
-      id: uid('msg'),
-      ts: Date.now(),
-      kind: 'agent-text',
-      text: `Approval registered for ${claim.patientDisplay}. Submission remains held until required documentation is attached. Missing: ${claim.missing.join(', ')}. The appeal narrative is ready; attaching the radiograph is still a human step in Dentrix.`,
-      sources: ['Dentrix'],
-    })
-  }
-
-  const onSkip = (claimId: string) => {
-    setActioned(s => ({ ...s, [claimId]: 'skipped' }))
-  }
+  if (!data || !data.claims) return null
+  const claims = data.claims
 
   return (
     <AgentBubble variant="rich">
       <div className="bg-[var(--color-agent-bubble)] rounded-[10px] px-4 py-3 text-[14px] leading-[1.55] text-[var(--color-ink)]">
         <p>
-          Appeal drafts are ready for all three. They're in review — nothing is
+          Appeal drafts are ready for these {claims.length} claims. They're in review — nothing is
           submitted until you approve, and submission stays held if required
           documentation is still missing.
         </p>
       </div>
 
       <div className="space-y-2">
-        {stalledClaims.map(claim => {
+        {claims.map(claim => {
           const isExpanded = expanded === claim.id
-          const state = actioned[claim.id]
           return (
             <Card key={claim.id} padding="none" className="overflow-hidden">
               <div className="px-4 py-3">
@@ -88,27 +76,10 @@ export function ClaimActions() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    {!state && (
-                      <div className="flex items-center gap-1.5">
-                        <Button size="sm" variant="primary" onClick={() => onApprove(claim.id)}>
-                          Approve
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => onSkip(claim.id)}>
-                          <X className="w-3 h-3" strokeWidth={2} />
-                          Skip
-                        </Button>
-                      </div>
-                    )}
-                    {state === 'approved-holding' && (
-                      <span className="text-[11.5px] text-[var(--color-warning)] font-medium">
-                        Approved · holding for docs
-                      </span>
-                    )}
-                    {state === 'skipped' && (
-                      <span className="text-[11.5px] text-[var(--color-ink-tertiary)]">
-                        Skipped
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-[color:rgb(182_118_29_/_0.25)] bg-[var(--color-warning-wash)] px-2 py-1 text-[11px] font-medium text-[var(--color-warning)] whitespace-nowrap">
+                      <ShieldCheck className="w-3 h-3" strokeWidth={2.2} />
+                      Review queue
+                    </span>
                   </div>
                 </div>
 
@@ -152,12 +123,6 @@ export function ClaimActions() {
           )
         })}
       </div>
-
-      <p className="text-[12.5px] text-[var(--color-ink-muted)] leading-snug px-1">
-        The pattern — three D2740s stalled at the same carrier, all missing pre-auth —
-        is in the top 5% of carrier-specific AR issues across Denta Pro practices.
-        Worth a billing-ops conversation, not just a one-off fix.
-      </p>
     </AgentBubble>
   )
 }

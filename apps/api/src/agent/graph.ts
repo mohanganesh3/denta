@@ -17,7 +17,6 @@ import { db } from '../db.ts'
 import { decodeJson, encodeJson } from '../json.ts'
 import { nowIso } from '../util.ts'
 
-// ── Types ───────────────────────────────────────────────────
 
 /** A node function: receives state, returns partial state updates. */
 export type NodeFn<S> = (
@@ -47,7 +46,6 @@ export interface GraphExecutionContext {
   signal?: AbortSignal
 }
 
-// ── Checkpointer ────────────────────────────────────────────
 
 export interface Checkpointer<S> {
   /** Persist a state snapshot. */
@@ -79,7 +77,6 @@ export interface Checkpoint<S> {
  */
 export class SqliteCheckpointer<S> implements Checkpointer<S> {
   constructor() {
-    // Ensure the table exists
     db.exec(`
       CREATE TABLE IF NOT EXISTS graph_checkpoints (
         thread_id TEXT PRIMARY KEY,
@@ -144,7 +141,6 @@ export class SqliteCheckpointer<S> implements Checkpointer<S> {
   }
 }
 
-// ── StateGraph ──────────────────────────────────────────────
 
 interface EdgeDefinition<S> {
   from: string
@@ -223,7 +219,6 @@ function validateAcyclicGraph<S>(edges: EdgeDefinition<S>[], entryPoint: string)
   if (entryPoint) visit(entryPoint)
 }
 
-// ── Compiled Graph ──────────────────────────────────────────
 
 export class CompiledGraph<S> {
   constructor(
@@ -260,7 +255,6 @@ export class CompiledGraph<S> {
     let currentNode: string | null = this.entryPoint
     const nodeHistory: string[] = []
 
-    // Check if we're resuming from an interrupted checkpoint
     const existing = this.checkpointer.get(ctx.threadId)
     if (existing && existing.interrupted) {
       state = { ...existing.state }
@@ -291,17 +285,14 @@ export class CompiledGraph<S> {
       try {
         const updates = await nodeFn(state, ctx)
 
-        // Check for interrupt marker
         const interruptMarker = (updates as Record<string, unknown>).__interrupt__ as
           | { reason: string; node: string }
           | undefined
 
         if (interruptMarker) {
-          // Remove the marker from updates
           const { __interrupt__, ...cleanUpdates } = updates as Record<string, unknown>
           state = { ...state, ...cleanUpdates } as S
 
-          // Persist interrupted checkpoint
           this.checkpointer.put(ctx.threadId, {
             threadId: ctx.threadId,
             state,
@@ -321,14 +312,11 @@ export class CompiledGraph<S> {
           return
         }
 
-        // Apply updates
         state = { ...state, ...updates } as S
 
-        // Determine next node
         const nextNode = this.resolveNext(currentNode, state)
 
         if (!nextNode || nextNode === '__end__') {
-          // Terminal — persist final checkpoint
           this.checkpointer.put(ctx.threadId, {
             threadId: ctx.threadId,
             state,
@@ -393,7 +381,6 @@ export class CompiledGraph<S> {
       return
     }
 
-    // Apply the human's decision to the state
     const state = { ...checkpoint.state } as S & {
       approvalQueue?: Array<{
         approvalId: string
@@ -410,20 +397,16 @@ export class CompiledGraph<S> {
       )
     }
 
-    // Apply any additional state overrides
     if (command.stateOverrides) {
       Object.assign(state as Record<string, unknown>, command.stateOverrides)
     }
 
-    // Resume streaming from the interrupted node
     const resumeState = { ...state }
     const resumeCtx: GraphExecutionContext = {
       ...ctx,
       threadId,
     }
 
-    // We need to start from the interrupted node
-    // Create a modified compiled graph that starts from the checkpoint node
     const resumeGraph = new CompiledGraph(
       this.nodes,
       this.edges,
@@ -431,7 +414,6 @@ export class CompiledGraph<S> {
       this.checkpointer,
     )
 
-    // Clear the interrupted flag so we don't loop
     this.checkpointer.put(threadId, {
       ...checkpoint,
       interrupted: false,
@@ -444,7 +426,6 @@ export class CompiledGraph<S> {
   }
 }
 
-// ── Interrupt Helper ────────────────────────────────────────
 
 /**
  * Call this inside a node function to pause graph execution.

@@ -24,7 +24,7 @@ export function ChatInput() {
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<BlobPart[]>([])
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const { messages, addMessage, updateMessage, addApproval, setStreaming, resetIdleTimer, chatContext, sessionId } = useStore()
+  const { messages, addMessage, updateMessage, addApproval, setStreaming, setPhase, setThreadId, setIsSpeaking, setPage, resetIdleTimer, chatContext, sessionId } = useStore()
 
   // Auto-resize textarea
   useEffect(() => {
@@ -57,7 +57,7 @@ export function ChatInput() {
         history: messages,
         context: chatContext,
         sessionId: sessionId ?? undefined,
-        callbacks: { addMessage, updateMessage, addApproval, setStreaming, resetIdleTimer },
+        callbacks: { addMessage, updateMessage, addApproval, setStreaming, setPhase, setThreadId, setPage: setPage as (p: string) => void, resetIdleTimer },
         signal: controller.signal,
       })
     } finally {
@@ -115,8 +115,13 @@ export function ChatInput() {
         try {
           const blob = new Blob(chunks, { type: mimeType })
           const transcript = await transcribeSarvamAudio(blob)
-          setValue(prev => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript))
-          window.setTimeout(() => textareaRef.current?.focus(), 0)
+          setValue(transcript)
+          setIsSpeaking(true) // Enable auto-speak for the response
+          // Automatically trigger submission for "Hands-Free" feel
+          window.setTimeout(() => {
+            const btn = document.getElementById('chat-submit-btn')
+            btn?.click()
+          }, 100)
         } catch (err) {
           setError((err as Error).message || 'Voice transcription failed.')
         } finally {
@@ -154,6 +159,7 @@ export function ChatInput() {
           onKeyDown={onKey}
           disabled={busy || transcribing}
           rows={1}
+          aria-label="Ask Denta message"
           placeholder="Ask Denta anything about Riverside — production, claims, providers, schedule…"
           className="flex-1 resize-none bg-transparent outline-none text-[14px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-tertiary)] leading-[1.5] min-h-[22px] max-h-[140px]"
         />
@@ -186,9 +192,10 @@ export function ChatInput() {
           </button>
         ) : (
           <button
+            id="chat-submit-btn"
             onClick={onSubmit}
             disabled={!value.trim()}
-            aria-label="Send"
+            aria-label="Send message"
             className="flex-shrink-0 w-7 h-7 rounded-[6px] bg-[var(--color-ink)] text-white flex items-center justify-center hover:bg-black disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <ArrowUp className="w-3.5 h-3.5" strokeWidth={2.5} />

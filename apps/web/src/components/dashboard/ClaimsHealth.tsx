@@ -6,16 +6,31 @@
  * (posted / needs review / flagged), and a "Go to Claims" link.
  */
 
-import { claimsPipeline } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
 import { useStore } from '@/lib/store'
 import { useAskDenta } from '@/lib/useAskDenta'
-import { ArrowRight, CheckCircle2, Eye, AlertOctagon, Zap } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Eye, AlertOctagon, Zap, Loader2 } from 'lucide-react'
+import { api } from '@/lib/api/client'
 
 export function ClaimsHealth() {
   const { setPage } = useStore()
   const { ask } = useAskDenta()
 
-  const autoRate = claimsPipeline.autoPostRate
+  const { data: pipeline, isLoading } = useQuery({
+    queryKey: ['claims-pipeline'],
+    queryFn: () => api.get<any>('/claims/pipeline'),
+  })
+
+  if (isLoading || !pipeline) {
+    return (
+      <div className="h-[240px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-hairline)] flex flex-col items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 text-[var(--color-brand)] animate-spin" />
+        <span className="text-[11px] text-[var(--color-ink-tertiary)]">Syncing claims pipeline...</span>
+      </div>
+    )
+  }
+
+  const autoRate = pipeline.autoPostRate
   const strokeDasharray = 2 * Math.PI * 26 // circumference
   const strokeOffset = strokeDasharray * (1 - autoRate / 100)
 
@@ -69,8 +84,8 @@ export function ClaimsHealth() {
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-display font-semibold text-[22px] text-[var(--color-ink)] tabular leading-tight">
-            {claimsPipeline.autoPosted}
-            <span className="text-[var(--color-ink-tertiary)]"> / {claimsPipeline.submittedMTD}</span>
+            {pipeline.autoPosted}
+            <span className="text-[var(--color-ink-tertiary)]"> / {pipeline.submittedMTD}</span>
           </div>
           <p className="text-[11.5px] text-[var(--color-ink-muted)] mt-0.5 leading-snug">
             clean claims straight-through posted
@@ -83,7 +98,7 @@ export function ClaimsHealth() {
         <QueueCell
           icon={<CheckCircle2 className="w-3 h-3" strokeWidth={2} />}
           label="Auto-posted"
-          count={claimsPipeline.autoPosted}
+          count={pipeline.autoPosted}
           color="var(--color-positive)"
           target="auto-posted claims"
           onActivate={() =>
@@ -93,7 +108,7 @@ export function ClaimsHealth() {
         <QueueCell
           icon={<Eye className="w-3 h-3" strokeWidth={2} />}
           label="Needs review"
-          count={claimsPipeline.needsReview}
+          count={pipeline.needsReview}
           color="var(--color-warning)"
           target="needs-review claims"
           onActivate={() =>
@@ -103,7 +118,7 @@ export function ClaimsHealth() {
         <QueueCell
           icon={<AlertOctagon className="w-3 h-3" strokeWidth={2} />}
           label="Flagged"
-          count={claimsPipeline.flagged}
+          count={pipeline.flagged}
           color="var(--color-negative)"
           target="flagged claims"
           onActivate={() =>

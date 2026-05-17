@@ -194,12 +194,13 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
         }
 
         case 'approval_needed': {
-          const approvalId = payload.approvalId as string
-          const kind = payload.approvalKind as ApprovalItem['kind']
-          const label = payload.approvalLabel as string
-          const meta = payload.approvalMeta as string | undefined
-          const impact = payload.approvalImpact as string | undefined
-          const threadId = payload.threadId as string | undefined
+          const item = payload.item as Record<string, unknown> | undefined
+          const approvalId = (item?.item_id ?? payload.approvalId) as string | undefined
+          const kind = (item?.kind ?? payload.approvalKind) as ApprovalItem['kind'] | undefined
+          const label = (item?.label ?? payload.approvalLabel) as string | undefined
+          const meta = (item?.meta ?? payload.approvalMeta) as string | undefined
+          const impact = (item?.impact ?? payload.approvalImpact) as string | undefined
+          const threadId = (item?.thread_id ?? payload.threadId) as string | undefined
 
           if (approvalId) {
             addApproval({

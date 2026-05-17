@@ -10,6 +10,7 @@
  *   Row 5: AR aging (1 col) + schedule snapshot (1 col)
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { KpiHero } from './KpiHero'
 import { ProductionTrend } from './ProductionTrend'
 import { ClaimsHealth } from './ClaimsHealth'
@@ -17,57 +18,45 @@ import { MoneyballRowWidget } from './MoneyballRow'
 import { ProviderScorecardsDashboard } from './ProviderScorecardsDashboard'
 import { ARAgingWidget } from './ARAgingWidget'
 import { ScheduleSnapshot } from './ScheduleSnapshot'
-import { practice } from '@/data/practice'
 import { DentaMark } from '../DentaMark'
-import { AlertTriangle, DollarSign, Calendar, ArrowRight, Database, MessageSquare, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, DollarSign, Calendar, ArrowRight, Database, MessageSquare, ShieldCheck, Loader2 } from 'lucide-react'
 import { useStore } from '@/lib/store'
 import { useAskDenta } from '@/lib/useAskDenta'
+import { api } from '@/lib/api/client'
 
 function TodaySituationBanner() {
   const { setPage } = useStore()
   const { ask } = useAskDenta()
 
-  const items = [
-    {
-      icon: DollarSign,
-      color: 'text-[var(--color-negative)]',
-      bg: 'bg-[#fff5f5]',
-      border: 'border-b border-[color:rgb(220_38_38_/_0.15)]',
-      tag: 'REVENUE RISK',
-      tagColor: 'text-[var(--color-negative)]',
-      headline: '$7,540 stuck in Delta Dental claims',
-      body: '3 D2740 crown claims are 67–72 days old with missing pre-auth docs. Appeal packets are ready for billing review.',
-      cta: 'Review claims',
-      onCta: () => setPage('claims'),
-    },
-    {
-      icon: AlertTriangle,
-      color: 'text-[var(--color-warning)]',
-      bg: 'bg-[var(--color-warning-wash)]',
-      border: 'border-b border-[color:rgb(182_118_29_/_0.15)]',
-      tag: 'PERFORMANCE GAP',
-      tagColor: 'text-[var(--color-warning)]',
-      headline: 'Hygiene recall dropped to 68% — 11pts below peers',
-      body: "Mike Torres's reappointment rate is 61%. Peer median is 79%. Every percentage point = ~$1,200/month in missed hygiene production.",
-      cta: 'Ask Denta why',
-      onCta: () =>
-        ask('Why did hygiene recall drop, and what should I do next?', {
-          workflow: 'hygiene-recall',
-        }),
-    },
-    {
-      icon: Calendar,
-      color: 'text-[var(--color-brand)]',
-      bg: 'bg-[var(--color-brand-wash)]',
-      border: 'border-b border-[color:rgb(45_91_255_/_0.12)]',
-      tag: 'OPPORTUNITY',
-      tagColor: 'text-[var(--color-brand)]',
-      headline: '$4,440 recoverable tomorrow 2–4 PM',
-      body: 'Dr. Patel has a 2-hour gap. 3 accepted treatment plans match the slot. Personalized SMS drafts are ready to queue.',
-      cta: 'Review outreach drafts',
-      onCta: () => setPage('schedule'),
-    },
-  ]
+  const { data: briefing, isLoading } = useQuery({
+    queryKey: ['briefing'],
+    queryFn: () => api.get<{ items: Array<{ kind: string; headline: string; body: string; cta: string; workflow: string }> }>('/briefing'),
+    refetchOnMount: false,
+  })
+
+  if (isLoading) {
+    return (
+      <div className="rounded-[10px] border border-[var(--color-hairline)] bg-[var(--color-surface)] h-[180px] flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-6 h-6 text-[var(--color-brand)] animate-spin" />
+        <p className="text-[12px] text-[var(--color-ink-muted)] font-medium">Ask Denta is auditing the practice for today's briefing...</p>
+      </div>
+    )
+  }
+
+  const items = briefing?.items || []
+
+  const kindToStyle = (kind: string) => {
+    switch (kind) {
+      case 'REVENUE RISK':
+        return { icon: DollarSign, color: 'text-[var(--color-negative)]', bg: 'bg-[#fff5f5]', border: 'border-[color:rgb(220_38_38_/_0.15)]', tagColor: 'text-[var(--color-negative)]' }
+      case 'PERFORMANCE GAP':
+        return { icon: AlertTriangle, color: 'text-[var(--color-warning)]', bg: 'bg-[var(--color-warning-wash)]', border: 'border-[color:rgb(182_118_29_/_0.15)]', tagColor: 'text-[var(--color-warning)]' }
+      case 'OPPORTUNITY':
+        return { icon: Calendar, color: 'text-[var(--color-brand)]', bg: 'bg-[var(--color-brand-wash)]', border: 'border-[color:rgb(45_91_255_/_0.12)]', tagColor: 'text-[var(--color-brand)]' }
+      default:
+        return { icon: ShieldCheck, color: 'text-[var(--color-ink)]', bg: 'bg-[var(--color-canvas)]', border: 'border-[var(--color-hairline)]', tagColor: 'text-[var(--color-ink-tertiary)]' }
+    }
+  }
 
   return (
     <div className="rounded-[10px] border border-[var(--color-hairline)] bg-[var(--color-surface)] overflow-hidden" style={{ boxShadow: 'var(--shadow-xs)' }}>
@@ -78,25 +67,30 @@ function TodaySituationBanner() {
         </div>
         <div className="flex-1 min-w-0">
           <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--color-ink-tertiary)] font-semibold">Today's work queue</span>
-          <p className="text-[13px] font-semibold text-[var(--color-ink)]">3 open items</p>
+          <p className="text-[13px] font-semibold text-[var(--color-ink)]">{items.length} open items found by agent</p>
         </div>
-        <span className="text-[10.5px] text-[var(--color-ink-tertiary)] flex-shrink-0">May 15, 2026 · Dentrix + QuickBooks + Gusto</span>
+        <span className="hidden sm:inline text-[10.5px] text-[var(--color-ink-tertiary)] flex-shrink-0">Live Audit · Dentrix + QuickBooks + Gusto</span>
       </div>
 
       {/* Three situation cards */}
-      <div className="grid grid-cols-3 divide-x divide-[var(--color-hairline)]">
+      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--color-hairline)]">
         {items.map((item, i) => {
-          const Icon = item.icon
+          const style = kindToStyle(item.kind)
+          const Icon = style.icon
           return (
-            <div key={i} className={`p-4 ${item.bg} ${item.border}`}>
+            <div key={i} className={`p-4 ${style.bg} border-b ${style.border}`}>
               <div className="flex items-center gap-1.5 mb-2">
-                <Icon className={`w-3.5 h-3.5 ${item.color}`} strokeWidth={2.5} />
-                <span className={`text-[10px] uppercase tracking-[0.09em] font-semibold ${item.tagColor}`}>{item.tag}</span>
+                <Icon className={`w-3.5 h-3.5 ${style.color}`} strokeWidth={2.5} />
+                <span className={`text-[10px] uppercase tracking-[0.09em] font-semibold ${style.tagColor}`}>{item.kind}</span>
               </div>
               <p className="text-[13.5px] font-semibold text-[var(--color-ink)] leading-snug mb-1.5">{item.headline}</p>
               <p className="text-[12px] text-[var(--color-ink-muted)] leading-[1.55] mb-3">{item.body}</p>
               <button
-                onClick={item.onCta}
+                onClick={() => {
+                  if (item.workflow === 'claims') setPage('claims')
+                  else if (item.workflow === 'schedule') setPage('schedule')
+                  else ask(item.headline, { workflow: item.workflow as any })
+                }}
                 className="flex items-center gap-1 text-[12px] font-medium text-[var(--color-ink)] hover:opacity-60 transition-opacity"
               >
                 {item.cta}
@@ -131,7 +125,7 @@ function PlainEnglishGuide() {
 
   return (
     <div className="rounded-[10px] border border-[var(--color-hairline)] bg-[var(--color-surface)] overflow-hidden" style={{ boxShadow: 'var(--shadow-xs)' }}>
-      <div className="px-4 py-3 hairline-b bg-[var(--color-canvas)] flex items-center justify-between gap-3">
+      <div className="px-4 py-3 hairline-b bg-[var(--color-canvas)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
         <div>
           <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--color-ink-tertiary)] font-semibold">
             How to read this demo
@@ -140,11 +134,11 @@ function PlainEnglishGuide() {
             It is a working workflow console, not just charts plus a chatbot.
           </p>
         </div>
-        <span className="text-[10.5px] text-[var(--color-ink-tertiary)] flex-shrink-0">
+        <span className="text-[10.5px] text-[var(--color-ink-tertiary)] sm:flex-shrink-0">
           Try: Ask Denta → draft claim fixes → approve one
         </span>
       </div>
-      <div className="grid grid-cols-3 divide-x divide-[var(--color-hairline)]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-hairline)]">
         {steps.map(step => {
           const Icon = step.icon
           return (
@@ -156,7 +150,7 @@ function PlainEnglishGuide() {
                 <p className="text-[12.5px] font-semibold text-[var(--color-ink)] leading-snug">
                   {step.label}
                 </p>
-                <p className="text-[11.5px] text-[var(--color-ink-muted)] leading-[1.5] mt-1">
+                <p className="text-[11.5px] text-[var(--color-ink-muted)] mt-1">
                   {step.body}
                 </p>
               </div>
@@ -169,16 +163,21 @@ function PlainEnglishGuide() {
 }
 
 export function DashboardOverview() {
+  const { data: practice } = useQuery({
+    queryKey: ['practice'],
+    queryFn: () => api.get<{ name: string; reportingDate: string }>('/practice'),
+  })
+
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-3">
       {/* Page header */}
-      <div className="flex items-baseline justify-between mb-2">
+      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-2">
         <div>
           <h1 className="font-display font-semibold text-[22px] text-[var(--color-ink)] tracking-[-0.015em]">
             Overview
           </h1>
           <p className="text-[12.5px] text-[var(--color-ink-muted)] mt-0.5">
-            {practice.reportingDate} · data synced from Dentrix, QuickBooks, Gusto
+            {practice?.reportingDate || 'Loading...'} · data synced from Dentrix, QuickBooks, Gusto
           </p>
         </div>
       </div>
@@ -192,11 +191,11 @@ export function DashboardOverview() {
       <KpiHero />
 
       {/* Row 2: Trend (wide) + Claims health */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-2">
           <ProductionTrend />
         </div>
-        <div className="col-span-1">
+        <div className="lg:col-span-1">
           <ClaimsHealth />
         </div>
       </div>
@@ -208,7 +207,7 @@ export function DashboardOverview() {
       <ProviderScorecardsDashboard />
 
       {/* Row 5: AR aging + Schedule */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <ARAgingWidget />
         <ScheduleSnapshot />
       </div>

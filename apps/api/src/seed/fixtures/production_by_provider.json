@@ -14,19 +14,19 @@
       },
       {
         "cdtCode": "D2750",
-        "description": "Crown — porcelain fused metal",
+        "description": "Crown — porcelain fused to high noble metal",
         "count": 8,
         "total": 11040
       },
       {
         "cdtCode": "D3330",
-        "description": "Endodontic therapy — molar",
+        "description": "Molar endodontic treatment",
         "count": 5,
         "total": 6200
       },
       {
         "cdtCode": "D2391",
-        "description": "Resin composite — posterior",
+        "description": "Composite (1 surface, posterior)",
         "count": 22,
         "total": 6380
       },
@@ -53,7 +53,7 @@
       },
       {
         "cdtCode": "D2391",
-        "description": "Resin composite — posterior",
+        "description": "Composite (1 surface, posterior)",
         "count": 18,
         "total": 5220
       },
@@ -86,13 +86,13 @@
     "topProcedures": [
       {
         "cdtCode": "D1110",
-        "description": "Prophylaxis — adult",
+        "description": "Adult prophylaxis",
         "count": 38,
         "total": 5130
       },
       {
         "cdtCode": "D4341",
-        "description": "Perio scaling & root planing",
+        "description": "Periodontal scaling/root planing",
         "count": 8,
         "total": 4960
       },
@@ -125,13 +125,13 @@
     "topProcedures": [
       {
         "cdtCode": "D1110",
-        "description": "Prophylaxis — adult",
+        "description": "Adult prophylaxis",
         "count": 28,
         "total": 3780
       },
       {
         "cdtCode": "D4341",
-        "description": "Perio scaling & root planing",
+        "description": "Periodontal scaling/root planing",
         "count": 5,
         "total": 3100
       },

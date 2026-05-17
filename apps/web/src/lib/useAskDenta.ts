@@ -129,7 +129,7 @@ export function makeAskContext(options?: AskOptions): ChatContext {
 }
 
 export function useAskDenta() {
-  const { messages, addMessage, updateMessage, resetIdleTimer, openChat, setChatContext, addApproval, setStreaming, sessionId } = useStore()
+  const { messages, addMessage, updateMessage, resetIdleTimer, openChat, setChatContext, addApproval, setStreaming, setPage, setPhase, setThreadId, sessionId } = useStore()
   const [busy, setBusy] = useState(false)
   const messagesRef = useRef(messages)
   messagesRef.current = messages
@@ -149,13 +149,13 @@ export function useAskDenta() {
           workflow: options?.workflow,
           context,
           sessionId: sessionId ?? undefined,
-          callbacks: { addMessage, updateMessage, addApproval, setStreaming, resetIdleTimer },
+          callbacks: { addMessage, updateMessage, addApproval, setStreaming, setPage: setPage as (p: string) => void, setPhase, setThreadId, resetIdleTimer },
         })
       } finally {
         setBusy(false)
       }
     },
-    [busy, setChatContext, openChat, resetIdleTimer, addMessage, updateMessage, addApproval, setStreaming, sessionId]
+    [busy, setChatContext, openChat, resetIdleTimer, addMessage, updateMessage, addApproval, setStreaming, setPage, setPhase, setThreadId, sessionId]
   )
 
   return { ask, busy }

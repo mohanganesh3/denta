@@ -6,27 +6,98 @@
  * breakdown, and a daily trend chart.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import {
-  claimsPipeline,
-  claimsDaily,
-  carrierClaimHealth,
-  stalledClaims,
-  formatCurrency,
-  formatPercent,
-} from '@/data/practice'
 import { useAskDenta } from '@/lib/useAskDenta'
 import { AlertOctagon, Zap, Brain, FileSearch, FilePen } from 'lucide-react'
 import { cx } from '@/lib/util'
 import { DentaMark } from '../DentaMark'
+import { formatCurrency, formatPercent } from '@/lib/format'
+import { Skeleton, SkeletonCard, SkeletonTable } from '../primitives'
+import { api } from '@/lib/api/client'
+
+interface ClaimsPipeline {
+  submittedMTD: number
+  autoPosted: number
+  autoPostRate: number
+  needsReview: number
+  flagged: number
+}
+
+interface ClaimsDaily {
+  date: string
+  autoPosted: number
+  flagged: number
+}
+
+interface CarrierClaimHealth {
+  carrier: string
+  autoPostRate: number
+}
+
+interface StalledClaim {
+  id: string
+  patientDisplay: string
+  cdtCode: string
+  carrier: string
+  amount: number
+  daysOutstanding: number
+  missing: string[]
+}
+
 
 export function ClaimsPage() {
   const { ask } = useAskDenta()
+
+  const { data: claimsPipeline, isLoading: loadingPipeline } = useQuery({
+    queryKey: ['claims-pipeline'],
+    queryFn: () => api.get<ClaimsPipeline>('/claims/pipeline'),
+  })
+
+  const { data: claimsDaily = [] } = useQuery({
+    queryKey: ['claims-daily'],
+    queryFn: () => api.get<ClaimsDaily[]>('/claims/daily'),
+  })
+
+  const { data: carrierClaimHealth = [] } = useQuery({
+    queryKey: ['carrier-claim-health'],
+    queryFn: () => api.get<CarrierClaimHealth[]>('/claims/by-carrier'),
+  })
+
+  const { data: stalledClaims = [] } = useQuery({
+    queryKey: ['stalled-claims'],
+    queryFn: () => api.get<StalledClaim[]>('/claims/flagged'),
+  })
 
   const onAskStalled = () => {
     ask('Draft fixes for the stalled Delta Dental D2740 claims. What documentation is missing for each, and what should the appeal narrative emphasize?', {
       workflow: 'claims',
     })
+  }
+
+  if (loadingPipeline || !claimsPipeline) {
+    return (
+      <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="space-y-1.5">
+            <Skeleton width={80} height={22} />
+            <Skeleton width={240} height={12} />
+          </div>
+        </div>
+        <SkeletonCard lines={3} />
+        <div className="grid grid-cols-4 gap-3">
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="col-span-2"><SkeletonCard lines={4} /></div>
+          <SkeletonCard lines={4} />
+        </div>
+        <SkeletonTable rows={3} />
+      </div>
+    )
   }
 
   return (
@@ -36,7 +107,7 @@ export function ClaimsPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-display font-semibold text-[22px] text-[var(--color-ink)] tracking-[-0.015em]">
-              Claims
+              Claims Exception Workflow
             </h1>
             <span className="text-[10px] uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-[4px] bg-[var(--color-brand-wash)] text-[var(--color-brand)] font-medium">
               Automation · Live

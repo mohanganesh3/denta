@@ -4,10 +4,13 @@
  * Clicking any card opens Ask Denta with a provider-specific question.
  */
 
-import { providers, formatCurrency } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
 import { useAskDenta } from '@/lib/useAskDenta'
 import { cx } from '@/lib/util'
 import { DentaMark } from '../DentaMark'
+import { formatCurrency } from '@/lib/format'
+import { api } from '@/lib/api/client'
+import { Loader2 } from 'lucide-react'
 
 function Initials({ name, color }: { name: string; color: string }) {
   const initials = name
@@ -29,6 +32,11 @@ function Initials({ name, color }: { name: string; color: string }) {
 export function ProviderScorecardsDashboard() {
   const { ask } = useAskDenta()
 
+  const { data: providers, isLoading } = useQuery({
+    queryKey: ['providers'],
+    queryFn: () => api.get<any[]>('/providers'),
+  })
+
   // Stable, intentional color per provider
   const colors: Record<string, string> = {
     'dr-chen':    '#1E3A8A',
@@ -42,6 +50,15 @@ export function ProviderScorecardsDashboard() {
       workflow: 'providers',
       title: `${providerName} scorecard`,
     })
+  }
+
+  if (isLoading || !providers) {
+    return (
+      <div className="h-[180px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-hairline)] flex flex-col items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 text-[var(--color-ink-tertiary)] animate-spin" />
+        <span className="text-[11px] text-[var(--color-ink-tertiary)]">Analyzing provider performance...</span>
+      </div>
+    )
   }
 
   // Sort: doctors first by NPE desc, then hygienists by NPE desc
@@ -80,7 +97,7 @@ export function ProviderScorecardsDashboard() {
               )}
             >
               <div className="flex items-center gap-2 mb-2">
-                <Initials name={p.name} color={colors[p.id]} />
+                <Initials name={p.name} color={colors[p.id] || '#666'} />
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-[var(--color-ink)] truncate">
                     {p.name.replace('Dr. ', '')}

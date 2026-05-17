@@ -5,45 +5,45 @@
    Light, editorial, clinical. Canvas is warm off-white, not pure #FFF.
    ============================================================= */
 @theme {
-  --color-canvas: #FAFAF7;
+  --color-canvas: #FAFBFD;
   --color-surface: #FFFFFF;
-  --color-hairline: #E9E9E3;
-  --color-hairline-strong: #D8D8D1;
+  --color-surface-elevated: #FFFFFF;
+  --color-glass: rgba(255, 255, 255, 0.72);
+  --color-hairline: #EEF1F4;
+  --color-hairline-strong: #E2E6EA;
 
-  --color-ink: #0E1116;
-  --color-ink-muted: #5B6472;
-  --color-ink-tertiary: #8B93A1;
+  --color-ink: #0A0C10;
+  --color-ink-muted: #64748B;
+  --color-ink-tertiary: #94A3B8;
 
-  --color-brand: #2D5BFF;
-  --color-brand-deep: #0B2C8A;
-  --color-brand-wash: #EEF2FF;
+  --color-brand: #2563EB;
+  --color-brand-deep: #1E40AF;
+  --color-brand-wash: #EFF6FF;
 
-  --color-positive: #0E8A5F;
-  --color-positive-wash: #E6F4EE;
-  --color-warning: #B6761D;
-  --color-warning-wash: #FAF2E4;
-  --color-negative: #B4321A;
-  --color-negative-wash: #F8ECE8;
+  --color-positive: #059669;
+  --color-positive-wash: #ECFDF5;
+  --color-warning: #D97706;
+  --color-warning-wash: #FFFBEB;
+  --color-negative: #DC2626;
+  --color-negative-wash: #FEF2F2;
 
-  --color-agent-bubble: #F4F5F2;
-  --color-user-bubble: #0E1116;
+  --color-agent-bubble: #F8FAFC;
+  --color-user-bubble: #0F172A;
 
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system,
-               BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Inter Tight', 'Inter', ui-sans-serif,
-                  system-ui, sans-serif;
+  --font-sans: 'Outfit', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Outfit', 'Inter Tight', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-xs: 0 1px 1px rgba(14, 17, 22, 0.03),
-               0 1px 2px rgba(14, 17, 22, 0.04);
-  --shadow-sm: 0 1px 1px rgba(14, 17, 22, 0.03),
-               0 2px 6px rgba(14, 17, 22, 0.05);
-  --shadow-md: 0 2px 4px rgba(14, 17, 22, 0.04),
-               0 8px 24px rgba(14, 17, 22, 0.07);
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -4px rgba(0, 0, 0, 0.03);
+  --shadow-glass: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 8px 32px rgba(0, 0, 0, 0.06);
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
 }
 
 /* =============================================================

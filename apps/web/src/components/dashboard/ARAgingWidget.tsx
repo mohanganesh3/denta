@@ -2,10 +2,14 @@
  * ARAgingWidget.tsx — AR aging visualization + 90+ callout.
  */
 
-import { arAging, arTotal, benchmarks, formatCurrency } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
 import { useAskDenta } from '@/lib/useAskDenta'
-import { AlertTriangle } from 'lucide-react'
+import { useStore } from '@/lib/store'
+import { AlertTriangle, ArrowRight, Loader2 } from 'lucide-react'
 import { DentaMark } from '../DentaMark'
+import { formatCurrency } from '@/lib/format'
+import { Tooltip } from '../primitives'
+import { api } from '@/lib/api/client'
 
 const COLORS: Record<string, string> = {
   '0-30 days':  'var(--color-ink)',
@@ -16,8 +20,31 @@ const COLORS: Record<string, string> = {
 
 export function ARAgingWidget() {
   const { ask } = useAskDenta()
+  const { setPage } = useStore()
+
+  const { data: arData, isLoading: arLoading } = useQuery({
+    queryKey: ['ar-aging'],
+    queryFn: () => api.get<any>('/ar-aging'),
+  })
+
+  const { data: benchmarks, isLoading: benchLoading } = useQuery({
+    queryKey: ['benchmarks'],
+    queryFn: () => api.get<any[]>('/benchmarks'),
+  })
+
+  if (arLoading || benchLoading || !arData || !benchmarks) {
+    return (
+      <div className="h-[240px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-hairline)] flex flex-col items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 text-[var(--color-ink-tertiary)] animate-spin" />
+        <span className="text-[11px] text-[var(--color-ink-tertiary)]">Reconciling AR buckets...</span>
+      </div>
+    )
+  }
+
+  const buckets = arData.buckets ?? []
+  const arTotal = arData.arTotal ?? buckets.reduce((sum: number, b: { amount: number }) => sum + b.amount, 0)
   const bench = benchmarks.find(b => b.metric === 'AR > 90 days (% of total AR)')!
-  const ar90 = arAging.find(b => b.bucket === '90+ days')!.amount
+  const ar90 = buckets.find((b: any) => b.bucket === '90+ days')?.amount || 0
   const ar90Pct = (ar90 / arTotal) * 100
 
   const onAsk = () => {
@@ -34,7 +61,9 @@ export function ARAgingWidget() {
       <div className="flex items-baseline justify-between mb-3">
         <div>
           <h2 className="text-[14px] font-semibold text-[var(--color-ink)]">
-            AR aging
+            <Tooltip content="Accounts Receivable aging — money owed to your practice by insurance companies and patients, grouped by how long it's been outstanding. Older = harder to collect." side="bottom">
+              AR aging
+            </Tooltip>
           </h2>
           <p className="text-[11.5px] text-[var(--color-ink-tertiary)] mt-0.5">
             Total {formatCurrency(arTotal)} · QuickBooks × Dentrix
@@ -51,7 +80,7 @@ export function ARAgingWidget() {
 
       {/* Stacked bar */}
       <div className="h-5 flex rounded-[6px] overflow-hidden border border-[var(--color-hairline)]">
-        {arAging.map(b => {
+        {buckets.map((b: any) => {
           const pct = (b.amount / arTotal) * 100
           return (
             <div
@@ -65,7 +94,7 @@ export function ARAgingWidget() {
 
       {/* Legend */}
       <div className="grid grid-cols-4 gap-2 mt-3">
-        {arAging.map(b => (
+        {buckets.map((b: any) => (
           <div key={b.bucket} className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-[2px]" style={{ background: COLORS[b.bucket] }} />
@@ -88,10 +117,19 @@ export function ARAgingWidget() {
             AR 90+ is {ar90Pct.toFixed(1)}%
           </span>
           <span className="text-[var(--color-ink-muted)]">
-            {' '}of your total — peer median is {bench.peerMedian}%. Three Delta Dental D2740 claims stalled with missing pre-auth drive most of it.
+            {' '}of your total — peer median is {bench.peerMedian}%. Delta Dental crown claims are the primary driver.
           </span>
         </div>
       </div>
+
+      {/* Navigate link */}
+      <button
+        onClick={() => setPage('claims')}
+        className="mt-3 w-full flex items-center justify-center gap-1.5 h-7 rounded-[6px] border border-[var(--color-hairline)] text-[11.5px] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:border-[var(--color-ink)] transition-colors"
+      >
+        View claims
+        <ArrowRight className="w-3 h-3" strokeWidth={2} />
+      </button>
     </div>
   )
 }

@@ -28,9 +28,9 @@ export const productionByProvider: ProductionByProvider[] = [
     procedureCount: 95,
     topProcedures: [
       { cdtCode: 'D2740', description: 'Crown — porcelain/ceramic', count: 18, total: 28440 },
-      { cdtCode: 'D2750', description: 'Crown — porcelain fused metal', count: 8, total: 11040 },
-      { cdtCode: 'D3330', description: 'Endodontic therapy — molar', count: 5, total: 6200 },
-      { cdtCode: 'D2391', description: 'Resin composite — posterior', count: 22, total: 6380 },
+      { cdtCode: 'D2750', description: 'Crown — porcelain fused to high noble metal', count: 8, total: 11040 },
+      { cdtCode: 'D3330', description: 'Molar endodontic treatment', count: 5, total: 6200 },
+      { cdtCode: 'D2391', description: 'Composite (1 surface, posterior)', count: 22, total: 6380 },
       { cdtCode: 'D0120', description: 'Periodic oral evaluation', count: 42, total: 2730 },
     ],
   },
@@ -42,7 +42,7 @@ export const productionByProvider: ProductionByProvider[] = [
     procedureCount: 79,
     topProcedures: [
       { cdtCode: 'D2740', description: 'Crown — porcelain/ceramic', count: 8, total: 12640 },
-      { cdtCode: 'D2391', description: 'Resin composite — posterior', count: 18, total: 5220 },
+      { cdtCode: 'D2391', description: 'Composite (1 surface, posterior)', count: 18, total: 5220 },
       { cdtCode: 'D7140', description: 'Extraction — erupted tooth', count: 6, total: 1290 },
       { cdtCode: 'D2950', description: 'Core buildup', count: 5, total: 1650 },
       { cdtCode: 'D0120', description: 'Periodic oral evaluation', count: 35, total: 2275 },
@@ -55,8 +55,8 @@ export const productionByProvider: ProductionByProvider[] = [
     production: 18940,
     procedureCount: 62,
     topProcedures: [
-      { cdtCode: 'D1110', description: 'Prophylaxis — adult', count: 38, total: 5130 },
-      { cdtCode: 'D4341', description: 'Perio scaling & root planing', count: 8, total: 4960 },
+      { cdtCode: 'D1110', description: 'Adult prophylaxis', count: 38, total: 5130 },
+      { cdtCode: 'D4341', description: 'Periodontal scaling/root planing', count: 8, total: 4960 },
       { cdtCode: 'D4910', description: 'Perio maintenance', count: 6, total: 2280 },
       { cdtCode: 'D0274', description: 'Bitewing radiographs — four films', count: 32, total: 2240 },
       { cdtCode: 'D1208', description: 'Topical fluoride application', count: 28, total: 980 },
@@ -69,8 +69,8 @@ export const productionByProvider: ProductionByProvider[] = [
     production: 12730,
     procedureCount: 48,
     topProcedures: [
-      { cdtCode: 'D1110', description: 'Prophylaxis — adult', count: 28, total: 3780 },
-      { cdtCode: 'D4341', description: 'Perio scaling & root planing', count: 5, total: 3100 },
+      { cdtCode: 'D1110', description: 'Adult prophylaxis', count: 28, total: 3780 },
+      { cdtCode: 'D4341', description: 'Periodontal scaling/root planing', count: 5, total: 3100 },
       { cdtCode: 'D4910', description: 'Perio maintenance', count: 4, total: 1520 },
       { cdtCode: 'D0274', description: 'Bitewing radiographs — four films', count: 24, total: 1680 },
       { cdtCode: 'D1208', description: 'Topical fluoride application', count: 20, total: 700 },

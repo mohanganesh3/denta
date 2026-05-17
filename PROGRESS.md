@@ -1,8 +1,8 @@
 # DENTAL PLATFORM REBUILD — PROGRESS
 
-Last updated: 2026-05-17T11:02:00Z
-Current session working on: Phase 4 typed approval state and API release behavior
-Last git commit: 429e534 Remediation: real backend, tool-calling agent, persistent approvals, audit log
+Last updated: 2026-05-17T11:56:00Z
+Current session working on: Phase 7 final verification complete; ready for closeout/commit
+Last git commit: 0c32058 phase-4.2: dentist-safe agent stream — laws 5 7 verified
 
 ## Session Start
 
@@ -30,7 +30,7 @@ Last git commit: 429e534 Remediation: real backend, tool-calling agent, persiste
 - [ ] 4.4 Typed intent routing
 - [x] 4.5 Parallel fetch nodes — workflow read tools now run with `Promise.all`
 - [~] 4.6 Typed format nodes — deterministic answers added; card payloads still need full typed view-model conversion
-- [ ] 4.7 Durable approval nodes
+- [~] 4.7 Durable approval nodes — claim/schedule/inventory approval args fixed; release path now uses approval DB status directly in active drawer; full graph resume alignment still pending
 - [ ] 4.8 Bounded workflow subgraphs or compatibility executor
 - [ ] 4.9 Root graph/export wiring
 - [x] 4.10 Iteration cap elimination in graph runtime — runtime cap removed and compile-time cycle validation added
@@ -38,7 +38,7 @@ Last git commit: 429e534 Remediation: real backend, tool-calling agent, persiste
 ## PHASE 5 — API LAYER
 
 - [ ] 5.1 Typed chat/agent SSE stream
-- [ ] 5.2 Release endpoint state correctness
+- [~] 5.2 Release endpoint state correctness — active drawer now trusts approval API terminal status; full `/api/agent/resume` status alignment still pending
 - [ ] 5.3 Skip endpoint
 - [ ] 5.4 Approval queue endpoint
 - [ ] 5.5 Dashboard snapshot endpoint
@@ -59,13 +59,13 @@ Last git commit: 429e534 Remediation: real backend, tool-calling agent, persiste
 
 ## PHASE 7 — TESTING
 
-- [ ] Static bad-phrase scan
-- [ ] `npm run typecheck`
-- [ ] `npm test`
-- [ ] `npm run build`
-- [ ] `npm run e2e`
-- [ ] API smoke workflows
-- [ ] Approval API smoke
-- [ ] Browser desktop/laptop/mobile visual QA
-- [ ] Chrome extension smoke or blocked reason
-- [ ] Computer Use visual confirmation if needed
+- [x] Static bad-phrase scan — PASS, no forbidden dentist-facing artifacts in `apps`, `scripts`, or active `qa`.
+- [x] `npm run typecheck` — PASS.
+- [x] `npm test` — PASS, 15 passed and 1 skipped.
+- [x] `npm run build` — PASS; Vite chunk-size warning only.
+- [x] `npm run e2e` — PASS; latest screenshots in `/Users/mohanganesh/trydenta/qa/run-2026-05-17T11-52-48-250Z`.
+- [x] API smoke workflows — PASS for production, collections, new patients, moneyball, providers, AR, claims, schedule, phone, payroll, inventory, reports, general, and unsafe prompts.
+- [x] Approval API smoke — PASS for claim blocked, outreach cleared, payroll cleared, inventory cleared, report cleared, and repeated-click idempotency.
+- [x] Browser desktop/laptop/mobile visual QA — PASS via e2e, viewport screenshots, and in-app Browser reload.
+- [!] Chrome extension smoke or blocked reason — blocked: selected Chrome Profile 4 lacks the Codex Chrome Extension; Chrome is running and native host manifest is correct.
+- [x] Computer Use visual confirmation if needed — completed read-only; Chrome's visible tab is unrelated Claude content, so no navigation was performed through the user's live browser.

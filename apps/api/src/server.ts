@@ -8,7 +8,7 @@ import { cors } from 'hono/cors'
 import { serve } from '@hono/node-server'
 import { z } from 'zod'
 
-import { settings, hasLiveModel, modelLabel } from './settings.ts'
+import { settings } from './settings.ts'
 import { tableRowCounts } from './db.ts'
 import { db } from './db.ts'
 import { requireDemoToken } from './auth.ts'
@@ -24,8 +24,9 @@ import {
   writeAudit,
 } from './approvals.ts'
 import { policyFor } from './agent/policy.ts'
-import { listToolCatalog } from './agent/tools.ts'
-import { runAgent, type AgentRunRequest } from './agent/runner.ts'
+import { listCatalog } from './agent/catalog.ts'
+import { runAgent, resumeAgent, type AgentRunRequest } from './agent/runner.ts'
+import type { ResumeCommand } from './agent/state.ts'
 import { subscribe, publish, scheduleSessionCancellation } from './events.ts'
 
 // Always seed on boot so the DB is ready. Idempotent.
@@ -54,8 +55,9 @@ app.get('/api/health', c => {
     },
     sources,
     agent: {
-      mode: hasLiveModel() ? 'live' : 'stub',
-      model: modelLabel(),
+      mode: settings.sarvamKey ? 'live' : 'no-key',
+      provider: 'sarvam',
+      model: settings.sarvamModel,
     },
   })
 })
@@ -123,6 +125,7 @@ api.get('/inventory', c => {
   const suggestions = Q.computeReorderSuggestions()
   return c.json({ items, suggestions })
 })
+api.get('/inventory/tomorrow-consumption', c => c.json(Q.getTomorrowProcedureConsumption()))
 
 api.get('/reports/monthly-close/:month', c => {
   const month = decodeURIComponent(c.req.param('month'))
@@ -147,7 +150,30 @@ api.get('/collections-breakdown', c => c.json({
 }))
 api.get('/new-patients', c => c.json(Q.getNewPatientRecords()))
 
-api.get('/agent/tool-catalog', c => c.json(listToolCatalog().map(t => ({ name: t.name, description: t.description }))))
+// ── Convenience aliases for card component fallback queries ──
+api.get('/schedule/plans', c => {
+  const carrier = c.req.query('carrier') ?? undefined
+  const minChair = parseIntQ(c.req.query('minChair'))
+  const maxChair = parseIntQ(c.req.query('maxChair'))
+  return c.json(Q.getTreatmentPlans({ carrier, minChair, maxChair }))
+})
+api.get('/phone/calls', c => c.json(Q.getPhoneCalls()))
+api.get('/payroll', c => c.json(Q.getPayrollPeriod()))
+api.get('/reports/close', c => {
+  const month = c.req.query('month') ?? 'May 2026'
+  const close = Q.getMonthlyClose(decodeURIComponent(month))
+  return close ? c.json(close) : c.json({ error: 'not_found' }, 404)
+})
+api.get('/production/breakdown', c => c.json({
+  byProvider: Q.getProductionByProvider(),
+  byCategory: Q.getProductionByCategory(),
+}))
+api.get('/collections/breakdown', c => c.json({
+  bySource: Q.getCollectionsBySource(),
+  byCarrier: Q.getCollectionsByCarrier(),
+}))
+
+api.get('/agent/tool-catalog', c => c.json(listCatalog()))
 
 // ── Approvals & audit ─────────────────────────────────────
 api.get('/approvals', c => {
@@ -160,6 +186,43 @@ const approvalIdParam = z.object({ id: z.string() })
 api.post('/approvals/:id/approve', async c => {
   const parsed = approvalIdParam.safeParse({ id: c.req.param('id') })
   if (!parsed.success) return c.json({ error: 'bad_request' }, 400)
+
+  // Check if this approval is part of an interrupted graph thread
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>
+  const threadId = typeof body.threadId === 'string' ? body.threadId : undefined
+
+  // If we have a threadId, resume the graph instead of just approving in isolation
+  if (threadId) {
+    const command: ResumeCommand = {
+      approvalId: parsed.data.id,
+      decision: 'approved',
+      stateOverrides: body.stateOverrides as Record<string, unknown> | undefined,
+    }
+
+    const stream = new ReadableStream({
+      async start(controller) {
+        const encoder = new TextEncoder()
+        try {
+          for await (const frame of resumeAgent(threadId, command)) {
+            controller.enqueue(encoder.encode(`event: ${frame.event}\ndata: ${JSON.stringify(frame.data)}\n\n`))
+          }
+        } catch (err) {
+          controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: (err as Error).message })}\n\n`))
+        } finally {
+          try { controller.close() } catch { /* */ }
+        }
+      },
+    })
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      },
+    })
+  }
+
+  // Legacy: just approve without resuming
   const result = approveApproval(parsed.data.id)
   if (!result) return c.json({ error: 'not_found' }, 404)
   return c.json(result)
@@ -292,13 +355,13 @@ api.post('/sessions/:id/chat-opened', async c => {
   // Schedule the proactive cancellation if not already fired
   if (r.proactive_fired === 0) {
     scheduleSessionCancellation(sessionId, {
-      providerId: 'dr-chen',
+      providerId: 'dr-patel',
       date: 'May 16, 2026 (tomorrow)',
-      startTime: '2:30 PM',
-      endTime: '3:30 PM',
-      chairMinutes: 60,
-      reason: 'Patient called — family conflict. Slot open.',
-      matchedPlanIds: ['tx-107', 'tx-108', 'tx-112'],
+      startTime: '2:00 PM',
+      endTime: '4:00 PM',
+      chairMinutes: 120,
+      reason: 'Two restorative slots opened — earlier cancellations',
+      matchedPlanIds: ['tx-114', 'tx-112', 'tx-113'],
     })
   }
   return c.json({ ok: true })
@@ -389,6 +452,50 @@ api.post('/agent/run', async c => {
   })
 })
 
+// ── Agent resume SSE ─────────────────────────────────────
+const resumeBody = z.object({
+  threadId: z.string().min(1),
+  approvalId: z.string().min(1),
+  decision: z.enum(['approved', 'rejected']),
+  stateOverrides: z.record(z.string(), z.unknown()).optional(),
+})
+
+api.post('/agent/resume', async c => {
+  const parsed = resumeBody.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: 'bad_request', issues: parsed.error.issues }, 400)
+
+  const command: ResumeCommand = {
+    approvalId: parsed.data.approvalId,
+    decision: parsed.data.decision,
+    stateOverrides: parsed.data.stateOverrides,
+  }
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder()
+      try {
+        for await (const frame of resumeAgent(parsed.data.threadId, command)) {
+          controller.enqueue(encoder.encode(`event: ${frame.event}\ndata: ${JSON.stringify(frame.data)}\n\n`))
+        }
+      } catch (err) {
+        controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: (err as Error).message })}\n\n`))
+      } finally {
+        try { controller.close() } catch { /* */ }
+      }
+    },
+  })
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    },
+  })
+})
+
+// ── Proactive Briefing ────────────────────────────────────
+api.get('/briefing', c => c.json(buildBriefing()))
+
 // Mount API at /api
 app.route('/api', api)
 
@@ -400,9 +507,54 @@ writeAudit({
   targetKind: 'process',
   targetId: 'pid-' + process.pid,
   before: null,
-  after: { node: process.version, mode: hasLiveModel() ? 'live' : 'stub' },
+  after: { node: process.version, model: settings.sarvamModel, hasKey: !!settings.sarvamKey },
   simulated: false,
 })
+
+function buildBriefing() {
+  const ar = Q.getArAging()
+  const over90 = ar.buckets.find(b => b.bucket === '90+ days')?.amount ?? 0
+  const stalledClaims = Q.getStalledClaims()
+  const deltaTotal = stalledClaims
+    .filter(claim => claim.carrier.toLowerCase().includes('delta'))
+    .reduce((sum, claim) => sum + claim.amount, 0)
+  const kpis = Q.getKpis({ moneyball: true })
+  const hygiene = kpis.find(k => k.id === 'hygiene-reappt')
+  const production = kpis.find(k => k.id === 'net-production-per-exam')
+  const gaps = Q.getScheduleGaps({ date: 'tomorrow' })
+  const plans = Q.getTreatmentPlans()
+  const firstGap = gaps[0]
+  const matched = firstGap
+    ? plans.filter(plan => plan.chairMinutes <= firstGap.chairMinutes).slice(0, 3)
+    : []
+  const scheduleValue = matched.reduce((sum, plan) => sum + plan.feeEstimate, 0)
+
+  return {
+    items: [
+      {
+        kind: 'REVENUE RISK',
+        headline: `${formatCurrency(deltaTotal)} stalled Delta claims in old AR`,
+        body: `90+ AR is ${formatCurrency(over90)}. The Delta D2740 crown claims need documentation review before any appeal can be released.`,
+        cta: 'Review claim fixes',
+        workflow: 'claims',
+      },
+      {
+        kind: 'PERFORMANCE GAP',
+        headline: `${hygiene?.value ?? '68%'} hygiene reappointment is dragging future production`,
+        body: `${production?.value ?? '$538'} net production per exam is below peer median. Hygiene recall should be worked before staffing or pay changes.`,
+        cta: 'Ask why',
+        workflow: 'moneyball',
+      },
+      {
+        kind: 'OPPORTUNITY',
+        headline: `${formatCurrency(scheduleValue)} schedule recovery pipeline for tomorrow`,
+        body: `${matched.length} accepted treatment plans individually fit the ${firstGap?.startTime ?? '2:00 PM'}-${firstGap?.endTime ?? '4:00 PM'} opening. First patient who accepts gets the slot after review.`,
+        cta: 'Open schedule',
+        workflow: 'schedule',
+      },
+    ],
+  }
+}
 
 const port = settings.port
 serve({ fetch: app.fetch, port }, info => {
@@ -410,11 +562,15 @@ serve({ fetch: app.fetch, port }, info => {
   console.log(`  health:   http://localhost:${info.port}/api/health`)
   console.log(`  agent:    POST http://localhost:${info.port}/api/agent/run`)
   console.log(`  events:   GET  http://localhost:${info.port}/api/events`)
-  console.log(`  mode:     ${hasLiveModel() ? 'live (' + modelLabel() + ')' : 'stub'}`)
+  console.log(`  mode:     ${settings.sarvamKey ? 'live (sarvam:' + settings.sarvamModel + ')' : 'NO KEY — agent will fail'}`)
 })
 
 function parseIntQ(v: string | undefined, dflt?: number): number | undefined {
   if (v === undefined || v === '') return dflt
   const n = parseInt(v, 10)
   return Number.isFinite(n) ? n : dflt
+}
+
+function formatCurrency(n: number): string {
+  return '$' + Math.round(n).toLocaleString('en-US')
 }

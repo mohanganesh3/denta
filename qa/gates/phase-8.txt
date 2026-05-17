@@ -1,1 +1,0 @@
-Phase 8 gate: e2e walkthrough produces 16 screenshots in qa/run-<ts>/. All tests green.

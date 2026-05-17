@@ -1,26 +1,76 @@
 /**
  * MoneyballBreakdown.tsx — Rich card for moneyball metrics.
+ *
+ * Renders from the `data` prop passed through the agent pipeline.
+ * Falls back to API fetch if no data is provided (e.g. proactive alert).
  */
-import { kpis, benchmarks, formatCurrency } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
 import { AgentBubble } from './Bubble'
 import { Card, SourceBadge } from '../primitives'
 import { cx } from '@/lib/util'
+import { formatCurrency } from '@/lib/format'
+import { api } from '@/lib/api/client'
 
-export function MoneyballBreakdown() {
-  const moneyball = kpis.filter(k => k.moneyball)
+interface KpiItem {
+  id: string
+  label: string
+  value: string
+  raw: number
+  unit: string
+  moneyball?: boolean
+  goal?: string
+  status: string
+  delta?: { value: string; direction: string; vs: string }
+}
+
+interface BenchmarkItem {
+  metric: string
+  ourValue: number | string
+  peerMedian: number | string
+  topQuartile: number | string
+  unit: string
+  sampleSize: number
+  direction: string
+}
+
+export function MoneyballBreakdown({ data }: { data?: any }) {
+  // If data comes from agent, use it. Otherwise fall back to API.
+  const { data: fallbackKpis } = useQuery({
+    queryKey: ['kpis', 'moneyball'],
+    queryFn: () => api.get<KpiItem[]>('/kpis?moneyball=true'),
+    enabled: !data?.kpis,
+  })
+
+  const { data: fallbackBenchmarks } = useQuery({
+    queryKey: ['benchmarks'],
+    queryFn: () => api.get<BenchmarkItem[]>('/benchmarks'),
+    enabled: !data?.benchmarks,
+  })
+
+  const rawKpis: KpiItem[] = data?.kpis ?? fallbackKpis ?? []
+  const moneyball = rawKpis.filter((k: KpiItem) => k.moneyball)
+  const benchmarks: BenchmarkItem[] = data?.benchmarks ?? fallbackBenchmarks ?? []
+
+  if (moneyball.length === 0) return null
+
   return (
     <AgentBubble variant="rich">
       <Card padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 hairline-b flex items-center justify-between">
           <div>
-            <h3 className="text-[13px] font-medium">Moneyball metrics</h3>
-            <p className="text-[11px] text-[var(--color-ink-tertiary)] mt-0.5">Peer benchmark comparison · 42-practice cohort</p>
+            <h3 className="text-[13px] font-medium">
+              Moneyball metrics
+              <span className="ml-1.5 text-[11px] font-normal text-[var(--color-ink-tertiary)]">
+                — the 4 that predict profitability
+              </span>
+            </h3>
+            <p className="text-[11px] text-[var(--color-ink-tertiary)] mt-0.5">Peer benchmark comparison · {benchmarks[0]?.sampleSize ?? 42}-practice cohort</p>
           </div>
           <div className="flex gap-1"><SourceBadge source="Dentrix" /><SourceBadge source="QuickBooks" /></div>
         </div>
         <div className="divide-y divide-[var(--color-hairline)]">
-          {moneyball.map(k => {
-            const bench = benchmarks.find(b => b.metric === k.label)
+          {moneyball.map((k: KpiItem) => {
+            const bench = benchmarks.find((b: BenchmarkItem) => b.metric === k.label)
             return (
               <div key={k.id} className="px-4 py-3">
                 <div className="flex items-baseline justify-between mb-1">

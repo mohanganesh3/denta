@@ -13,6 +13,8 @@ export function ProactiveToast() {
   // Hide if chat is open (user can see the alert in the panel directly)
   const show = toastVisible && !chatOpen
 
+  if (!show) return null
+
   const onOpen = () => {
     setChatContext({
       id: 'schedule',
@@ -27,10 +29,8 @@ export function ProactiveToast() {
   return (
     <div
       className={cx(
-        'fixed top-16 right-5 z-40 max-w-[360px] transition-all duration-300',
-        show
-          ? 'opacity-100 translate-y-0 pointer-events-auto'
-          : 'opacity-0 -translate-y-2 pointer-events-none'
+        'fixed top-16 right-5 z-[70] max-w-[360px] transition-all duration-300',
+        'opacity-100 translate-y-0 pointer-events-auto'
       )}
       role="status"
       aria-live="polite"
@@ -47,7 +47,7 @@ export function ProactiveToast() {
             Dentrix event · just now
           </p>
           <p className="text-[12.5px] text-[var(--color-ink)] leading-snug mt-0.5">
-            Cancellation tomorrow 2:30 PM · Dr. Chen · 3 unscheduled plans match
+            Cancellation tomorrow 2:00-4:00 PM · Dr. Raj Patel · 3 accepted plans match
           </p>
           <button
             onClick={onOpen}

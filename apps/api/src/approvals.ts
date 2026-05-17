@@ -11,6 +11,10 @@
  *
  * The web UI never decides next state. It POSTs the transition and
  * renders whatever the server returns.
+ *
+ * Thread-aware resume: approvals created by the agent graph carry
+ * a threadId in their payload, enabling the resume() path to
+ * rehydrate the correct graph checkpoint.
  */
 
 import { db } from './db.ts'
@@ -24,6 +28,8 @@ export type ApprovalKind =
   | 'payroll-run'
   | 'purchase-order'
   | 'report-package'
+  | 'schedule-change'
+  | 'inventory-update'
 
 export type ApprovalStatus =
   | 'pending'
@@ -83,6 +89,13 @@ export function createApproval(args: {
 }): ApprovalRow {
   const id = uid('apr')
   const now = nowIso()
+  if (args.sessionId) {
+    db.prepare(
+      `INSERT INTO sessions (id,created_at,last_seen_at)
+       VALUES (?,?,?)
+       ON CONFLICT(id) DO UPDATE SET last_seen_at = excluded.last_seen_at`
+    ).run(args.sessionId, now, now)
+  }
   db.prepare(
     `INSERT INTO approvals (id,session_id,kind,label,meta,status,payload,would_block,would_block_reason,created_at)
      VALUES (?,?,?,?,?, 'pending', ?, ?, ?, ?)`
@@ -238,4 +251,32 @@ export function rejectApproval(id: string, decidedBy = 'demo-user'): ApprovalRow
   })
   publish('approval', after, after.sessionId)
   return after
+}
+
+// ── Thread-aware helpers ────────────────────────────────────
+
+/**
+ * Retrieve the thread_id from an approval's payload. The agent graph
+ * stores the threadId inside the payload when creating approvals via
+ * the write tools.
+ */
+export function getApprovalThreadId(approvalId: string): string | null {
+  const row = getApproval(approvalId)
+  if (!row) return null
+  const payload = row.payload as Record<string, unknown> | undefined
+  return typeof payload?.threadId === 'string' ? (payload.threadId as string) : null
+}
+
+/**
+ * Check whether an approval belongs to an interrupted graph thread
+ * that is waiting for human action.
+ */
+export function isApprovalPendingResume(approvalId: string): boolean {
+  const threadId = getApprovalThreadId(approvalId)
+  if (!threadId) return false
+  // Check if there's an interrupted checkpoint
+  const cp = db.prepare<{ interrupted: number }>(
+    'SELECT interrupted FROM graph_checkpoints WHERE thread_id = ?'
+  ).get(threadId)
+  return cp ? cp.interrupted === 1 : false
 }

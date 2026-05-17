@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Phone,
   PhoneIncoming,
@@ -30,17 +31,43 @@ import {
   Clock,
   ShieldAlert,
 } from 'lucide-react'
-import {
-  phoneCalls,
-  phoneTodayStats,
-  type PhoneCall,
-  type CallOutcome,
-} from '@/data/workflows'
-import { Button, Card, SourceBadge } from '../primitives'
+import { Button, Card, SourceBadge, Skeleton, SkeletonCard, SkeletonRow } from '../primitives'
 import { cx } from '@/lib/util'
 import { DentaMark } from '../DentaMark'
-import { formatCurrency } from '@/data/practice'
+import { formatCurrency } from '@/lib/format'
 import { useAskDenta } from '@/lib/useAskDenta'
+import { api } from '@/lib/api/client'
+
+type CallOutcome = 'scheduled' | 'callback' | 'escalated' | 'declined' | 'no-answer'
+
+interface TranscriptLine {
+  speaker: 'agent' | 'patient'
+  text: string
+  delaySec?: number
+}
+
+interface PhoneCall {
+  id: string
+  direction: 'outbound' | 'inbound'
+  patientDisplay: string
+  reason: string
+  outcome: CallOutcome
+  occurredAt: string
+  durationSec: number
+  transcript: TranscriptLine[]
+  postCallActions: string[]
+  recoveredValue?: number
+}
+
+interface PhoneTodayStats {
+  outboundDialed: number
+  outboundConnected: number
+  outboundScheduled: number
+  inboundAnswered: number
+  inboundScheduled: number
+  escalatedToHuman: number
+  estRecoveredProduction: number
+}
 
 const OUTCOME_LABEL: Record<CallOutcome, string> = {
   scheduled: 'Scheduled',
@@ -66,7 +93,30 @@ function formatDuration(sec: number): string {
 
 export function PhonePage() {
   const { ask } = useAskDenta()
-  const [selected, setSelected] = useState<PhoneCall>(phoneCalls[0])
+
+  const { data: phoneCalls = [], isLoading: loadingCalls } = useQuery({
+    queryKey: ['phone-calls-today'],
+    queryFn: () => api.get<PhoneCall[]>('/phone/calls/today'),
+  })
+
+  const phoneTodayStats: PhoneTodayStats = {
+    outboundDialed: phoneCalls.filter(c => c.direction === 'outbound').length,
+    outboundConnected: phoneCalls.filter(c => c.direction === 'outbound' && c.outcome !== 'no-answer').length,
+    outboundScheduled: phoneCalls.filter(c => c.direction === 'outbound' && c.outcome === 'scheduled').length,
+    inboundAnswered: phoneCalls.filter(c => c.direction === 'inbound').length,
+    inboundScheduled: phoneCalls.filter(c => c.direction === 'inbound' && c.outcome === 'scheduled').length,
+    escalatedToHuman: phoneCalls.filter(c => c.outcome === 'escalated').length,
+    estRecoveredProduction: phoneCalls.reduce((s, c) => s + (c.recoveredValue ?? 0), 0),
+  }
+
+  const [selected, setSelected] = useState<PhoneCall | null>(null)
+  // Auto-select first call when data arrives
+  useEffect(() => {
+    if (!selected && phoneCalls.length > 0) {
+      setSelected(phoneCalls[0])
+    }
+  }, [selected, phoneCalls])
+
   const [playing, setPlaying] = useState(false)
   const [shownCount, setShownCount] = useState(0)
   const timerRef = useRef<number | null>(null)
@@ -79,11 +129,11 @@ export function PhonePage() {
     }
     setShownCount(0)
     setPlaying(false)
-  }, [selected.id])
+  }, [selected?.id])
 
   // Schedule the next line if playing
   useEffect(() => {
-    if (!playing) return
+    if (!playing || !selected) return
     if (shownCount >= selected.transcript.length) {
       setPlaying(false)
       return
@@ -102,6 +152,7 @@ export function PhonePage() {
   }, [playing, shownCount, selected])
 
   const onPlay = () => {
+    if (!selected) return
     if (shownCount >= selected.transcript.length) setShownCount(0)
     setPlaying(true)
   }
@@ -111,7 +162,36 @@ export function PhonePage() {
     setShownCount(0)
   }
 
-  const finished = shownCount >= selected.transcript.length
+  const finished = selected ? shownCount >= selected.transcript.length : false
+
+  if (loadingCalls || !selected) {
+    return (
+      <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="space-y-1.5">
+            <Skeleton width={80} height={22} />
+            <Skeleton width={220} height={12} />
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-3">
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="space-y-1">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+          <div className="col-span-2">
+            <SkeletonCard lines={6} />
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-3">

@@ -1,55 +1,86 @@
 /**
- * PhoneBreakdown.tsx — Rich card for phone workflow stats.
- *
- * Reads from PhoneCall: patientDisplay (masked, e.g. "Rodriguez, M.")
- * and durationSec (formatted as mm:ss).
+ * PhoneBreakdown.tsx — Rich card for phone call data.
+ * Renders from `data` prop (agent pipeline) with API fallback.
  */
-import { phoneTodayStats, phoneCalls } from '@/data/workflows'
+import { useQuery } from '@tanstack/react-query'
 import { AgentBubble } from './Bubble'
 import { Card, SourceBadge } from '../primitives'
+import { api } from '@/lib/api/client'
+import { cx } from '@/lib/util'
 
-function formatDuration(sec: number): string {
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${m}:${String(s).padStart(2, '0')}`
+interface PhoneCall {
+  id: string
+  direction: string
+  patientName?: string
+  patientDisplay?: string
+  reason: string
+  outcome: string
+  duration: string
+  durationSec?: number
+  time?: string
+  occurredAt?: string
+  transcript?: string | Array<{ speaker: string; text: string }>
 }
 
-export function PhoneBreakdown() {
+export function PhoneBreakdown({ data }: { data?: any }) {
+  const { data: fallback } = useQuery({
+    queryKey: ['phone-calls'],
+    queryFn: () => api.get<PhoneCall[]>('/phone/calls'),
+    enabled: !data?.phoneCalls,
+  })
+
+  const calls: PhoneCall[] = data?.phoneCalls ?? fallback ?? []
+
+  if (calls.length === 0) return null
+
+  const outcomeColor = (o: string) => {
+    if (o === 'Booked' || o === 'Confirmed' || o === 'Resolved') return 'text-[var(--color-positive)]'
+    if (o === 'No answer' || o === 'Voicemail') return 'text-[var(--color-warning)]'
+    if (o === 'Escalated') return 'text-[var(--color-negative)]'
+    return 'text-[var(--color-ink-muted)]'
+  }
+
   return (
     <AgentBubble variant="rich">
       <Card padding="none" className="overflow-hidden">
         <div className="px-4 py-2.5 hairline-b flex items-center justify-between">
           <div>
-            <h3 className="text-[13px] font-medium">Phone workflow</h3>
-            <p className="text-[11px] text-[var(--color-ink-tertiary)] mt-0.5">Today's call stats</p>
+            <h3 className="text-[13px] font-medium">
+              Phone activity
+              <span className="ml-1.5 text-[11px] font-normal text-[var(--color-ink-tertiary)]">
+                — AI-handled calls
+              </span>
+            </h3>
+            <p className="text-[11px] text-[var(--color-ink-tertiary)] mt-0.5">{calls.length} calls</p>
           </div>
           <SourceBadge source="Dentrix" />
         </div>
-        <div className="grid grid-cols-4 gap-px bg-[var(--color-hairline)]">
-          {[
-            { label: 'Outbound', value: phoneTodayStats.outboundDialed },
-            { label: 'Inbound', value: phoneTodayStats.inboundAnswered },
-            { label: 'Booked', value: phoneTodayStats.outboundScheduled + phoneTodayStats.inboundScheduled },
-            { label: 'Escalated', value: phoneTodayStats.escalatedToHuman },
-          ].map(s => (
-            <div key={s.label} className="bg-[var(--color-surface)] p-3 text-center">
-              <div className="font-display font-semibold text-[16px] tabular text-[var(--color-ink)]">{s.value}</div>
-              <div className="text-[10px] uppercase tracking-[0.05em] text-[var(--color-ink-tertiary)] font-medium">{s.label}</div>
-            </div>
-          ))}
-        </div>
-        <div className="divide-y divide-[var(--color-hairline)]">
-          {phoneCalls.slice(0, 4).map(c => (
-            <div key={c.id} className="px-4 py-2.5 text-[12px]">
-              <div className="flex items-baseline justify-between">
-                <span className="font-medium text-[var(--color-ink)]">{c.patientDisplay}</span>
-                <span className="text-[10.5px] text-[var(--color-ink-tertiary)]">{c.direction} · {formatDuration(c.durationSec)}</span>
+        <div className="divide-y divide-[var(--color-hairline)] max-h-[300px] overflow-y-auto">
+          {calls.slice(0, 10).map((c: PhoneCall) => (
+            <div key={c.id} className="px-4 py-2.5">
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[12.5px] font-medium text-[var(--color-ink)]">{c.patientName ?? c.patientDisplay}</span>
+                  <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--color-ink-tertiary)]">
+                    {c.direction} · {c.time ?? formatTime(c.occurredAt)}
+                  </span>
+                </div>
+                <span className={cx('text-[11px] font-medium', outcomeColor(c.outcome))}>
+                  {c.outcome}
+                </span>
               </div>
-              <div className="text-[11px] text-[var(--color-ink-tertiary)] mt-0.5">{c.outcome} · {c.reason}</div>
+              <p className="text-[11.5px] text-[var(--color-ink-muted)]">{c.reason}</p>
             </div>
           ))}
         </div>
       </Card>
     </AgentBubble>
   )
+}
+
+function formatTime(value?: string): string {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }

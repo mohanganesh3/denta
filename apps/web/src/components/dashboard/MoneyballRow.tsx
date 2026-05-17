@@ -6,10 +6,24 @@
  * "What Dental Practices Can Learn from Moneyball" blog post.
  */
 
-import { benchmarks, benchmarkCohortSize, formatPercent, formatCurrency, getMoneyballKpis } from '@/data/practice'
+import { useQuery } from '@tanstack/react-query'
 import { cx } from '@/lib/util'
 import { useAskDenta } from '@/lib/useAskDenta'
 import { DentaMark } from '../DentaMark'
+import { formatCurrency, formatPercent } from '@/lib/format'
+import { api } from '@/lib/api/client'
+import { Loader2 } from 'lucide-react'
+import { Tooltip } from '../primitives'
+
+/** Plain-English tooltips for dental jargon */
+const METRIC_TOOLTIPS: Record<string, string> = {
+  'Net production per exam': 'Revenue generated per patient exam after insurance adjustments. Higher means you\'re doing more productive procedures per visit.',
+  'Case acceptance': 'Percentage of treatment plans patients say "yes" to. Higher means patients trust your recommendations.',
+  'Schedule utilization': 'How much of your available chair time is actually booked with patients. Empty chairs = lost revenue.',
+  'Collection rate': 'Percentage of billed production you actually collect. 95%+ is healthy; below 90% signals billing or insurance issues.',
+  'Hygiene reappointment': 'Percentage of hygiene patients who schedule their next cleaning before leaving. The #1 driver of patient retention.',
+  'AR aging 90+ pct': 'Percentage of your accounts receivable that is 90+ days old. High values mean money is stuck with insurance companies.',
+}
 
 function formatVal(value: number, unit: 'currency' | 'percent' | 'number' | 'days'): string {
   switch (unit) {
@@ -28,7 +42,6 @@ function MoneyballRow({ metric, ours, peerMedian, topQuartile, direction, unit }
   direction: 'higher-better' | 'lower-better'
   unit: 'currency' | 'percent' | 'number' | 'days'
 }) {
-  // Scale: from min(ours, peerMedian, topQuartile) to max
   const vals = [ours, peerMedian, topQuartile]
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -41,7 +54,11 @@ function MoneyballRow({ metric, ours, peerMedian, topQuartile, direction, unit }
   return (
     <div className="py-3 hairline-b last:border-b-0">
       <div className="flex items-baseline justify-between mb-1.5">
-        <span className="text-[13px] text-[var(--color-ink)] font-medium">{metric}</span>
+        <span className="text-[13px] text-[var(--color-ink)] font-medium">
+          {METRIC_TOOLTIPS[metric] ? (
+            <Tooltip content={METRIC_TOOLTIPS[metric]} side="bottom">{metric}</Tooltip>
+          ) : metric}
+        </span>
         <div className="flex items-baseline gap-3 text-[12px] tabular">
           <span className={cx('font-medium', isGood ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]')}>
             {formatVal(ours, unit)}
@@ -56,19 +73,16 @@ function MoneyballRow({ metric, ours, peerMedian, topQuartile, direction, unit }
       </div>
 
       <div className="relative h-1.5 rounded-full bg-[var(--color-canvas)] border border-[var(--color-hairline)]">
-        {/* peer median tick */}
         <div
           className="absolute top-[-3px] bottom-[-3px] w-[1px] bg-[var(--color-ink-tertiary)]"
           style={{ left: `${pctOf(peerMedian)}%` }}
           aria-hidden="true"
         />
-        {/* top quartile tick */}
         <div
           className="absolute top-[-3px] bottom-[-3px] w-[1px] bg-[var(--color-ink-muted)]"
           style={{ left: `${pctOf(topQuartile)}%` }}
           aria-hidden="true"
         />
-        {/* ours dot */}
         <div
           className="absolute top-[-4px] w-[10px] h-[10px] rounded-full border-2 border-white"
           style={{ left: `calc(${pctOf(ours)}% - 5px)`, background: barColor, boxShadow: 'var(--shadow-xs)' }}
@@ -81,15 +95,37 @@ function MoneyballRow({ metric, ours, peerMedian, topQuartile, direction, unit }
 
 export function MoneyballRowWidget() {
   const { ask } = useAskDenta()
-  const moneyball = getMoneyballKpis()
 
-  const byLabel: Record<string, (typeof benchmarks)[number]> = {}
-  for (const b of benchmarks) byLabel[b.metric] = b
+  const { data: kpis, isLoading: kpisLoading } = useQuery({
+    queryKey: ['kpis-moneyball'],
+    queryFn: () => api.get<any[]>('/kpis?moneyball=true'),
+  })
+
+  const { data: benchmarks, isLoading: benchmarksLoading } = useQuery({
+    queryKey: ['benchmarks'],
+    queryFn: () => api.get<any[]>('/benchmarks'),
+  })
+
+  const isLoading = kpisLoading || benchmarksLoading
+
+  const byLabel: Record<string, any> = {}
+  if (benchmarks) {
+    for (const b of benchmarks) byLabel[b.metric] = b
+  }
 
   const onAsk = () => {
     ask('Of the four Moneyball metrics, which one should I focus on this month and why?', {
       workflow: 'moneyball',
     })
+  }
+
+  if (isLoading) {
+    return (
+      <div className="h-[240px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-hairline)] flex flex-col items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 text-[var(--color-brand)] animate-spin" />
+        <span className="text-[11px] text-[var(--color-ink-tertiary)]">Loading peer benchmarks...</span>
+      </div>
+    )
   }
 
   return (
@@ -103,7 +139,7 @@ export function MoneyballRowWidget() {
             Moneyball metrics
           </h2>
           <p className="text-[11.5px] text-[var(--color-ink-tertiary)] mt-0.5">
-            The four that actually predict profitability · benchmarked against {benchmarkCohortSize} similar practices on Denta Pro
+            The four that actually predict profitability · benchmarked against similar practices on Denta Pro
           </p>
         </div>
         <button
@@ -116,7 +152,7 @@ export function MoneyballRowWidget() {
       </div>
 
       <div className="mt-2">
-        {moneyball.map(k => {
+        {kpis?.map(k => {
           const bench = byLabel[k.label]
           if (!bench) return null
           return (

@@ -3,18 +3,35 @@
  * Recharts area/line, clean and restrained.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { productionTrend, formatCurrency } from '@/data/practice'
+import { Loader2 } from 'lucide-react'
+import { formatCurrency } from '@/lib/format'
+import { api } from '@/lib/api/client'
 
 export function ProductionTrend() {
-  // Drop partial "today" data point for cleaner line; mark it visually via a reference
-  const data = productionTrend.slice(0, -1).map(p => ({
+  const { data: trendData, isLoading } = useQuery({
+    queryKey: ['production-trend'],
+    queryFn: () => api.get<any[]>('/production-trend'),
+  })
+
+  if (isLoading || !trendData) {
+    return (
+      <div className="h-[240px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-hairline)] flex flex-col items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 text-[var(--color-ink-tertiary)] animate-spin" />
+        <span className="text-[11px] text-[var(--color-ink-tertiary)]">Calculating 14-day trend...</span>
+      </div>
+    )
+  }
+
+  // Drop partial "today" data point for cleaner line
+  const data = trendData.slice(0, -1).map(p => ({
     name: p.date,
     production: p.production,
   }))
 
   const total = data.reduce((s, p) => s + p.production, 0)
-  const avg = Math.round(total / data.length)
+  const avg = data.length > 0 ? Math.round(total / data.length) : 0
 
   return (
     <div
@@ -60,7 +77,7 @@ export function ProductionTrend() {
             <YAxis
               axisLine={false}
               tickLine={false}
-              tickFormatter={v => '$' + Math.round(v / 1000) + 'k'}
+              tickFormatter={v => v === 0 ? '$0' : '$' + Math.round(v / 1000) + 'k'}
               width={40}
               tick={{ fontSize: 10 }}
             />

@@ -379,7 +379,7 @@ export const stalledClaims: StalledClaim[] = [
     submittedOn: 'Mar 2, 2026',
     missing: ['Pre-authorization documentation', 'Periapical radiograph', 'Narrative of medical necessity'],
     draftAppealLetter:
-      'To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8841 · Patient J. Martinez · DOS 03/02/2026\n\nPlease reconsider the above claim for CDT D2740 (porcelain crown, tooth #14). This resubmission includes the pre-authorization documentation originally transmitted on 02/18/2026 (confirmation #PA-44219), a current periapical radiograph, and a clinical narrative documenting medical necessity per the patient\'s treatment plan dated 02/11/2026.\n\nThe provider reviewed the tooth\'s restorative history (prior MOD amalgam, 2019) and concluded a full-coverage restoration was indicated to preserve remaining structure. We respectfully request processing per the patient\'s contracted benefit schedule.\n\nThank you,\nBilling Team · Riverside Dental Group',
+      'To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8841 · Patient J. Martinez · DOS 03/02/2026\n\nPlease hold this appeal for review before submission. The claim is for CDT D2740 (porcelain crown, tooth #14), but the packet is not complete yet: pre-authorization documentation, current periapical radiograph, and a medical-necessity narrative are still required.\n\nWhen the missing files are attached, the narrative should emphasize the tooth\'s restorative history (prior MOD amalgam, 2019), remaining-structure risk, and why full coverage is clinically indicated instead of another direct restoration. Do not submit until the documentation checklist is complete.\n\nThank you,\nBilling Team · Riverside Dental Group',
   },
   {
     id: 'clm-8856',
@@ -393,7 +393,7 @@ export const stalledClaims: StalledClaim[] = [
     submittedOn: 'Mar 5, 2026',
     missing: ['Pre-authorization documentation', 'Narrative of medical necessity'],
     draftAppealLetter:
-      'To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8856 · Patient R. Thompson · DOS 03/05/2026\n\nPlease reconsider the above claim for CDT D2740 (porcelain crown, tooth #19). Attached is the pre-authorization documentation (confirmation #PA-44231) and a clinical narrative supporting medical necessity. The patient presented with a fractured lingual cusp and a failing DO composite; full-coverage restoration was the conservative next step.\n\nThank you,\nBilling Team · Riverside Dental Group',
+      'To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8856 · Patient R. Thompson · DOS 03/05/2026\n\nPlease hold this appeal for review before submission. The claim is for CDT D2740 (porcelain crown, tooth #19), but pre-authorization documentation and a medical-necessity narrative are still required.\n\nWhen the missing files are attached, the narrative should emphasize the fractured lingual cusp, failing DO composite, and why full-coverage restoration is the conservative next step. Do not submit until the documentation checklist is complete.\n\nThank you,\nBilling Team · Riverside Dental Group',
   },
   {
     id: 'clm-8878',
@@ -407,7 +407,7 @@ export const stalledClaims: StalledClaim[] = [
     submittedOn: 'Mar 7, 2026',
     missing: ['Pre-authorization documentation', 'Periapical radiograph'],
     draftAppealLetter:
-      'To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8878 · Patient K. Williams · DOS 03/07/2026\n\nPlease reconsider the above claim for CDT D2740 (porcelain crown, tooth #30). Attached is the pre-authorization documentation (confirmation #PA-44258) and the current periapical radiograph, together with treatment plan notes indicating cuspal fracture with existing large amalgam.\n\nThank you,\nBilling Team · Riverside Dental Group',
+      'To: Delta Dental PPO Claims Review\nRe: Claim #DDP-2026-8878 · Patient K. Williams · DOS 03/07/2026\n\nPlease hold this appeal for review before submission. The claim is for CDT D2740 (porcelain crown, tooth #30), but pre-authorization documentation and a current periapical radiograph are still required.\n\nWhen the missing files are attached, the narrative should emphasize extensive decay, cuspal fracture risk, existing large amalgam, and why full coverage is medically necessary. Do not submit until the documentation checklist is complete.\n\nThank you,\nBilling Team · Riverside Dental Group',
   },
 ]
 
@@ -420,14 +420,14 @@ export const stalledClaimsTotal = stalledClaims.reduce((s, c) => s + c.amount, 0
 export const treatmentPlans: TreatmentPlanItem[] = [
   { id: 'tx-101', patientDisplay: 'Nguyen, A.',  patientFirstName: 'Anh',     cdtCode: 'D2740', cdtDescription: 'Crown — porcelain/ceramic',    chairMinutes: 90, feeEstimate: 1580, acceptedOn: 'Apr 28, 2026', carrier: 'Delta Dental PPO' },
   { id: 'tx-102', patientDisplay: 'Park, D.',    patientFirstName: 'Daniel',  cdtCode: 'D2740', cdtDescription: 'Crown — porcelain/ceramic',    chairMinutes: 90, feeEstimate: 1620, acceptedOn: 'May 01, 2026', carrier: 'Cigna DPPO'       },
-  { id: 'tx-103', patientDisplay: 'Singh, P.',   patientFirstName: 'Priya',   cdtCode: 'D2750', cdtDescription: 'Crown — porcelain fused metal', chairMinutes: 90, feeEstimate: 1380, acceptedOn: 'Apr 30, 2026', carrier: 'MetLife'         },
-  { id: 'tx-104', patientDisplay: 'Brown, M.',   patientFirstName: 'Marcus',  cdtCode: 'D3330', cdtDescription: 'Endodontic therapy — molar',    chairMinutes: 90, feeEstimate: 1240, acceptedOn: 'May 02, 2026', carrier: 'Delta Dental PPO' },
-  { id: 'tx-105', patientDisplay: 'Davis, L.',   patientFirstName: 'Lena',    cdtCode: 'D4341', cdtDescription: 'Perio scaling & root planing', chairMinutes: 60, feeEstimate:  620, acceptedOn: 'May 05, 2026', carrier: 'Aetna Dental'     },
-  { id: 'tx-106', patientDisplay: 'Wilson, T.',  patientFirstName: 'Theo',    cdtCode: 'D4341', cdtDescription: 'Perio scaling & root planing', chairMinutes: 60, feeEstimate:  640, acceptedOn: 'May 06, 2026', carrier: 'Cigna DPPO'       },
-  { id: 'tx-107', patientDisplay: 'Garcia, I.',  patientFirstName: 'Isabella',cdtCode: 'D2391', cdtDescription: 'Resin composite — posterior',  chairMinutes: 45, feeEstimate:  290, acceptedOn: 'May 07, 2026', carrier: 'MetLife'         },
-  { id: 'tx-108', patientDisplay: 'Lee, S.',     patientFirstName: 'Simon',   cdtCode: 'D2391', cdtDescription: 'Resin composite — posterior',  chairMinutes: 45, feeEstimate:  285, acceptedOn: 'May 08, 2026', carrier: 'FFS'              },
+  { id: 'tx-103', patientDisplay: 'Singh, P.',   patientFirstName: 'Priya',   cdtCode: 'D2750', cdtDescription: 'Crown — porcelain fused to high noble metal', chairMinutes: 90, feeEstimate: 1380, acceptedOn: 'Apr 30, 2026', carrier: 'MetLife'         },
+  { id: 'tx-104', patientDisplay: 'Brown, M.',   patientFirstName: 'Marcus',  cdtCode: 'D3330', cdtDescription: 'Molar endodontic treatment',    chairMinutes: 90, feeEstimate: 1240, acceptedOn: 'May 02, 2026', carrier: 'Delta Dental PPO' },
+  { id: 'tx-105', patientDisplay: 'Davis, L.',   patientFirstName: 'Lena',    cdtCode: 'D4341', cdtDescription: 'Periodontal scaling/root planing', chairMinutes: 60, feeEstimate:  620, acceptedOn: 'May 05, 2026', carrier: 'Aetna Dental'     },
+  { id: 'tx-106', patientDisplay: 'Wilson, T.',  patientFirstName: 'Theo',    cdtCode: 'D4341', cdtDescription: 'Periodontal scaling/root planing', chairMinutes: 60, feeEstimate:  640, acceptedOn: 'May 06, 2026', carrier: 'Cigna DPPO'       },
+  { id: 'tx-107', patientDisplay: 'Garcia, I.',  patientFirstName: 'Isabella',cdtCode: 'D2391', cdtDescription: 'Composite (1 surface, posterior)',  chairMinutes: 45, feeEstimate:  290, acceptedOn: 'May 07, 2026', carrier: 'MetLife'         },
+  { id: 'tx-108', patientDisplay: 'Lee, S.',     patientFirstName: 'Simon',   cdtCode: 'D2391', cdtDescription: 'Composite (1 surface, posterior)',  chairMinutes: 45, feeEstimate:  285, acceptedOn: 'May 08, 2026', carrier: 'FFS'              },
   { id: 'tx-109', patientDisplay: 'Okafor, C.',  patientFirstName: 'Chidi',   cdtCode: 'D6010', cdtDescription: 'Implant placement',             chairMinutes: 120,feeEstimate: 2640, acceptedOn: 'Apr 22, 2026', carrier: 'FFS'              },
-  { id: 'tx-110', patientDisplay: 'Hassan, R.',  patientFirstName: 'Rania',   cdtCode: 'D2750', cdtDescription: 'Crown — porcelain fused metal', chairMinutes: 90, feeEstimate: 1410, acceptedOn: 'May 09, 2026', carrier: 'Cigna DPPO'       },
+  { id: 'tx-110', patientDisplay: 'Hassan, R.',  patientFirstName: 'Rania',   cdtCode: 'D2750', cdtDescription: 'Crown — porcelain fused to high noble metal', chairMinutes: 90, feeEstimate: 1410, acceptedOn: 'May 09, 2026', carrier: 'Cigna DPPO'       },
   { id: 'tx-111', patientDisplay: 'Rivera, J.',  patientFirstName: 'Javier',  cdtCode: 'D3310', cdtDescription: 'Endodontic therapy — anterior', chairMinutes: 75, feeEstimate:  920, acceptedOn: 'May 10, 2026', carrier: 'Delta Dental PPO' },
   { id: 'tx-112', patientDisplay: 'Cohen, E.',   patientFirstName: 'Eli',     cdtCode: 'D2950', cdtDescription: 'Core buildup',                  chairMinutes: 45, feeEstimate:  340, acceptedOn: 'May 11, 2026', carrier: 'Aetna Dental'     },
   { id: 'tx-113', patientDisplay: 'Petrov, A.',  patientFirstName: 'Anastasia',cdtCode:'D2740', cdtDescription: 'Crown — porcelain/ceramic',    chairMinutes: 90, feeEstimate: 1550, acceptedOn: 'May 11, 2026', carrier: 'Delta Dental PPO' },
@@ -437,8 +437,8 @@ export const treatmentPlans: TreatmentPlanItem[] = [
 export const treatmentPlansTotal = treatmentPlans.reduce((s, t) => s + t.feeEstimate, 0)
 
 // Matches tomorrow's 2-4 PM schedule gap (120 min, Dr. Patel, restorative-capable chair)
-export const tomorrowMatchedTxIds = ['tx-101', 'tx-102', 'tx-104']
-export const tomorrowEstimatedRecoveredProduction = 1580 + 1620 + 1240 // $4,440
+export const tomorrowMatchedTxIds = ['tx-114', 'tx-112', 'tx-113']
+export const tomorrowEstimatedRecoveredProduction = 380 + 340 + 1550 // $2,270
 
 // ═══════════════════════════════════════════════════════════════════
 // SCHEDULE GAPS
@@ -452,16 +452,16 @@ export const scheduleGaps: ScheduleGap[] = [
 
 // The Turn-6 proactive event: a brand-new cancellation that fires after demo idle.
 export const proactiveCancellation: ScheduleGap = {
-  providerId: 'dr-chen',
+  providerId: 'dr-patel',
   date: 'May 16, 2026 (tomorrow)',
-  startTime: '2:30 PM',
-  endTime: '3:30 PM',
-  chairMinutes: 60,
-  reason: 'Patient called — family conflict. Slot open.',
+  startTime: '2:00 PM',
+  endTime: '4:00 PM',
+  chairMinutes: 120,
+  reason: 'Two restorative slots opened — earlier cancellations',
 }
 
-// Three unscheduled plans that fit the proactive cancellation (60-min restorative)
-export const proactiveMatchedTxIds = ['tx-107', 'tx-108', 'tx-112']
+// Three accepted plans individually fit the 120-minute cancellation. First acceptance gets the slot.
+export const proactiveMatchedTxIds = ['tx-114', 'tx-112', 'tx-113']
 
 // ═══════════════════════════════════════════════════════════════════
 // PEER BENCHMARKS — Denta's moat. Simulated anonymized cohort of

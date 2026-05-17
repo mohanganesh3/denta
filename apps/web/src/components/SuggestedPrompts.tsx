@@ -30,6 +30,9 @@ export function SuggestedPrompts() {
     completeSuggestedTurn,
     addApproval,
     setStreaming,
+    setPhase,
+    setThreadId,
+    setPage,
     setChatContext,
     resetIdleTimer,
     sessionId,
@@ -53,7 +56,7 @@ export function SuggestedPrompts() {
         workflow,
         context,
         sessionId: sessionId ?? undefined,
-        callbacks: { addMessage, updateMessage, addApproval, setStreaming, resetIdleTimer },
+        callbacks: { addMessage, updateMessage, addApproval, setStreaming, setPhase, setThreadId, setPage: setPage as (p: string) => void, resetIdleTimer },
       })
       completeSuggestedTurn(turnId)
     } finally {
@@ -66,9 +69,9 @@ export function SuggestedPrompts() {
   if (prompts.every(p => !p.available && p.id !== running)) return null
 
   return (
-    <div className="flex items-center gap-2 mb-2.5 flex-wrap">
-      <span className="text-[11px] uppercase tracking-[0.08em] text-[var(--color-ink-tertiary)] font-medium mr-1">
-        Suggested
+    <div className="flex items-center gap-1.5 mb-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+      <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--color-ink-tertiary)] font-medium mr-1 flex-shrink-0">
+        Quick asks
       </span>
       {prompts.map(p => {
         const used = !p.available
@@ -81,7 +84,7 @@ export function SuggestedPrompts() {
             aria-label={used ? `Already asked: ${p.label}` : p.label}
             aria-pressed={used}
             className={cx(
-              'px-3 h-7 rounded-full border text-[12px] transition-colors',
+              'px-2.5 h-6 rounded-full border text-[11px] transition-colors whitespace-nowrap flex-shrink-0',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ink)] focus-visible:ring-offset-1',
               used
                 ? 'bg-[var(--color-canvas)] border-[var(--color-hairline)] text-[var(--color-ink-tertiary)] line-through decoration-[var(--color-hairline-strong)]'
