@@ -10,12 +10,16 @@
 - Created `AGENT.md`, `PROGRESS.md`, and `CHANGELOG.md` because they did not exist.
 - Built the Phase 3 schema layer with Zod backend contracts and TypeScript frontend types.
 - Verified schema layer with `npm --workspace @denta/api run typecheck` and `npm --workspace @denta/web run typecheck`.
+- Added a checkpointer boundary with explicit SQLite compatibility mode.
+- Removed the in-memory checkpointer class from agent graph source.
+- Removed the runtime graph iteration cap and replaced it with compile-time cycle validation.
 
 ### Decisions Made
 
 - Use the existing TypeScript/Zod repo as the implementation target now.
 - Treat Pydantic references from the requested architecture as Zod-equivalent contracts in this TypeScript codebase.
 - Do not commit unrelated pre-existing dirty worktree changes; future commits should stage only files changed during this implementation run.
+- Production Postgres checkpointing remains a migration risk because the current repo does not include LangGraph.js Postgres checkpoint dependencies; local HITL remains SQLite-backed for this run.
 
 ### Failed Approaches / Do Not Repeat
 
@@ -26,3 +30,4 @@
 - Wire the schema contracts into the graph/checkpoint/API compatibility layer.
 - Current approval state is split between frontend local status, approval DB status, and graph checkpoint status.
 - Current frontend can still render phase/progress telemetry.
+- Compliance still finds raw `JSON.parse` in `catalog.ts` and `sarvam.ts`; these need to move behind typed parsers outside agent code or be replaced by structured SDK handling.

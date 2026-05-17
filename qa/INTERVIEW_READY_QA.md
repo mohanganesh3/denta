@@ -68,7 +68,7 @@ Known blocked external tooling:
 - [~] failing/fixing Tool contract: tools accept raw JSON strings and return generic `ToolResult` values instead of typed workflow view models.
 - [~] failing/fixing Routing contract: intent classification uses regex/string heuristics instead of typed structured intent.
 - [~] failing/fixing Parallelism gap: workflow reads run sequentially instead of parallel fan-out.
-- [~] failing/fixing Graph termination smell: graph still contains a generic max-iteration loop fallback instead of typed terminal/fallback states.
+- [x] verified with current evidence Graph termination smell in graph runtime fixed. Evidence: `MAX_ITERATIONS` runtime cap removed from `apps/api/src/agent/graph.ts`, compile-time cycle validation added, API typecheck passed, and `rg "max_iterations|MAX_ITERATIONS|iterationCap|iterCount|Graph execution exceeded maximum iterations" apps/api/src/agent` returned no matches.
 - [~] failing/fixing Schedule consistency risk: schedule matching can imply bundled booking or pick non-canonical candidates instead of the 2:00 PM-4:00 PM first-acceptance story.
 - [~] failing/fixing Voice integration risk: frontend calls `/sarvam-api`, but current Vite proxy only covers `/api`.
 - [~] failing/fixing Proactive alert UX risk: proactive cancellation is still inserted as a chat message as well as a toast.

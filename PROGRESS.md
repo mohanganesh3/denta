@@ -1,7 +1,7 @@
 # DENTAL PLATFORM REBUILD — PROGRESS
 
-Last updated: 2026-05-17T10:43:00Z
-Current session working on: Phase 4 graph/checkpoint/telemetry layer
+Last updated: 2026-05-17T10:50:00Z
+Current session working on: Phase 4 telemetry firewall and typed event stream
 Last git commit: 429e534 Remediation: real backend, tool-calling agent, persistent approvals, audit log
 
 ## Session Start
@@ -24,7 +24,7 @@ Last git commit: 429e534 Remediation: real backend, tool-calling agent, persiste
 
 ## PHASE 4 — GRAPH LAYER
 
-- [ ] 4.1 Checkpointer boundary
+- [x] 4.1 Checkpointer boundary — runner now uses `getCheckpointer()`, memory checkpointer removed, SQLite dev mode explicit
 - [ ] 4.2 Telemetry firewall
 - [ ] 4.3 Typed intent classifier
 - [ ] 4.4 Typed intent routing
@@ -33,7 +33,7 @@ Last git commit: 429e534 Remediation: real backend, tool-calling agent, persiste
 - [ ] 4.7 Durable approval nodes
 - [ ] 4.8 Bounded workflow subgraphs or compatibility executor
 - [ ] 4.9 Root graph/export wiring
-- [ ] 4.10 Iteration cap elimination
+- [x] 4.10 Iteration cap elimination in graph runtime — runtime cap removed and compile-time cycle validation added
 
 ## PHASE 5 — API LAYER
 
