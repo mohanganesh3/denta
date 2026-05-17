@@ -1,6 +1,5 @@
-from fastapi.testclient import TestClient
-
 from denta_api import create_app
+from fastapi.testclient import TestClient
 
 
 def test_health() -> None:
