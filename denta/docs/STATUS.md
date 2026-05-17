@@ -1,6 +1,6 @@
-STATUS: GOAL 5 IN PROGRESS
-Last compaction: never
-Last commit: d9d6c43
+STATUS: GOAL 7 IN PROGRESS
+Last compaction: 2026-05-17
+Last commit: 66f867c
 Data gaps: (none)
 Open blockers: (none)
 
@@ -97,3 +97,19 @@ GOAL 4 — KPI service  : DONE @ d9d6c43
 - make eval: green scaffold, 13 suites registered
 - evidence: docs/test-evidence/goal-4/kpi-summary.json
 - notes: Added authenticated `/api/kpis/summary` and `/api/kpis/{name}` with SQL-backed KPI calculations and golden tests against the deterministic seed.
+
+---
+
+GOAL 5 — Dashboard UI (design system v1)  : DONE @ 66f867c
+- code: apps/web/app/dashboard; apps/web/app/api/kpis; apps/web/app/globals.css; apps/api/src/denta_api/routes/kpis.py; apps/api/src/denta_api/schemas.py
+- tests: apps/web/e2e/dashboard.spec.ts plus full auth, marketing, scaffold, API, seed, and agent-contract suites
+- pnpm test: 4 passed
+- uv run pytest: 21 passed
+- pnpm e2e: 20 passed
+- pnpm build: green, 26 static pages/generated routes
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green scaffold, 13 suites registered
+- evidence: docs/test-evidence/goal-5/
+- notes: Added TanStack Query dashboard, API-backed KPI/providercard data, Recharts production split, AR sorting, responsive screenshots, and loading/empty/error states.
