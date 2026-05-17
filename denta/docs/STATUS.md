@@ -1,6 +1,6 @@
-STATUS: GOAL 11 IN PROGRESS
+STATUS: GOAL 12 IN PROGRESS
 Last compaction: 2026-05-17
-Last commit: 2bc6e7c
+Last commit: b934409
 Data gaps: (none)
 Open blockers: (none)
 
@@ -180,3 +180,20 @@ GOAL 10 — Voice agent (browser ↔ Sarvam Saaras + Bulbul)  : DONE @ 2bc6e7c
 - make eval: green scaffold, 13 suites registered
 - evidence: docs/test-evidence/goal-10/
 - notes: Added Sarvam-only STT/TTS WebSocket proxies, browser PCM worklet, VAD meter, voice route, first-audio and barge-in checks, reconnect banner, and Goal 10 ADR.
+
+---
+
+GOAL 11 — Agent stress-test & eval harness  : DONE @ b934409
+- code: scripts/stress_agent.py; packages/eval/suites; docs/test-evidence/goal-11/eval-results.json
+- tests: make eval; full unit and browser suites
+- pnpm test: 5 passed
+- uv run pytest: 81 passed
+- pnpm e2e: 23 passed
+- alembic: upgrade head green against SQLite
+- pnpm build: green, 30 static/dynamic routes generated
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- make eval: green, 13 suites passed
+- evidence: docs/test-evidence/goal-11/eval-results.json
+- notes: Replaced suite registration with a seeded mechanical harness for correctness, grounding, HITL, injection, streaming, tool-call, voice-latency, and thinking probes.
