@@ -562,3 +562,21 @@ UX REBUILD GOAL 3 - Dashboard : DONE @ 7402090
 - notes: Rebuilt the dashboard to the wireframe with real KPI summary, provider scorecards, source-backed dashboard context, Recharts production trend, schedule gaps, AR aging, open claims, week pacing, persistent Copilot context, production screenshots, and a three-second visible production gap.
 
 STATUS: UX REBUILD GOAL 4 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 4 - Schedule + Patients + Claims pages : DONE @ c6ffe7a
+- code: apps/api/src/denta_api/routes/workbench.py; apps/api/src/denta_api/schemas.py; apps/web/app/clinical-workbench.tsx; apps/web/app/clinical-workbench.module.css; apps/web/app/api/workbench/; apps/web/app/{schedule,patients,claims}/page.tsx; packages/ui/src/primitives.css
+- tests: docs/test-evidence/goal-4/workbench-browser-check.json; Playwright production-server screenshots at 1440x900 and 390x844; apps/api/tests/test_kpis.py
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_kpis.py 4 passed
+- pnpm --filter @denta/ui lint: green
+- pnpm --filter @denta/web lint: green
+- pnpm --filter @denta/web build: green, 53 routes generated
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- scripts/audit.sh: green
+- evidence: docs/test-evidence/goal-4/schedule-desktop.png; docs/test-evidence/goal-4/schedule-mobile.png; docs/test-evidence/goal-4/patients-desktop.png; docs/test-evidence/goal-4/patients-mobile.png; docs/test-evidence/goal-4/claims-desktop.png; docs/test-evidence/goal-4/claims-mobile.png
+- notes: Rebuilt Schedule, Patients, and Claims as dense source-backed workbenches with operatory gap clicks, patient search/sort/detail, claims status filtering, batch selection, detail sheets, right-side Copilot context, semantic status dots, and no document-level horizontal overflow on mobile.
+
+STATUS: UX REBUILD GOAL 5 IN PROGRESS
