@@ -440,7 +440,7 @@ STATUS: V2 GOAL 10 IN PROGRESS
 
 ---
 
-V2 GOAL 10 — ReportingAgent + accounting-ready reports : BLOCKED @ pending
+V2 GOAL 10 — ReportingAgent + accounting-ready reports : BLOCKED @ 81d854a
 - code: packages/agent/src/denta_agent/reporting.py; apps/api/src/denta_api/routes/reports.py; apps/api/src/denta_api/routes/agent.py; apps/web/app/reports; apps/web/app/api/reports; apps/api/src/denta_api/casbin_policy.csv
 - tests: packages/agent/tests/test_reporting.py; apps/api/tests/test_reports.py; apps/web/e2e/reports.spec.ts; live Browser run on `/reports`
 - pnpm test: 5 workspace suites passed; apps/web 6 tests passed
