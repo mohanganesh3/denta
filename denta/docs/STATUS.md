@@ -342,3 +342,22 @@ V2 GOAL 4 — Open Dental client + cache : DONE @ 19d4040
 - notes: Added a typed ODFHIR Open Dental client, server-side credential settings, appointment cache tables, warm-cache appointment route, webhook invalidation, throttle-aware pagination tests, and an ADR citing the current Open Dental docs. No user-facing UI changed; the latest login screenshot was re-inspected for the look-test baseline.
 
 STATUS: V2 GOAL 5 IN PROGRESS
+
+---
+
+V2 GOAL 5 — QuickBooks Sandbox client : BLOCKED @ b738a4c
+- code: packages/qbo_client/; apps/api/src/denta_api/{services/qbo.py,models.py,settings.py}; apps/api/migrations/versions/0004_goal_5_qbo_posts.py
+- tests: packages/qbo_client/tests/test_qbo_client.py; apps/api/tests/test_qbo_service.py
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 92 passed
+- pnpm e2e: 23 passed
+- pnpm build: green, 31 app routes generated
+- uv run alembic upgrade head: green, ran 0004_goal_5
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-5/qbo-contract.json
+- notes: Implemented real QuickBooks OAuth, minorversion 75 Accounting API calls, dental daysheet JE mapping, and idempotent `requestid` posting ledger. Live sandbox acceptance is blocked because `.env` is missing QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN, and QBO_REALM_ID; I did not fabricate a QBO write.
+
+STATUS: V2 GOAL 6 IN PROGRESS
