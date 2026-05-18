@@ -515,3 +515,16 @@ V2 GOAL 13 — Eval harness, observability, deploy, demo film : DONE @ 80dbb15
 - notes: Added Logfire/OTel agent-run events, v2 audit-schema columns, semantic 50-case eval evidence, deploy/final-check validators, and a 3-minute unattended demo film. Final COMPLETE remains blocked by the existing Goal 5 and Goal 10 live QuickBooks sandbox credential requirements: QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN, and QBO_REALM_ID.
 
 STATUS: V2 LIVE QBO VERIFICATION BLOCKED
+
+---
+
+UX REBUILD GOAL 1 - Wireframes + Design System + Linter : DONE @ 97a1c58
+- code: docs/PLAN.md; docs/wireframes/; packages/ui/tokens.css; tools/antislop/; scripts/antislop.ts
+- tests: docs/wireframes inventory check; TypeScript check for antislop tooling
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- scripts/audit.sh: green
+- evidence: docs/wireframes/
+- notes: Restarted the UX rebuild from wireframes before React. The new app-shell, dashboard, schedule, patients, claims, copilot, recall, reports, inventory, payroll, voice, settings, login, and marketing-home wireframes are now the frontend contract. The linter enforces static anti-slop rules now and activates product-page required checks when rebuilt screens opt into `data-denta-product-page`.
+
+STATUS: UX REBUILD GOAL 2 IN PROGRESS
