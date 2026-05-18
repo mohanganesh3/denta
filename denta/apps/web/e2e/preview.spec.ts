@@ -22,10 +22,11 @@ test("Inbound preview renders the telephony bridge boundary", async ({ page }) =
   await fulfillPreview(page);
   await page.goto("/inbound");
 
-  await expect(page.locator('[data-screen="InboundQueue"]')).toBeVisible();
-  await expect(page.getByText("I don't have production telephony wired up yet")).toBeVisible();
-  await expect(page.getByText(requiredText)).toBeVisible();
-  await expect(page.getByText("docs:inbound-telephony")).toBeVisible();
+  const inboundSurface = page.locator('[data-screen="InboundQueue"]');
+  await expect(inboundSurface).toBeVisible();
+  await expect(inboundSurface.getByText("I don't have production telephony wired up yet")).toBeVisible();
+  await expect(inboundSurface.getByText(requiredText)).toBeVisible();
+  await expect(inboundSurface.getByText("docs:inbound-telephony")).toBeVisible();
   await capture(page, "inbound.png");
 });
 
@@ -40,6 +41,23 @@ test("Payroll preview is owned by PreviewAgent", async ({ page }) => {
   await expect(payrollSurface.getByText(requiredText)).toBeVisible();
   await expect(payrollSurface.getByText("quickbooks_sandbox:JournalEntry")).toBeVisible();
   await capture(page, "payroll.png");
+});
+
+test("Honest preview surfaces fit the mobile product shell", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fulfillPreview(page);
+
+  for (const route of [
+    { name: "inventory-mobile.png", path: "/inventory", screen: "InventoryHome" },
+    { name: "inbound-mobile.png", path: "/inbound", screen: "InboundQueue" },
+    { name: "payroll-mobile.png", path: "/payroll", screen: "PayrollPreview" }
+  ]) {
+    await page.goto(route.path);
+    await expect(page.locator(`[data-screen="${route.screen}"]`)).toBeVisible();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(390);
+    await capture(page, route.name);
+  }
 });
 
 async function fulfillPreview(page: Page) {
@@ -126,7 +144,7 @@ function previewPayload({
 
 async function capture(page: Page, name: string) {
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/v2-goal-12");
+  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-11");
   mkdirSync(evidenceDir, { recursive: true });
   await page.screenshot({ fullPage: true, path: resolve(evidenceDir, name) });
 }

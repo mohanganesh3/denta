@@ -29,7 +29,7 @@ test("payroll preview renders honest Gusto credential fallback", async ({ page }
   await expect(page.getByText("I don't have Gusto demo credentials wired up yet")).toBeVisible();
   await expect(page.getByText("preview_explain -> preview_draft_workflow")).toBeVisible();
   await page.screenshot({
-    path: "../../docs/test-evidence/v2-goal-12/payroll-legacy-spec.png",
+    path: "../../docs/test-evidence/goal-11/payroll-legacy-spec.png",
     fullPage: true
   });
 });

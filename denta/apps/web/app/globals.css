@@ -1326,7 +1326,7 @@ h1 {
 .preview-main {
   display: grid;
   gap: 18px;
-  grid-template-columns: minmax(0, 1fr) 336px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 336px);
   margin: 0 auto;
   max-width: 1180px;
   min-height: calc(100dvh - 64px);
@@ -1351,12 +1351,14 @@ h1 {
 }
 
 .preview-title {
-  font-family: var(--denta-font-display), Fraunces, ui-serif, Georgia, serif;
-  font-size: 4.75rem;
+  font-family: var(--denta-font-body), "Inter Tight", system-ui, sans-serif;
+  font-size: clamp(2rem, 2.6vw, 2.6rem);
+  font-weight: 760;
   letter-spacing: 0;
-  line-height: 0.96;
+  line-height: 1.05;
   margin: 0;
-  max-width: 860px;
+  max-width: 720px;
+  overflow-wrap: break-word;
   text-wrap: pretty;
 }
 
