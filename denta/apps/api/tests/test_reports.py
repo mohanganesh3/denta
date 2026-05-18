@@ -71,6 +71,24 @@ def test_reporting_agent_builds_month_close_interrupt(tmp_path: Path) -> None:
     assert pending.status == "pending"
 
 
+def test_reports_summary_is_source_backed_and_balanced(tmp_path: Path) -> None:
+    context = build_context(tmp_path)
+    response = context.client.get(
+        "/api/reports/summary?month=2026-05",
+        headers=auth_header(context),
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["daysheet"]["source_query"] == (
+        "ledger_entries grouped by type, posted_at, and tenant_id"
+    )
+    assert body["daysheet"]["production_cents"] > 0
+    assert body["month_close"]["entry_count"] >= 10
+    assert body["month_close"]["balanced"] is True
+    assert body["month_close"]["qbo_status"] == "credentials required"
+    assert {run["type"] for run in body["recent_runs"]} == {"Daysheet", "Month close"}
+
+
 def test_reporting_resume_requires_qbo_credentials(tmp_path: Path) -> None:
     context = build_context(tmp_path)
     start = context.client.post(

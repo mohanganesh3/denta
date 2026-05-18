@@ -4,6 +4,47 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("reports page builds month close and shows QBO approval gate", async ({ page }) => {
+  await page.route("**/api/reports/summary?**", (route) =>
+    route.fulfill({
+      json: {
+        daysheet: {
+          collections_cents: 741200,
+          day: "2026-05-15",
+          production_cents: 803000,
+          source_query: "ledger_entries grouped by type, posted_at, and tenant_id",
+          writeoff_cents: 64240
+        },
+        month_close: {
+          balanced: true,
+          collections_cents: 4283200,
+          entry_count: 10,
+          month: "2026-05",
+          production_cents: 4620100,
+          qbo_status: "credentials required",
+          source_query: "ledger_entries grouped by type, posted_at, and tenant_id",
+          writeoff_cents: 369608
+        },
+        recent_runs: [
+          {
+            export: "PDF",
+            qbo_status: "not posted",
+            run_id: "day-2026-05-15",
+            source_systems: "OD cache, ledger",
+            status: "complete",
+            type: "Daysheet"
+          },
+          {
+            export: "PDF",
+            qbo_status: "credentials required",
+            run_id: "close-2026-05",
+            source_systems: "OD cache, ledger, QBO",
+            status: "needs HITL",
+            type: "Month close"
+          }
+        ]
+      }
+    })
+  );
   await page.route("**/api/reports/month-close/propose", (route) =>
     route.fulfill({
       json: {
@@ -29,24 +70,29 @@ test("reports page builds month close and shows QBO approval gate", async ({ pag
       }
     })
   );
-  await page.route("**/api/agent/interrupts/**/resume", (route) =>
+  await page.route("**/api/reports/month-close/resume", (route) =>
     route.fulfill({
       json: {
-        detail: "QuickBooks sandbox credentials are required before posting journal entries."
+        detail: "QuickBooks sandbox credentials are required before posting journal entries.",
+        status: "blocked"
       },
-      status: 409
+      status: 200
     })
   );
   await page.goto("/reports");
-  await page.getByRole("button", { name: "Build May close" }).click();
-  await expect(page.getByLabel("Financial post approval")).toBeVisible();
+  await expect(page.locator("h2").filter({ hasText: "2026-05-15" })).toBeVisible();
+  await expect(page.getByText("QBO: credentials required")).toBeVisible();
+  await page.getByRole("button", { name: "Build packet" }).click();
+  const approval = page.getByLabel("Financial post approval");
+  await expect(approval).toBeVisible();
   await expect(page.getByText("daysheet_generate")).toBeVisible();
-  await expect(page.getByText("10 entries")).toBeVisible();
+  await expect(approval).toContainText("Entries");
+  await expect(approval).toContainText("10");
   await page.getByRole("button", { name: "Approve QBO post" }).click();
   await expect(page.getByText("QuickBooks posting blocked")).toBeVisible();
   await expect(page.getByText("QuickBooks sandbox credentials are required")).toBeVisible();
 
-  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/v2-goal-10");
+  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-8");
   mkdirSync(evidenceDir, { recursive: true });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "reports-approval.png") });

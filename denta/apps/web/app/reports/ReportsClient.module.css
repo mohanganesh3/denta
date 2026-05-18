@@ -1,0 +1,223 @@
+.surface {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tab,
+.sortButton {
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-sm);
+  color: var(--fg-0);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.tab:focus-visible,
+.sortButton:focus-visible,
+.reportCard a:focus-visible,
+.approval button:focus-visible,
+.errorPanel button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tab:hover,
+.sortButton:hover {
+  background: var(--accent-subtle);
+  border-color: rgba(13, 124, 102, 0.22);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.reportCard,
+.runs,
+.approval,
+.errorPanel {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.reportCard h2,
+.runs h2,
+.approval h2,
+.errorPanel h2 {
+  font-size: 18px;
+  line-height: 22px;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.eyebrow {
+  color: var(--fg-1);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  margin: 0 0 var(--space-1);
+  text-transform: uppercase;
+}
+
+.moneyGrid,
+.approvalTotals {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.moneyGrid div,
+.approvalTotals div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.moneyGrid dt,
+.approvalTotals dt {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.moneyGrid dd,
+.approvalTotals dd {
+  font-size: 18px;
+  font-weight: 720;
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.source {
+  color: var(--fg-1);
+  font-size: 12px;
+  margin: 0;
+}
+
+.packetLine {
+  color: var(--fg-1);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sectionHeader {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.sectionHeader p {
+  color: var(--fg-1);
+  margin: 0;
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+
+.table th,
+.table td {
+  border-bottom: 1px solid var(--line-1);
+  height: 32px;
+  padding: 0 var(--space-2);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  background: var(--bg-1);
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.sortButton {
+  background: transparent;
+  border: 0;
+  min-height: 28px;
+  padding: 0;
+}
+
+.sortButton span {
+  color: var(--fg-2);
+  font-size: 11px;
+}
+
+.entries {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entries li {
+  align-items: center;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-sm);
+  display: flex;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+}
+
+.resume {
+  background: var(--bg-1);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-sm);
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow: auto;
+  padding: var(--space-3);
+}
+
+.errorPanel p {
+  color: var(--fg-1);
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .cards,
+  .moneyGrid,
+  .approvalTotals {
+    grid-template-columns: 1fr;
+  }
+
+  .runs {
+    overflow-x: auto;
+  }
+
+  .sectionHeader {
+    display: grid;
+  }
+}
