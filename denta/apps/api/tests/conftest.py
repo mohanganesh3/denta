@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PATHS = [
     ROOT,
     ROOT / "packages" / "opendental_client" / "src",
+    ROOT / "packages" / "qbo_client" / "src",
 ]
 for path in PATHS:
     if str(path) not in sys.path:

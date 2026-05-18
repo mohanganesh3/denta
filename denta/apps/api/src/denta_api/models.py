@@ -412,6 +412,26 @@ class OpenDentalWebhookEvent(Base):
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class QuickBooksJournalEntryPost(Base):
+    __tablename__ = "qbo_journal_entry_posts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "realm_id", "request_id", name="uq_qbo_je_request"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    realm_id: Mapped[str] = mapped_column(String(120), index=True)
+    request_id: Mapped[str] = mapped_column(String(120), index=True)
+    qbo_id: Mapped[str | None] = mapped_column(String(120), index=True)
+    sync_token: Mapped[str | None] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(40), index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    response_payload: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    error_detail: Mapped[str | None] = mapped_column(Text)
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class AgentThread(Base, TimestampMixin):
     __tablename__ = "agent_threads"
 

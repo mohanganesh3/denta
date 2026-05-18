@@ -17,6 +17,15 @@ class Settings(BaseSettings):
     opendental_appointment_ttl_seconds: int = 60
     opendental_patient_ttl_seconds: int = 86400
     opendental_claim_ttl_seconds: int = 300
+    qbo_base_url: str = "https://sandbox-quickbooks.api.intuit.com"
+    qbo_auth_url: str = "https://appcenter.intuit.com/connect/oauth2"
+    qbo_token_url: str = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"
+    qbo_client_id: str | None = None
+    qbo_client_secret: str | None = None
+    qbo_refresh_token: str | None = None
+    qbo_realm_id: str | None = None
+    qbo_redirect_uri: str = "http://localhost:3000/api/auth/intuit/callback"
+    qbo_minor_version: int = 75
     access_token_minutes: int = 15
     refresh_token_days: int = 14
 

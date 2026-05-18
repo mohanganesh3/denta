@@ -1,0 +1,26 @@
+{
+  "goal": "v2-goal-5",
+  "checked_at": "2026-05-18",
+  "contract": {
+    "oauth_authorization_url": true,
+    "oauth_code_exchange": true,
+    "minorversion_75": true,
+    "requestid_idempotency": true,
+    "balanced_daysheet_journal_entry": true,
+    "local_post_ledger_prevents_duplicate_api_calls": true
+  },
+  "focused_tests": {
+    "packages_qbo_client": "3 passed",
+    "apps_api_qbo_service": "1 passed"
+  },
+  "live_sandbox_verification": {
+    "status": "blocked",
+    "missing_env": [
+      "QBO_CLIENT_ID",
+      "QBO_CLIENT_SECRET",
+      "QBO_REFRESH_TOKEN",
+      "QBO_REALM_ID"
+    ],
+    "reason": "A real QuickBooks sandbox journal entry cannot be posted without operator-provided sandbox OAuth credentials."
+  }
+}
