@@ -1,0 +1,51 @@
+[
+  {
+    "name": "sara",
+    "url": "http://localhost:6006/iframe.html?id=denta-v2-storyboards--sara-huddle",
+    "path": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-2/sara.png",
+    "markerCount": 5,
+    "bodyText": "[today date]\n\n[production goal] goal · [scheduled production] scheduled · [gap amount]\n\n[agent listening state]\n\n[RECALL PATIENT ONE]\n\n[clinical context]\n\n[primary insurance] · [treatment-plan value]\n\n[likelihood to book]\n\n[RECALL PATIENT TWO]\n\n[clinical context]\n\n[primary insurance] · [treatment-plan value]\n\n[likelihood to book]\n\n[RECALL PATIENT THREE]\n\n[clinical context]\n\n[primary insurance] · [treatment-plan value]\n\n[likelihood to book]\n\nTODAYCOLUMN\n\n[today patient count]\n\n[chair gap summary]\n\nCALLSIDEPANEL\n\n[agent greeting with open slots and pre-scored recall candidates from Open Dental]\n\n[patient asked to show a specific slot candidate set]\n\n[agent confirms selected recall patient and opens side panel]\n\nschedule_find_slots\nready\npatient_get_recall_context\nready\nschedule_book\nhitl\n\nHITLAPPROVALCARD\n\n[book patient at selected time, operatory, provider, and appointment length]\n\nApprove",
+    "horizontalOverflow": false,
+    "screens": [
+      "HuddleHome",
+      "RecallDrawer",
+      "TodayColumn",
+      "CallSidePanel",
+      "HITLApprovalCard"
+    ]
+  },
+  {
+    "name": "marcus",
+    "url": "http://localhost:6006/iframe.html?id=denta-v2-storyboards--marcus-ops-cockpit",
+    "path": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-2/marcus.png",
+    "markerCount": 8,
+    "bodyText": "Locations\nKPIs\nClaims\nReports\nAgent\n\nKPIWALL\n\n[location collection-rate row with one underperforming location]\n\nCOMMANDPALETTE\n\n[why is location collection rate down]\n\nDAYSHEETREVIEW\n\n[daysheet and QuickBooks posting prompt]\n\nANSWERPANEL\n\n[grounded answer with carrier, unpaid claims, denial reason, semantic metric, and citations]\n\nmetrics_compare_window\nready\nclaims_aged_by_carrier\nready\npgvector_search\nready\n\nBATCHDRAFTHITL\n\n[batch appeal drafts with per-claim confidence and editable source citations]\n\nclaim_post_appeal\nhitl\n\nQBOPOSTCONFIRM\n\nqbo_deposit_create\nhitl\n\nPAYROLLPREVIEWGATE\n\n[payroll preview gate with honest Gusto limitation]",
+    "horizontalOverflow": false,
+    "screens": [
+      "OpsHome",
+      "KPIWall",
+      "CommandPalette",
+      "DaysheetReview",
+      "AnswerPanel",
+      "BatchDraftHITL",
+      "QBOPostConfirm",
+      "PayrollPreviewGate"
+    ]
+  },
+  {
+    "name": "priya",
+    "url": "http://localhost:6006/iframe.html?id=denta-v2-storyboards--priya-outbound-voice",
+    "path": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-2/priya.png",
+    "markerCount": 6,
+    "bodyText": "RECALLWORKBENCH\n\n[recall workbench ranked patient queue]\n\nSCOREINSPECTOR\n\n[call confidence score with explainable features]\n\nCALLQUEUEDOCK\n\n[selected outbound recall block]\n\nrecall_score_batch\nready\ncall_start\nready\n\nLIVETRANSCRIPT\n\n[live transcript with simulated patient context]\n\nTAKEOVERBANNER\n\n[recommended takeover for insurance complexity]\n\ncall_takeover\nready\n\nHANDBACKPROMPT\n\n[hand back with requested booking date]\n\ncall_transcript_get\nready\nschedule_book\nhitl\n\nVOICECONFIRM\n\n[voice confirmation approval card]\n\nApprove",
+    "horizontalOverflow": false,
+    "screens": [
+      "RecallWorkbench",
+      "ScoreInspector",
+      "CallQueueDock",
+      "LiveTranscript",
+      "TakeoverBanner",
+      "HandbackPrompt"
+    ]
+  }
+]

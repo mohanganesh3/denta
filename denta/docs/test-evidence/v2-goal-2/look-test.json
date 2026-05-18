@@ -1,0 +1,31 @@
+{
+  "goal": "v2-goal-2",
+  "surface": "Storybook wireframes",
+  "screenshots": [
+    "docs/test-evidence/v2-goal-2/sara.png",
+    "docs/test-evidence/v2-goal-2/marcus.png",
+    "docs/test-evidence/v2-goal-2/priya.png"
+  ],
+  "browser_results": "docs/test-evidence/v2-goal-2/browser-results.json",
+  "rubric": {
+    "single_dominant_color_system": "yes",
+    "inter_tight_fraunces_geist_mono": "yes - token names and visual rhythm are wired for the wireframes",
+    "visible_hover_focus": "yes - approval buttons have focus-visible ring rules",
+    "tabular_numbers": "yes - tool rows and headings use tabular numeric font settings",
+    "authored_empty_state": "yes - all values are storyboard-specific bracket markers, not stock art",
+    "load_bearing_icons": "yes - no decorative icons are used",
+    "asymmetric_layout": "yes - Huddle, Ops, and Voice all use asymmetric work surfaces",
+    "substantive_headings": "yes - headings map to storyboard workflow states",
+    "grayscale_hierarchy": "yes - hierarchy is carried by placement, size, borders, and type",
+    "dentist_trust": "yes - no fake live data is shown; all values remain marked until real sources are connected"
+  },
+  "playwright_mcp": {
+    "checked": true,
+    "stories": {
+      "sara": ["HuddleHome", "RecallDrawer", "TodayColumn", "CallSidePanel", "HITLApprovalCard"],
+      "marcus": ["OpsHome", "KPIWall", "CommandPalette", "DaysheetReview", "AnswerPanel", "BatchDraftHITL", "QBOPostConfirm", "PayrollPreviewGate"],
+      "priya": ["RecallWorkbench", "ScoreInspector", "CallQueueDock", "LiveTranscript", "TakeoverBanner", "HandbackPrompt"]
+    },
+    "horizontal_overflow": false
+  }
+}

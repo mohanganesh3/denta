@@ -19,6 +19,7 @@ playwright-report/
 test-results/
 **/playwright-report/
 **/test-results/
+**/storybook-static/
 *.log
 *.db
 data/seed/out/

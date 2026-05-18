@@ -35,7 +35,7 @@ function filesUnder(root: string): string[] {
     const path = join(root, entry);
     const stat = statSync(path);
     if (stat.isDirectory()) {
-      if (entry !== "node_modules" && entry !== ".next" && entry !== "dist") {
+      if (entry !== "node_modules" && entry !== ".next" && entry !== "dist" && entry !== "storybook-static") {
         found.push(...filesUnder(path));
       }
       continue;
