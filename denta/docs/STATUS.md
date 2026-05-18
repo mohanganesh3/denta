@@ -2,7 +2,7 @@ STATUS: COMPLETE — all 12 goals green at 55124fb
 
 ---
 
-V2 GOAL 1 — Design before code : DONE @ ee2cb52
+V2 GOAL 1 — Design before code : DONE @ 99b858c
 - code: AGENTS.md; docs/PLAN.md; docs/storyboards/; docs/rubric.md; docs/features/v2-practice-agent-plan.md; packages/tokens/; tools/antislop/spec.md
 - tests: packages/tokens TypeScript check; full existing v1 unit/e2e/eval/build gates
 - pnpm test: 5 workspace suites passed
@@ -253,7 +253,7 @@ STATUS: COMPLETE — all 12 goals green at 55124fb
 
 ---
 
-V2 GOAL 1 — Design before code : DONE @ ee2cb52
+V2 GOAL 1 — Design before code : DONE @ 99b858c
 - code: AGENTS.md; docs/PLAN.md; docs/storyboards/; docs/rubric.md; docs/features/v2-practice-agent-plan.md; packages/tokens/; tools/antislop/spec.md
 - tests: packages/tokens TypeScript check; full existing v1 unit/e2e/eval/build gates
 - pnpm test: 5 workspace suites passed
