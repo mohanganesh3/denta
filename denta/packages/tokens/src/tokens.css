@@ -1,0 +1,33 @@
+:root {
+  --denta-accent: #0f6b5c;
+  --denta-bg-0: #07090a;
+  --denta-bg-1: #0a0e0d;
+  --denta-bg-2: #0f1413;
+  --denta-line-1: rgba(255, 255, 255, 0.06);
+  --denta-fg-0: #f4f4f0;
+  --denta-fg-muted: rgba(244, 244, 240, 0.68);
+  --denta-warn: #b66b00;
+  --denta-danger: #a8302a;
+  --denta-positive: #1a7f4c;
+  --denta-radius: 8px;
+  --denta-grid: 4px;
+  --denta-motion-duration: 200ms;
+  --denta-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --denta-font-display: "Fraunces";
+  --denta-font-body: "Inter Tight";
+  --denta-font-mono: "Geist Mono";
+}
+
+@theme {
+  --color-denta-accent: var(--denta-accent);
+  --color-denta-bg-0: var(--denta-bg-0);
+  --color-denta-bg-1: var(--denta-bg-1);
+  --color-denta-bg-2: var(--denta-bg-2);
+  --color-denta-line-1: var(--denta-line-1);
+  --color-denta-fg: var(--denta-fg-0);
+  --color-denta-muted: var(--denta-fg-muted);
+  --radius-denta: var(--denta-radius);
+  --font-denta-display: var(--denta-font-display);
+  --font-denta-body: var(--denta-font-body);
+  --font-denta-mono: var(--denta-font-mono);
+}

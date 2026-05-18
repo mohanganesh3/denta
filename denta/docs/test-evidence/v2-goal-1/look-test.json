@@ -1,0 +1,18 @@
+{
+  "goal": "v2-goal-1",
+  "scope": "design-contract",
+  "screenshots": [],
+  "rubric": {
+    "single_dominant_color_system": "yes - token contract defines one teal accent and dark clinical backgrounds",
+    "inter_tight_fraunces_geist_mono": "yes - packages/tokens exports the required font family names",
+    "visible_hover_focus": "yes - required by docs/rubric.md and tools/antislop/spec.md for later UI goals",
+    "tabular_numbers": "yes - required by docs/rubric.md and tools/antislop/spec.md",
+    "authored_empty_state": "yes - preview feature plan requires authored honest empty states",
+    "load_bearing_icons": "yes - runtime DOM check requires labeled purposeful icons",
+    "asymmetric_layout": "yes - storyboards define Huddle and Ops layouts instead of generic card grids",
+    "substantive_headings": "yes - storyboard fixtures specify dated and workflow-specific headings",
+    "grayscale_hierarchy": "yes - docs/rubric.md requires this for every visual goal",
+    "dentist_trust": "yes - feature plan and storyboards reject fake capabilities and uncited numbers"
+  },
+  "notes": "Goal 1 has no rendered v2 surface yet; visual screenshots begin in Goal 2 Storybook wireframes. This evidence records the design gate that later screenshots must satisfy."
+}

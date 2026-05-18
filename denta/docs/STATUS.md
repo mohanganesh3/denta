@@ -1,4 +1,37 @@
 STATUS: COMPLETE — all 12 goals green at 55124fb
+
+---
+
+V2 GOAL 1 — Design before code : DONE @ ee2cb52
+- code: AGENTS.md; docs/PLAN.md; docs/storyboards/; docs/rubric.md; docs/features/v2-practice-agent-plan.md; packages/tokens/; tools/antislop/spec.md
+- tests: packages/tokens TypeScript check; full existing v1 unit/e2e/eval/build gates
+- pnpm test: 5 workspace suites passed
+- uv run pytest: 81 passed
+- pnpm e2e: 23 passed
+- pnpm build: green, 31 app routes generated
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-1/look-test.json
+- notes: Established the v2 mission contract, storyboards, design tokens, look-test rubric, antislop specification, and explicit feature plan for claims, scheduling, voice, inventory, payroll, reports, and chat-with-data.
+
+STATUS: V2 GOAL 2 IN PROGRESS
+
+---
+
+V2 REBUILD STARTED @ 3f90230
+STATUS: V2 GOAL 1 IN PROGRESS
+Last compaction: 2026-05-18
+Last commit: 3f90230
+Data gaps: QBO sandbox, Gusto demo, Sarvam, and LiveKit credentials must be supplied for live-write verification; Open Dental public test credentials are documented in MISSION.md.
+Open blockers: none for Goal 1 design contract.
+
+Goal 1 working notes:
+- Re-grounded from MISSION.md, AGENTS.md, docs/PLAN.md, docs/STATUS.md, docs/ADR, and last 30 commits.
+- v1 is complete at 55124fb/3f90230, but v2 replaces the contract with 13 goals and real integrations.
+- Goal 1 target is design-before-code only: storyboards, v2 tokens, look-test rubric, and antislop spec.
+- User reiterated required feature scope: automatic claims, chat with data, automated scheduling, inventory, outbound/inbound phone agents, payroll, and accounting-ready reports. Added `docs/features/v2-practice-agent-plan.md` as the durable feature map.
 Last compaction: 2026-05-17
 Last commit: 55124fb
 Data gaps: (none)
@@ -217,3 +250,21 @@ GOAL 12 — Observability, deploy, demo polish  : DONE @ 55124fb
 - notes: Added provisioned observability, one-command deploy dry-run, and a deterministic 90-second demo runner.
 
 STATUS: COMPLETE — all 12 goals green at 55124fb
+
+---
+
+V2 GOAL 1 — Design before code : DONE @ ee2cb52
+- code: AGENTS.md; docs/PLAN.md; docs/storyboards/; docs/rubric.md; docs/features/v2-practice-agent-plan.md; packages/tokens/; tools/antislop/spec.md
+- tests: packages/tokens TypeScript check; full existing v1 unit/e2e/eval/build gates
+- pnpm test: 5 workspace suites passed
+- uv run pytest: 81 passed
+- pnpm e2e: 23 passed
+- pnpm build: green, 31 app routes generated
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-1/look-test.json
+- notes: Established the v2 mission contract, storyboards, design tokens, look-test rubric, antislop specification, and explicit feature plan for claims, scheduling, voice, inventory, payroll, reports, and chat-with-data.
+
+STATUS: V2 GOAL 2 IN PROGRESS
