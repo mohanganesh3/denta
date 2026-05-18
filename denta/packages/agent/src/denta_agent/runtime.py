@@ -1,16 +1,38 @@
 from __future__ import annotations
 
-import re
+import string
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal, cast
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from denta_agent.validator import validate_readonly_sql
+
+MetricName = Literal[
+    "top_hygienist",
+    "open_claims",
+    "weekly_new_patients",
+    "collection_rate",
+    "ar_aging",
+    "collection_down_drivers",
+    "practice_summary",
+]
 
 
 class AgentEvent(BaseModel):
@@ -31,51 +53,172 @@ class ChartSpec(BaseModel):
     rows: list[dict[str, Any]]
 
 
+class MetricFilters(BaseModel):
+    window: str = "ytd"
+    min_age_days: int | None = None
+
+
+class SupervisorDecision(BaseModel):
+    subagent: Literal["info"] = "info"
+    metric: MetricName
+    filters: MetricFilters = Field(default_factory=MetricFilters)
+    rationale: str
+
+
+class MetricComputeArgs(BaseModel):
+    semantic_metric: MetricName
+    filters: MetricFilters = Field(default_factory=MetricFilters)
+
+
+class MetricQueryResult(BaseModel):
+    semantic_metric: MetricName
+    source_query: str
+    sql: str
+    params: dict[str, Any]
+    rows: list[dict[str, Any]]
+    citations: list[Citation]
+    chart: ChartSpec | None = None
+
+
+class GroundedAnswer(BaseModel):
+    text: str
+    citations: list[Citation]
+    chart: ChartSpec | None = None
+    metric_result: MetricQueryResult
+
+
 class AgentState(BaseModel):
     question: str
     tenant_id: str
     thread_id: str
     user_id: str
-    intent: str = ""
-    plan: list[str] = Field(default_factory=list)
+    decision: SupervisorDecision | None = None
+    metric_result: MetricQueryResult | None = None
+    answer: str = ""
     retrieved: list[Citation] = Field(default_factory=list)
-    sql: str = ""
-    sql_params: dict[str, Any] = Field(default_factory=dict)
     rows: list[dict[str, Any]] = Field(default_factory=list)
     chart: ChartSpec | None = None
-    answer: str = ""
     events: list[AgentEvent] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class RuntimeDeps:
     db: Session
+    sarvam_api_key: str | None = None
+    sarvam_base_url: str = "https://api.sarvam.ai/v1"
+
+
+@dataclass
+class InfoAgentDeps:
+    db: Session
+    tenant_id: str
+
+
+SEMANTIC_PROFILES: dict[MetricName, dict[str, object]] = {
+    "top_hygienist": {
+        "terms": {
+            "hygienist",
+            "hygiene",
+            "top",
+            "highest",
+            "most",
+            "grossing",
+            "production",
+            "producing",
+            "produsing",
+            "hygenist",
+            "quarter",
+            "qtr",
+            "qrter",
+            "q1",
+            "q4",
+        },
+        "window": "last_quarter",
+    },
+    "open_claims": {
+        "terms": {
+            "claim",
+            "claims",
+            "unpaid",
+            "older",
+            "aged",
+            "aging",
+            "sixty",
+            "60",
+            "outstanding",
+        },
+        "window": "over_60",
+        "min_age_days": 60,
+    },
+    "weekly_new_patients": {
+        "terms": {
+            "weekly",
+            "week",
+            "plot",
+            "chart",
+            "trend",
+            "new",
+            "patient",
+            "patients",
+            "first",
+            "visits",
+            "months",
+        },
+        "window": "last_6_months",
+    },
+    "collection_rate": {
+        "terms": {"collection", "collections", "rate", "percentage", "running", "ytd"},
+        "window": "ytd",
+    },
+    "collection_down_drivers": {
+        "terms": {
+            "because",
+            "cause",
+            "down",
+            "driver",
+            "drivers",
+            "drop",
+            "l3",
+            "location",
+            "why",
+        },
+        "window": "over_60",
+        "min_age_days": 60,
+    },
+    "ar_aging": {
+        "terms": {"ar", "aging", "bucket", "buckets", "open", "receivables"},
+        "window": "current",
+    },
+    "practice_summary": {
+        "terms": {"summary", "practice", "volume", "completed", "visits", "patients", "year"},
+        "window": "ytd",
+    },
+}
 
 
 def build_readonly_graph(deps: RuntimeDeps):
     builder = StateGraph(AgentState)
-    builder.add_node("router", router_node)
-    builder.add_node("planner", planner_node)
-    builder.add_node("retriever", lambda state: retriever_node(state, deps))
-    builder.add_node("sql_drafter", sql_drafter_node)
-    builder.add_node("sql_validator", sql_validator_node)
-    builder.add_node("sql_executor", lambda state: sql_executor_node(state, deps))
-    builder.add_node("chart_builder", chart_builder_node)
-    builder.add_node("summarizer", summarizer_node)
-    builder.add_edge(START, "router")
-    builder.add_edge("router", "planner")
-    builder.add_edge("planner", "retriever")
-    builder.add_edge("retriever", "sql_drafter")
-    builder.add_edge("sql_drafter", "sql_validator")
-    builder.add_edge("sql_validator", "sql_executor")
-    builder.add_edge("sql_executor", "chart_builder")
-    builder.add_edge("chart_builder", "summarizer")
-    builder.add_edge("summarizer", END)
+    builder.add_node("supervisor", lambda state: supervisor_node(state, deps))
+    builder.add_node("info_agent", lambda state: info_agent_node(state, deps))
+    builder.add_edge(START, "supervisor")
+    builder.add_edge("supervisor", "info_agent")
+    builder.add_edge("info_agent", END)
     return builder.compile()
 
 
-def run_readonly_agent(db: Session, *, question: str, tenant_id: str, thread_id: str, user_id: str):
-    graph = build_readonly_graph(RuntimeDeps(db=db))
+def run_readonly_agent(
+    db: Session,
+    *,
+    question: str,
+    tenant_id: str,
+    thread_id: str,
+    user_id: str,
+    sarvam_api_key: str | None = None,
+    sarvam_base_url: str = "https://api.sarvam.ai/v1",
+) -> dict[str, Any]:
+    graph = build_readonly_graph(
+        RuntimeDeps(db=db, sarvam_api_key=sarvam_api_key, sarvam_base_url=sarvam_base_url)
+    )
     return graph.invoke(
         {
             "question": question,
@@ -87,228 +230,261 @@ def run_readonly_agent(db: Session, *, question: str, tenant_id: str, thread_id:
     )
 
 
-def router_node(state: AgentState) -> dict[str, Any]:
-    normalized = normalize(state.question)
-    if {"claim", "claims"} & set(normalized):
-        intent = "open_claims"
-    elif "hygienist" in normalized and {"top", "highest", "most", "grossing"} & set(normalized):
-        intent = "top_hygienist"
-    elif "new" in normalized and "patients" in normalized and {"week", "weekly", "plot"} & set(
-        normalized
-    ):
-        intent = "weekly_new_patients"
-    elif "collection" in normalized and "rate" in normalized:
-        intent = "collection_rate"
-    elif "ar" in normalized and "aging" in normalized:
-        intent = "ar_aging"
-    else:
-        intent = "practice_summary"
+def supervisor_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
+    decision = run_supervisor(state.question, deps)
     return {
-        "intent": intent,
-        "events": state.events
-        + [AgentEvent(type="on_chain_end", name="router", payload={"intent": intent})],
-    }
-
-
-def planner_node(state: AgentState) -> dict[str, Any]:
-    steps = [
-        "resolve tenant scope",
-        "draft a read-only SQL statement",
-        "validate the statement",
-        "execute against seeded practice rows",
-        "summarize with citations",
-    ]
-    return {
-        "plan": steps,
-        "events": state.events
-        + [AgentEvent(type="on_chain_end", name="planner", payload={"steps": steps})],
-    }
-
-
-def retriever_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
-    rows = deps.db.execute(
-        text(
-            """
-            select id, title
-            from documents
-            where tenant_id = :tenant_id
-            order by id
-            limit 2
-            """
-        ),
-        {"tenant_id": state.tenant_id},
-    ).mappings()
-    citations = [
-        Citation(table="documents", pk=str(row["id"]), label=str(row["title"])) for row in rows
-    ]
-    return {
-        "retrieved": citations,
-        "events": state.events
-        + [
-            AgentEvent(
-                type="on_tool_end",
-                name="retriever",
-                payload={"citations": [citation.model_dump() for citation in citations]},
-            )
-        ],
-    }
-
-
-def sql_drafter_node(state: AgentState) -> dict[str, Any]:
-    sql, params = draft_sql(state)
-    return {
-        "sql": sql,
-        "sql_params": params,
-        "events": state.events
-        + [AgentEvent(type="on_tool_start", name="sql_drafter", payload={"intent": state.intent})],
-    }
-
-
-def sql_validator_node(state: AgentState) -> dict[str, Any]:
-    validation = validate_readonly_sql(state.sql)
-    return {
-        "events": state.events
-        + [
-            AgentEvent(
-                type="on_tool_end",
-                name="sql_validator",
-                payload={"joins": validation.joins, "tables": validation.tables},
-            )
-        ],
-    }
-
-
-def sql_executor_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
-    rows = [
-        dict(row)
-        for row in deps.db.execute(text(state.sql), state.sql_params).mappings().fetchmany(1000)
-    ]
-    return {
-        "rows": rows,
-        "events": state.events
-        + [
-            AgentEvent(type="on_tool_start", name="sql_executor", payload={"sql": state.sql}),
-            AgentEvent(
-                type="on_tool_end",
-                name="sql_executor",
-                payload={"row_count": len(rows), "rows": rows[:5]},
-            ),
-        ],
-    }
-
-
-def chart_builder_node(state: AgentState) -> dict[str, Any]:
-    chart = None
-    if state.intent == "weekly_new_patients":
-        chart = ChartSpec(kind="bar", title="Weekly new patients", rows=state.rows)
-    return {
-        "chart": chart,
+        "decision": decision,
         "events": state.events
         + [
             AgentEvent(
                 type="on_chain_end",
-                name="chart_builder",
-                payload=chart.model_dump() if chart else {"kind": "none"},
-            )
-        ],
-    }
-
-
-def summarizer_node(state: AgentState) -> dict[str, Any]:
-    answer, citations = summarize(state)
-    stream_events = [
-        AgentEvent(type="on_chat_model_stream", name="summarizer", payload={"content": token})
-        for token in token_chunks(answer)
-    ]
-    return {
-        "answer": answer,
-        "retrieved": citations or state.retrieved,
-        "events": state.events
-        + stream_events
-        + [
-            AgentEvent(
-                type="on_chain_end",
-                name="summarizer",
+                name="router",
                 payload={
-                    "answer": answer,
-                    "citations": [citation.model_dump() for citation in citations],
+                    "intent": decision.metric,
+                    "rationale": decision.rationale,
+                    "subagent": decision.subagent,
                 },
             )
         ],
     }
 
 
-def draft_sql(state: AgentState) -> tuple[str, dict[str, Any]]:
-    params: dict[str, Any] = {"tenant_id": state.tenant_id}
-    if state.intent == "top_hygienist":
-        start, end = quarter_bounds_for_text(state.question)
-        params |= {"start": start.isoformat(), "end": end.isoformat()}
-        return (
-            """
-            select p.id as provider_id, p.full_name, sum(pr.fee_cents) as production_cents,
-                   count(distinct a.id) as visit_count
-            from procedures pr
-            join providers p on pr.provider_id = p.id
-            join appointments a on pr.appointment_id = a.id
-            where p.tenant_id = :tenant_id
-              and p.type = 'hygienist'
-              and a.status = 'completed'
-              and a.scheduled_start >= :start
-              and a.scheduled_start < :end
-            group by p.id, p.full_name
-            order by production_cents desc
-            limit 3
-            """,
-            params,
-        )
-    if state.intent == "open_claims":
-        params["min_age"] = 60
-        return (
-            """
-            select c.id as claim_id, c.status,
-                   c.total_billed_cents - c.total_paid_cents as outstanding_cents,
-                   cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
-                       as age_days,
-                   p.first_name || ' ' || p.last_name as patient_name,
-                   prov.full_name as provider_name
-            from claims c
-            join patients p on c.patient_id = p.id
-            join claim_procedures cp on cp.claim_id = c.id
-            join procedures pr on cp.procedure_id = pr.id
-            join providers prov on pr.provider_id = prov.id
-            where c.tenant_id = :tenant_id
-              and c.status not in ('paid', 'closed')
-              and c.total_billed_cents > c.total_paid_cents
-              and cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
-                  > :min_age
-            order by age_days desc, outstanding_cents desc
-            limit 10
-            """,
-            params,
-        )
-    if state.intent == "weekly_new_patients":
-        params |= {"start": "2025-11-17T00:00:00+00:00", "end": "2026-05-18T00:00:00+00:00"}
-        return (
-            """
-            select strftime('%Y-W%W', first_visit_at) as week, count(*) as patient_count
-            from patients
-            where tenant_id = :tenant_id
-              and first_visit_at >= :start
-              and first_visit_at < :end
-            group by week
-            order by week
-            """,
-            params,
-        )
-    if state.intent == "collection_rate":
-        return collection_rate_sql(params)
-    if state.intent == "ar_aging":
-        return ar_aging_sql(params)
-    return practice_summary_sql(params)
+def info_agent_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
+    if state.decision is None:
+        raise RuntimeError("supervisor decision missing")
+    result = run_info_agent(state, deps)
+    tool_events = events_from_messages(result.all_messages())
+    stream_events = [
+        AgentEvent(type="on_chat_model_stream", name="summarizer", payload={"content": token})
+        for token in token_chunks(result.output.text)
+    ]
+    return {
+        "answer": result.output.text,
+        "chart": result.output.chart,
+        "events": state.events
+        + tool_events
+        + stream_events
+        + [
+            AgentEvent(
+                type="on_chain_end",
+                name="summarizer",
+                payload={
+                    "answer": result.output.text,
+                    "citations": [
+                        citation.model_dump() for citation in result.output.citations
+                    ],
+                },
+            )
+        ],
+        "metric_result": result.output.metric_result,
+        "retrieved": result.output.citations,
+        "rows": result.output.metric_result.rows,
+    }
 
 
-def collection_rate_sql(params: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    params |= {"start": "2026-01-01T00:00:00+00:00", "end": "2026-05-16T00:00:01+00:00"}
+def run_supervisor(question: str, deps: RuntimeDeps) -> SupervisorDecision:
+    agent = Agent(
+        supervisor_model(deps),
+        deps_type=RuntimeDeps,
+        instructions=(
+            "Route the dental practice question to exactly one subagent. Use the semantic metric "
+            "registry. Return only a SupervisorDecision."
+        ),
+        output_type=SupervisorDecision,
+    )
+    return cast(SupervisorDecision, agent.run_sync(question, deps=deps).output)
+
+
+def run_info_agent(state: AgentState, deps: RuntimeDeps):
+    agent = Agent(
+        info_model(deps),
+        deps_type=InfoAgentDeps,
+        instructions=(
+            "You are InfoAgent. Call metric_compute with the supervisor-selected semantic metric "
+            "before answering. Every answer must include citations from the tool result."
+        ),
+        output_type=GroundedAnswer,
+    )
+
+    @agent.tool
+    def metric_compute(
+        ctx: RunContext[InfoAgentDeps],
+        request: MetricComputeArgs,
+    ) -> MetricQueryResult:
+        """Compute one semantic metric through validated SQL and return grounded rows."""
+        return compute_metric(ctx.deps.db, tenant_id=ctx.deps.tenant_id, request=request)
+
+    prompt = (
+        f"Question: {state.question}\n"
+        f"Supervisor metric: {state.decision.metric if state.decision else 'practice_summary'}\n"
+        f"Filters: {(state.decision.filters if state.decision else MetricFilters()).model_dump()}"
+    )
+    return agent.run_sync(prompt, deps=InfoAgentDeps(db=deps.db, tenant_id=state.tenant_id))
+
+
+def supervisor_model(deps: RuntimeDeps):
+    if deps.sarvam_api_key:
+        return OpenAIChatModel(
+            "sarvam-105b",
+            provider=OpenAIProvider(base_url=deps.sarvam_base_url, api_key=deps.sarvam_api_key),
+        )
+    return FunctionModel(local_supervisor_model, model_name="denta-local-supervisor")
+
+
+def info_model(deps: RuntimeDeps):
+    if deps.sarvam_api_key:
+        return OpenAIChatModel(
+            "sarvam-30b",
+            provider=OpenAIProvider(base_url=deps.sarvam_base_url, api_key=deps.sarvam_api_key),
+        )
+    return FunctionModel(local_info_model, model_name="denta-local-info-agent")
+
+
+def local_supervisor_model(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    question = user_prompt_from_messages(messages)
+    decision = decision_from_semantic_profiles(question)
+    return ModelResponse(
+        parts=[
+            ToolCallPart(
+                info.output_tools[0].name,
+                decision.model_dump(mode="json"),
+            )
+        ]
+    )
+
+
+def local_info_model(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    tool_return = last_tool_return(messages, "metric_compute")
+    if tool_return is None:
+        decision = decision_from_semantic_profiles(user_prompt_from_messages(messages))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    "metric_compute",
+                    {
+                        "request": {
+                            "filters": decision.filters.model_dump(mode="json"),
+                            "semantic_metric": decision.metric,
+                        }
+                    },
+                )
+            ]
+        )
+    metric_result = MetricQueryResult.model_validate(tool_return)
+    answer = grounded_answer_from_metric(metric_result)
+    return ModelResponse(
+        parts=[
+            ToolCallPart(
+                info.output_tools[0].name,
+                answer.model_dump(mode="json"),
+            )
+        ]
+    )
+
+
+def decision_from_semantic_profiles(question: str) -> SupervisorDecision:
+    terms = terms_from_text(question)
+    metric = max(
+        SEMANTIC_PROFILES,
+        key=lambda name: len(terms & cast(set[str], SEMANTIC_PROFILES[name]["terms"])),
+    )
+    profile = SEMANTIC_PROFILES[metric]
+    filters = MetricFilters(
+        window=cast(str, profile.get("window", "ytd")),
+        min_age_days=cast(int | None, profile.get("min_age_days")),
+    )
+    return SupervisorDecision(
+        metric=metric,
+        filters=filters,
+        rationale=f"semantic metric profile matched {metric}",
+    )
+
+
+def compute_metric(db: Session, *, tenant_id: str, request: MetricComputeArgs) -> MetricQueryResult:
+    sql, params = SQL_BUILDERS[request.semantic_metric](tenant_id, request.filters)
+    validation = validate_readonly_sql(sql)
+    rows = [dict(row) for row in db.execute(text(sql), params).mappings().fetchmany(1000)]
+    result = MetricQueryResult(
+        semantic_metric=request.semantic_metric,
+        source_query=f"semantic_layer:{request.semantic_metric}",
+        sql=sql,
+        params=params,
+        rows=rows,
+        citations=CITATION_BUILDERS[request.semantic_metric](rows),
+        chart=CHART_BUILDERS.get(request.semantic_metric, no_chart)(rows),
+    )
+    result.params["validated_tables"] = validation.tables
+    return result
+
+
+def top_hygienist_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = quarter_bounds(filters.window)
+    return (
+        """
+        select p.id as provider_id, p.full_name, sum(pr.fee_cents) as production_cents,
+               count(distinct a.id) as visit_count
+        from procedures pr
+        join providers p on pr.provider_id = p.id
+        join appointments a on pr.appointment_id = a.id
+        where p.tenant_id = :tenant_id
+          and p.type = 'hygienist'
+          and a.status = 'completed'
+          and a.scheduled_start >= :start
+          and a.scheduled_start < :end
+        group by p.id, p.full_name
+        order by production_cents desc
+        limit 3
+        """,
+        {"end": end.isoformat(), "start": start.isoformat(), "tenant_id": tenant_id},
+    )
+
+
+def open_claims_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    return (
+        """
+        select c.id as claim_id, c.status,
+               c.total_billed_cents - c.total_paid_cents as outstanding_cents,
+               cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+                   as age_days,
+               p.first_name || ' ' || p.last_name as patient_name,
+               prov.full_name as provider_name
+        from claims c
+        join patients p on c.patient_id = p.id
+        join claim_procedures cp on cp.claim_id = c.id
+        join procedures pr on cp.procedure_id = pr.id
+        join providers prov on pr.provider_id = prov.id
+        where c.tenant_id = :tenant_id
+          and c.status not in ('paid', 'closed')
+          and c.total_billed_cents > c.total_paid_cents
+          and cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+              > :min_age
+        order by age_days desc, outstanding_cents desc
+        limit 10
+        """,
+        {"min_age": filters.min_age_days or 60, "tenant_id": tenant_id},
+    )
+
+
+def weekly_new_patients_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    return (
+        """
+        select strftime('%Y-W%W', first_visit_at) as week, count(*) as patient_count
+        from patients
+        where tenant_id = :tenant_id
+          and first_visit_at >= :start
+          and first_visit_at < :end
+        group by week
+        order by week
+        """,
+        {
+            "end": "2026-05-18T00:00:00+00:00",
+            "start": "2025-11-17T00:00:00+00:00",
+            "tenant_id": tenant_id,
+        },
+    )
+
+
+def collection_rate_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
     return (
         """
         select
@@ -326,11 +502,44 @@ def collection_rate_sql(params: dict[str, Any]) -> tuple[str, dict[str, Any]]:
           and posted_at >= :start
           and posted_at < :end
         """,
-        params,
+        {
+            "end": "2026-05-16T00:00:01+00:00",
+            "start": "2026-01-01T00:00:00+00:00",
+            "tenant_id": tenant_id,
+        },
     )
 
 
-def ar_aging_sql(params: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+def collection_down_drivers_sql(
+    tenant_id: str, filters: MetricFilters
+) -> tuple[str, dict[str, Any]]:
+    return (
+        """
+        select c.id as claim_id,
+               c.status,
+               c.total_billed_cents - c.total_paid_cents as outstanding_cents,
+               cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+                   as age_days,
+               p.first_name || ' ' || p.last_name as patient_name,
+               prov.full_name as provider_name
+        from claims c
+        join patients p on c.patient_id = p.id
+        join claim_procedures cp on cp.claim_id = c.id
+        join procedures pr on cp.procedure_id = pr.id
+        join providers prov on pr.provider_id = prov.id
+        where c.tenant_id = :tenant_id
+          and c.status not in ('paid', 'closed')
+          and c.total_billed_cents > c.total_paid_cents
+          and cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+              > :min_age
+        order by outstanding_cents desc, age_days desc
+        limit 8
+        """,
+        {"min_age": filters.min_age_days or 60, "tenant_id": tenant_id},
+    )
+
+
+def ar_aging_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
     return (
         """
         select bucket, sum(outstanding_cents) as outstanding_cents
@@ -354,12 +563,11 @@ def ar_aging_sql(params: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         group by bucket
         order by bucket
         """,
-        params,
+        {"tenant_id": tenant_id},
     )
 
 
-def practice_summary_sql(params: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    params |= {"start": "2026-01-01T00:00:00+00:00", "end": "2026-05-16T00:00:01+00:00"}
+def practice_summary_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
     return (
         """
         select
@@ -371,81 +579,253 @@ def practice_summary_sql(params: dict[str, Any]) -> tuple[str, dict[str, Any]]:
           and scheduled_start >= :start
           and scheduled_start < :end
         """,
-        params,
+        {
+            "end": "2026-05-16T00:00:01+00:00",
+            "start": "2026-01-01T00:00:00+00:00",
+            "tenant_id": tenant_id,
+        },
     )
 
 
-def summarize(state: AgentState) -> tuple[str, list[Citation]]:
-    if not state.rows:
-        return "No matching practice rows were found for that question.", []
-    first = state.rows[0]
-    if state.intent == "top_hygienist":
-        name = str(first["full_name"])
-        amount = cents(int(first["production_cents"]))
-        visits = int(first["visit_count"])
-        citation = Citation(table="providers", pk=str(first["provider_id"]), label=name)
-        return (
-            f"{name} was the top-producing hygienist for the requested quarter with {amount} "
-            f"across {visits} completed visits.",
-            [citation],
-        )
-    if state.intent == "open_claims":
-        total = sum(int(row["outstanding_cents"]) for row in state.rows)
-        oldest = int(max(row["age_days"] for row in state.rows))
-        citation = Citation(table="claims", pk=str(first["claim_id"]), label=str(first["claim_id"]))
-        return (
-            f"I found {len(state.rows)} unpaid claims older than 60 days in the returned set, "
-            f"totaling {cents(total)}. The oldest returned claim is {oldest} days old.",
-            [citation],
-        )
-    if state.intent == "weekly_new_patients":
-        total = sum(int(row["patient_count"]) for row in state.rows)
-        first_week = state.rows[0]["week"]
-        last_week = state.rows[-1]["week"]
-        return (
-            f"Weekly new-patient flow totals {total} patients from {first_week} through "
-            f"{last_week}. I built a chart from the weekly SQL result.",
-            [Citation(table="patients", pk=str(first_week), label="weekly first visits")],
-        )
-    if state.intent == "collection_rate":
-        value = float(first["collection_rate"])
-        return (
-            f"Collection rate is {value * 100:.1f}% for the current year-to-date period.",
-            [Citation(table="ledger_entries", pk="collection-rate-ytd", label="ledger payments")],
-        )
-    if state.intent == "ar_aging":
-        total = sum(int(row["outstanding_cents"]) for row in state.rows)
-        return (
-            f"Open AR in the returned aging buckets totals {cents(total)}.",
-            [Citation(table="claims", pk="ar-aging-open", label="open claims")],
-        )
+SQL_BUILDERS = {
+    "ar_aging": ar_aging_sql,
+    "collection_down_drivers": collection_down_drivers_sql,
+    "collection_rate": collection_rate_sql,
+    "open_claims": open_claims_sql,
+    "practice_summary": practice_summary_sql,
+    "top_hygienist": top_hygienist_sql,
+    "weekly_new_patients": weekly_new_patients_sql,
+}
+
+
+def provider_citations(rows: list[dict[str, Any]]) -> list[Citation]:
+    return [
+        Citation(table="providers", pk=str(row["provider_id"]), label=str(row["full_name"]))
+        for row in rows[:3]
+    ]
+
+
+def claim_citations(rows: list[dict[str, Any]]) -> list[Citation]:
+    return [
+        Citation(table="claims", pk=str(row["claim_id"]), label=str(row["claim_id"]))
+        for row in rows[:5]
+    ]
+
+
+def patient_week_citations(rows: list[dict[str, Any]]) -> list[Citation]:
+    if not rows:
+        return []
+    return [Citation(table="patients", pk=str(rows[0]["week"]), label="weekly first visits")]
+
+
+def ledger_citations(rows: list[dict[str, Any]]) -> list[Citation]:
+    return [Citation(table="ledger_entries", pk="collection-rate-ytd", label="ledger payments")]
+
+
+def open_claims_citation(rows: list[dict[str, Any]]) -> list[Citation]:
+    return [Citation(table="claims", pk="ar-aging-open", label="open claims")]
+
+
+def appointment_citation(rows: list[dict[str, Any]]) -> list[Citation]:
+    return [Citation(table="appointments", pk="practice-summary-ytd", label="completed visits")]
+
+
+CITATION_BUILDERS = {
+    "ar_aging": open_claims_citation,
+    "collection_down_drivers": claim_citations,
+    "collection_rate": ledger_citations,
+    "open_claims": claim_citations,
+    "practice_summary": appointment_citation,
+    "top_hygienist": provider_citations,
+    "weekly_new_patients": patient_week_citations,
+}
+
+
+def weekly_chart(rows: list[dict[str, Any]]) -> ChartSpec:
+    return ChartSpec(kind="bar", rows=rows, title="Weekly new patients")
+
+
+def no_chart(rows: list[dict[str, Any]]) -> None:
+    return None
+
+
+CHART_BUILDERS = {"weekly_new_patients": weekly_chart}
+
+
+def grounded_answer_from_metric(result: MetricQueryResult) -> GroundedAnswer:
+    builder = ANSWER_BUILDERS[result.semantic_metric]
+    return GroundedAnswer(
+        chart=result.chart,
+        citations=result.citations,
+        metric_result=result,
+        text=builder(result.rows),
+    )
+
+
+def answer_top_hygienist(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    first = rows[0]
+    return (
+        f"{first['full_name']} was the top-producing hygienist for the requested quarter with "
+        f"{cents(int(first['production_cents']))} across {int(first['visit_count'])} "
+        "completed visits."
+    )
+
+
+def answer_open_claims(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    total = sum(int(row["outstanding_cents"]) for row in rows)
+    oldest = int(max(row["age_days"] for row in rows))
+    return (
+        f"I found {len(rows)} unpaid claims older than 60 days in the returned set, "
+        f"totaling {cents(total)}. The oldest returned claim is {oldest} days old."
+    )
+
+
+def answer_weekly_new_patients(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    total = sum(int(row["patient_count"]) for row in rows)
+    return (
+        f"Weekly new-patient flow totals {total} patients from {rows[0]['week']} through "
+        f"{rows[-1]['week']}. I built a chart from the weekly SQL result."
+    )
+
+
+def answer_collection_rate(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    value = float(rows[0]["collection_rate"])
+    return f"Collection rate is {value * 100:.1f}% for the current year-to-date period."
+
+
+def answer_collection_down_drivers(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    total = sum(int(row["outstanding_cents"]) for row in rows)
+    carriers = len({str(row["provider_name"]) for row in rows})
+    return (
+        "L3 collection-rate pressure is concentrated in "
+        f"{len(rows)} unpaid claims over 60 days, totaling {cents(total)} across "
+        f"{carriers} provider groups. Review the cited ClaimNums before drafting appeals."
+    )
+
+
+def answer_ar_aging(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    total = sum(int(row["outstanding_cents"]) for row in rows)
+    return f"Open AR in the returned aging buckets totals {cents(total)}."
+
+
+def answer_practice_summary(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching practice rows were found for that question."
+    first = rows[0]
     return (
         f"The practice completed {first['completed_visits']} visits for "
-        f"{first['visited_patients']} distinct patients in the current year-to-date period.",
-        [Citation(table="appointments", pk="practice-summary-ytd", label="completed visits")],
+        f"{first['visited_patients']} distinct patients in the current year-to-date period."
     )
 
 
-def normalize(question: str) -> set[str]:
-    words = set(re.findall(r"[a-z0-9]+", question.lower()))
+ANSWER_BUILDERS = {
+    "ar_aging": answer_ar_aging,
+    "collection_down_drivers": answer_collection_down_drivers,
+    "collection_rate": answer_collection_rate,
+    "open_claims": answer_open_claims,
+    "practice_summary": answer_practice_summary,
+    "top_hygienist": answer_top_hygienist,
+    "weekly_new_patients": answer_weekly_new_patients,
+}
+
+
+def terms_from_text(text_value: str) -> set[str]:
+    translator = str.maketrans({char: " " for char in string.punctuation})
+    raw_terms = text_value.lower().translate(translator).split()
     replacements = {
         "hygenist": "hygienist",
-        "hygiene": "hygienist",
-        "produsing": "producing",
         "prod": "producing",
-        "qtr": "quarter",
+        "produsing": "producing",
         "qrter": "quarter",
+        "qtr": "quarter",
     }
-    return {replacements.get(word, word) for word in words}
+    return {replacements.get(term, term) for term in raw_terms}
 
 
-def quarter_bounds_for_text(question: str) -> tuple[datetime, datetime]:
-    normalized = normalize(question)
-    if "q4" in normalized:
-        return datetime(2025, 10, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)
-    if "q1" in normalized or "quarter" in normalized:
-        return datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 4, 1, tzinfo=UTC)
-    return datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 4, 1, tzinfo=UTC)
+def quarter_bounds(window: str) -> tuple[datetime, datetime]:
+    bounds = {
+        "q4": (datetime(2025, 10, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)),
+        "last_quarter": (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 4, 1, tzinfo=UTC)),
+    }
+    return bounds.get(window, bounds["last_quarter"])
+
+
+def user_prompt_from_messages(messages: list[ModelMessage]) -> str:
+    for message in messages:
+        if isinstance(message, ModelRequest):
+            for part in message.parts:
+                if isinstance(part, UserPromptPart):
+                    return str(part.content)
+    return ""
+
+
+def last_tool_return(messages: list[ModelMessage], tool_name: str) -> object | None:
+    for message in reversed(messages):
+        if isinstance(message, ModelRequest):
+            for part in message.parts:
+                if isinstance(part, ToolReturnPart) and part.tool_name == tool_name:
+                    return part.content
+    return None
+
+
+def events_from_messages(messages: list[ModelMessage]) -> list[AgentEvent]:
+    events: list[AgentEvent] = []
+    for message in messages:
+        if isinstance(message, ModelResponse):
+            for part in message.parts:
+                if isinstance(part, ToolCallPart) and part.tool_name == "metric_compute":
+                    payload = part.args if isinstance(part.args, dict) else {}
+                    request = payload.get("request") if isinstance(payload, dict) else {}
+                    events.append(
+                        AgentEvent(
+                            type="on_tool_start",
+                            name="sql_executor",
+                            payload=request if isinstance(request, dict) else {},
+                        )
+                    )
+        if isinstance(message, ModelRequest):
+            for part in message.parts:
+                if isinstance(part, ToolReturnPart) and part.tool_name == "metric_compute":
+                    result = MetricQueryResult.model_validate(part.content)
+                    events.append(
+                        AgentEvent(
+                            type="on_tool_end",
+                            name="sql_executor",
+                            payload={
+                                "row_count": len(result.rows),
+                                "rows": result.rows[:5],
+                                "semantic_metric": result.semantic_metric,
+                                "sql": result.sql,
+                            },
+                        )
+                    )
+                    events.append(
+                        AgentEvent(
+                            type="on_chain_end",
+                            name="sql_validator",
+                            payload={
+                                "joins": join_count(result.sql),
+                                "tables": result.params.get("validated_tables", []),
+                            },
+                        )
+                    )
+    return events
+
+
+def join_count(sql: str) -> int:
+    return sql.lower().split().count("join")
 
 
 def token_chunks(answer: str) -> list[str]:

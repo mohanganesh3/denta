@@ -1,13 +1,17 @@
 from __future__ import annotations
 
-import asyncio
 import json
-import re
 from datetime import timedelta
 from typing import Annotated, Any
+from uuid import UUID
 
 from denta_agent import run_readonly_agent
-from denta_agent.write_tools import WRITE_TOOL_ACTIONS
+from denta_agent.write_tools import (
+    WRITE_TOOL_ACTIONS,
+    WriteActionProposal,
+    WriteDeps,
+    propose_write_action,
+)
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from langgraph.graph import END, START, StateGraph
@@ -35,9 +39,10 @@ from denta_api.models import (
 )
 from denta_api.rbac import role_allowed
 from denta_api.schemas import AgentMutationRequest, AgentStreamRequest, ApprovalResumeRequest
+from denta_api.settings import Settings, get_settings
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
-ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+ID_STRIP_CHARS = ".,;:()[]{}<>\"'"
 
 
 class ApprovalState(BaseModel):
@@ -59,18 +64,18 @@ def interrupt_for_approval(value: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.post("/stream")
-async def stream_agent(
+def stream_agent(
     payload: AgentStreamRequest,
     user: Annotated[User, Depends(tenant_scoped_user)],
     db: Annotated[Session, Depends(get_db)],
     agent_db: Annotated[Session, Depends(get_agent_read_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> StreamingResponse:
-    result = execute_agent_run(db, agent_db=agent_db, user=user, payload=payload)
+    result = execute_agent_run(db, agent_db=agent_db, user=user, payload=payload, settings=settings)
 
-    async def events():
+    def events():
         for event in result["events"]:
             yield f"data: {json.dumps(serialize_event(event))}\n\n"
-            await asyncio.sleep(0)
 
     return StreamingResponse(events(), media_type="text/event-stream")
 
@@ -80,9 +85,10 @@ def start_mutation(
     payload: AgentMutationRequest,
     user: Annotated[User, Depends(tenant_scoped_user)],
     db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, Any]:
     thread = resolve_thread(db, user=user, thread_id=payload.thread_id)
-    proposal = propose_action(db, user=user, message=payload.message)
+    proposal = propose_action(db, user=user, message=payload.message, settings=settings)
     enforce_action(user, proposal)
     graph_pause = interrupt_for_approval(proposal)
     run = AgentRun(
@@ -190,7 +196,12 @@ def resume_mutation(
 
 
 def execute_agent_run(
-    db: Session, *, agent_db: Session, user: User, payload: AgentStreamRequest
+    db: Session,
+    *,
+    agent_db: Session,
+    payload: AgentStreamRequest,
+    settings: Settings,
+    user: User,
 ) -> dict[str, Any]:
     thread = resolve_thread(db, user=user, thread_id=payload.thread_id)
     run = AgentRun(
@@ -222,6 +233,7 @@ def execute_agent_run(
     result = run_readonly_agent(
         agent_db,
         question=payload.message,
+        sarvam_api_key=agent_sarvam_key(settings),
         tenant_id=user.tenant_id,
         thread_id=thread.id,
         user_id=user.id,
@@ -276,54 +288,29 @@ def serialize_event(event: Any) -> dict[str, Any]:
     return event.model_dump() if hasattr(event, "model_dump") else dict(event)
 
 
-def propose_action(db: Session, *, user: User, message: str) -> dict[str, Any]:
-    lowered = message.lower()
+def agent_sarvam_key(settings: Settings) -> str | None:
+    return settings.sarvam_api_key if settings.agent_live_sarvam else None
+
+
+def propose_action(
+    db: Session, *, user: User, message: str, settings: Settings
+) -> dict[str, Any]:
     resource_id = first_id(message)
     if resource_id is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="id required")
-    if "post" in lowered and "claim" in lowered:
-        claim = tenant_claim(db, user, resource_id)
-        before = claim_snapshot(claim)
-        after = {**before, "status": "submitted"}
-        return approval_payload("post_claim", "claims", "post", claim.id, before, after)
-    if "appeal" in lowered and "claim" in lowered:
-        claim = tenant_claim(db, user, resource_id)
-        before = claim_snapshot(claim)
-        after = {**before, "status": "appealed"}
-        return approval_payload("mark_claim_appealed", "claims", "appeal", claim.id, before, after)
-    if "reschedule" in lowered or "move appointment" in lowered:
-        appointment = tenant_appointment(db, user, resource_id)
-        before = appointment_snapshot(appointment)
-        next_start = appointment.scheduled_start + timedelta(days=7)
-        after = {**before, "scheduled_start": next_start.isoformat()}
-        return approval_payload(
-            "reschedule_appointment",
-            "appointments",
-            "reschedule",
-            appointment.id,
-            before,
-            after,
-        )
-    if "recall" in lowered:
-        recall = tenant_recall(db, user, resource_id)
-        before = recall_snapshot(recall)
-        after = {**before, "status": "scheduled", "assignee_user_id": user.id}
-        return approval_payload("assign_recall", "recall", "assign", recall.id, before, after)
-    if "sms" in lowered or "text" in lowered:
-        patient = tenant_patient(db, user, resource_id)
-        before = {"drafts": 0, "patient_id": patient.id}
-        after = {
-            "body": "Please call the office to confirm your appointment.",
-            "patient_id": patient.id,
-        }
-        return approval_payload(
-            "draft_patient_sms",
-            "communications",
-            "draft",
-            patient.id,
-            before,
-            after,
-        )
+    proposal = propose_write_action(
+        message,
+        deps=WriteDeps(
+            role_names=current_role_names(user),
+            tenant_id=user.tenant_id,
+            user_id=user.id,
+        ),
+        resource_id=resource_id,
+        sarvam_api_key=agent_sarvam_key(settings),
+    )
+    builder = APPROVAL_BUILDERS.get(proposal.action)
+    if builder is not None:
+        return builder(db, user, proposal)
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         detail="unsupported action",
@@ -354,6 +341,76 @@ def approval_payload(
     }
 
 
+def post_claim_approval(
+    db: Session, user: User, proposal: WriteActionProposal
+) -> dict[str, Any]:
+    claim = tenant_claim(db, user, proposal.resource_id)
+    before = claim_snapshot(claim)
+    after = {**before, "status": "submitted"}
+    return approval_payload("post_claim", "claims", "post", claim.id, before, after)
+
+
+def appeal_claim_approval(
+    db: Session, user: User, proposal: WriteActionProposal
+) -> dict[str, Any]:
+    claim = tenant_claim(db, user, proposal.resource_id)
+    before = claim_snapshot(claim)
+    after = {**before, "status": "appealed"}
+    return approval_payload("mark_claim_appealed", "claims", "appeal", claim.id, before, after)
+
+
+def reschedule_appointment_approval(
+    db: Session, user: User, proposal: WriteActionProposal
+) -> dict[str, Any]:
+    appointment = tenant_appointment(db, user, proposal.resource_id)
+    before = appointment_snapshot(appointment)
+    next_start = appointment.scheduled_start + timedelta(days=7)
+    after = {**before, "scheduled_start": next_start.isoformat()}
+    return approval_payload(
+        "reschedule_appointment",
+        "appointments",
+        "reschedule",
+        appointment.id,
+        before,
+        after,
+    )
+
+
+def assign_recall_approval(
+    db: Session, user: User, proposal: WriteActionProposal
+) -> dict[str, Any]:
+    recall = tenant_recall(db, user, proposal.resource_id)
+    before = recall_snapshot(recall)
+    after = {**before, "assignee_user_id": user.id, "status": "scheduled"}
+    return approval_payload("assign_recall", "recall", "assign", recall.id, before, after)
+
+
+def draft_patient_sms_approval(
+    db: Session, user: User, proposal: WriteActionProposal
+) -> dict[str, Any]:
+    patient = tenant_patient(db, user, proposal.resource_id)
+    before = {"drafts": 0, "patient_id": patient.id}
+    body = str(proposal.payload.get("body", "Please call the office to confirm your appointment."))
+    after = {"body": body, "patient_id": patient.id}
+    return approval_payload(
+        "draft_patient_sms",
+        "communications",
+        "draft",
+        patient.id,
+        before,
+        after,
+    )
+
+
+APPROVAL_BUILDERS = {
+    "assign_recall": assign_recall_approval,
+    "draft_patient_sms": draft_patient_sms_approval,
+    "mark_claim_appealed": appeal_claim_approval,
+    "post_claim": post_claim_approval,
+    "reschedule_appointment": reschedule_appointment_approval,
+}
+
+
 def enforce_action(user: User, proposal: dict[str, Any]) -> None:
     allowed = role_allowed(
         current_role_names(user),
@@ -367,58 +424,95 @@ def enforce_action(user: User, proposal: dict[str, Any]) -> None:
 def execute_approved_action(
     db: Session, *, user: User, proposal: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    action = proposal["action"]
-    if action == "post_claim":
-        claim = tenant_claim(db, user, str(proposal["resource_id"]))
-        before = claim_snapshot(claim)
-        claim.status = "submitted"
-        claim.submitted_at = utc_now()
-        return before, claim_snapshot(claim)
-    if action == "mark_claim_appealed":
-        claim = tenant_claim(db, user, str(proposal["resource_id"]))
-        before = claim_snapshot(claim)
-        claim.status = "appealed"
-        return before, claim_snapshot(claim)
-    if action == "reschedule_appointment":
-        appointment = tenant_appointment(db, user, str(proposal["resource_id"]))
-        before = appointment_snapshot(appointment)
-        duration = appointment.scheduled_end - appointment.scheduled_start
-        appointment.scheduled_start = appointment.scheduled_start + timedelta(days=7)
-        appointment.scheduled_end = appointment.scheduled_start + duration
-        return before, appointment_snapshot(appointment)
-    if action == "assign_recall":
-        recall = tenant_recall(db, user, str(proposal["resource_id"]))
-        before = recall_snapshot(recall)
-        recall.status = "scheduled"
-        return before, recall_snapshot(recall) | {"assignee_user_id": user.id}
-    if action == "draft_patient_sms":
-        patient = tenant_patient(db, user, str(proposal["resource_id"]))
-        before = {"patient_id": patient.id}
-        after = dict(proposal["after"])
-        db.add(
-            Document(
-                id=new_id(),
-                tenant_id=user.tenant_id,
-                patient_id=patient.id,
-                kind="sms_draft",
-                title="Patient SMS draft",
-                body=str(after["body"]),
-                embedding=None,
-                created_at=utc_now(),
-                updated_at=utc_now(),
-                deleted_at=None,
-            )
-        )
-        return before, after
+    executor = ACTION_EXECUTORS.get(str(proposal["action"]))
+    if executor is not None:
+        return executor(db, user, proposal)
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         detail="unsupported action",
     )
 
 
+def execute_post_claim(
+    db: Session, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    claim = tenant_claim(db, user, str(proposal["resource_id"]))
+    before = claim_snapshot(claim)
+    claim.status = "submitted"
+    claim.submitted_at = utc_now()
+    return before, claim_snapshot(claim)
+
+
+def execute_claim_appeal(
+    db: Session, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    claim = tenant_claim(db, user, str(proposal["resource_id"]))
+    before = claim_snapshot(claim)
+    claim.status = "appealed"
+    return before, claim_snapshot(claim)
+
+
+def execute_reschedule(
+    db: Session, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    appointment = tenant_appointment(db, user, str(proposal["resource_id"]))
+    before = appointment_snapshot(appointment)
+    duration = appointment.scheduled_end - appointment.scheduled_start
+    appointment.scheduled_start = appointment.scheduled_start + timedelta(days=7)
+    appointment.scheduled_end = appointment.scheduled_start + duration
+    return before, appointment_snapshot(appointment)
+
+
+def execute_assign_recall(
+    db: Session, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    recall = tenant_recall(db, user, str(proposal["resource_id"]))
+    before = recall_snapshot(recall)
+    recall.status = "scheduled"
+    return before, recall_snapshot(recall) | {"assignee_user_id": user.id}
+
+
+def execute_patient_sms(
+    db: Session, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    patient = tenant_patient(db, user, str(proposal["resource_id"]))
+    before = {"patient_id": patient.id}
+    after = dict(proposal["after"])
+    db.add(
+        Document(
+            id=new_id(),
+            tenant_id=user.tenant_id,
+            patient_id=patient.id,
+            kind="sms_draft",
+            title="Patient SMS draft",
+            body=str(after["body"]),
+            embedding=None,
+            created_at=utc_now(),
+            updated_at=utc_now(),
+            deleted_at=None,
+        )
+    )
+    return before, after
+
+
+ACTION_EXECUTORS = {
+    "assign_recall": execute_assign_recall,
+    "draft_patient_sms": execute_patient_sms,
+    "mark_claim_appealed": execute_claim_appeal,
+    "post_claim": execute_post_claim,
+    "reschedule_appointment": execute_reschedule,
+}
+
+
 def first_id(message: str) -> str | None:
-    match = ID_PATTERN.search(message.lower())
-    return match.group(0) if match else None
+    for raw_token in message.split():
+        token = raw_token.strip(ID_STRIP_CHARS)
+        try:
+            return str(UUID(token))
+        except ValueError:
+            continue
+    return None
+
 
 
 def tenant_claim(db: Session, user: User, claim_id: str) -> Claim:

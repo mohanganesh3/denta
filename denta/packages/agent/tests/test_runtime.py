@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from denta_agent import run_readonly_agent
+from denta_agent.write_tools import WriteDeps, propose_write_action
 from denta_api.models import User
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -104,3 +105,31 @@ def test_agent_builds_chart_for_weekly_new_patients(tmp_path: Path) -> None:
     assert result["chart"].kind == "bar"
     assert result["chart"].rows[0]["week"] == "2025-W46"
     assert result["chart"].rows[0]["patient_count"] == 12
+
+
+def test_agent_explains_collection_drop_with_claim_citations(tmp_path: Path) -> None:
+    session_factory, user = context(tmp_path)
+    with session_factory() as db:
+        result = run_readonly_agent(
+            db,
+            question="why is L3 collection rate down?",
+            tenant_id=user.tenant_id,
+            thread_id="collection-down",
+            user_id=user.id,
+        )
+    assert "collection-rate pressure" in result["answer"]
+    claim_citations = [citation for citation in result["retrieved"] if citation.table == "claims"]
+    assert len(claim_citations) >= 2
+    assert any(event.name == "sql_executor" for event in result["events"])
+
+
+def test_write_intent_runs_typed_pydantic_tool_call() -> None:
+    proposal = propose_write_action(
+        "post this insurance claim after review 11111111-1111-1111-1111-111111111111",
+        deps=WriteDeps(tenant_id="tenant-1", user_id="user-1", role_names=["owner"]),
+        resource_id="11111111-1111-1111-1111-111111111111",
+    )
+    assert proposal.action == "post_claim"
+    assert proposal.resource_id == "11111111-1111-1111-1111-111111111111"
+    assert proposal.payload == {"claim_id": "11111111-1111-1111-1111-111111111111"}
+    assert proposal.rationale.startswith("typed tool post_claim")

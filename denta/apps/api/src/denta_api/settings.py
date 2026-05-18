@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./denta.local.db"
     agent_read_database_url: str | None = None
     jwt_secret: str = "local-development-secret-change-before-use"
+    agent_live_sarvam: bool = False
     sarvam_api_key: str | None = None
     sarvam_stt_ws_url: str = "wss://api.sarvam.ai/v1/stt/stream"
     sarvam_tts_ws_url: str = "wss://api.sarvam.ai/v1/tts/stream"

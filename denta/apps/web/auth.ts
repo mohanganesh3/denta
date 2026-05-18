@@ -123,6 +123,7 @@ const nextAuth: NextAuthResult = NextAuth({
   session: {
     strategy: "jwt"
   },
+  secret: process.env.AUTH_SECRET ?? "local-development-auth-secret",
   trustHost: true
 });
 

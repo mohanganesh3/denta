@@ -1,0 +1,17 @@
+{
+  "route": "/chat",
+  "screenshot": "docs/test-evidence/v2-goal-8/chat-citation-open.png",
+  "rubric": {
+    "single_dominant_color": true,
+    "intentional_fonts": true,
+    "visible_focus_and_hover": true,
+    "tabular_numbers": true,
+    "authored_empty_state": true,
+    "icons_are_load_bearing": true,
+    "not_three_card_grid": true,
+    "substantive_heading": true,
+    "grayscale_hierarchy_holds": true,
+    "dentist_trust_signal": true
+  },
+  "notes": "Live browser run logged in as Sara/owner, asked the Marcus collection-drop question, saw sql_executor, five claim citation chips, and opened a claim citation in the data viewer."
+}

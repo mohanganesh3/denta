@@ -1,0 +1,88 @@
+{
+  "answer": "L3 collection-rate pressure is concentrated in 8 unpaid claims over 60 days, totaling $800 across 4 provider groups. Review the cited ClaimNums before drafting appeals.\nclaims:3a748500-596f-5757-8f24-9e25bb6e4659\nclaims:efb47660-dc7a-5bdd-beeb-1afe605b402c\nclaims:8de079ab-d926-5434-acaf-bc10e0358a17\nclaims:78178832-a3ae-5cf0-b4c6-10810e4990e3\nclaims:2cda9a40-8efc-579c-8462-aa3653fe0987",
+  "claimCitations": [
+    "claims:3a748500-596f-5757-8f24-9e25bb6e4659",
+    "claims:efb47660-dc7a-5bdd-beeb-1afe605b402c",
+    "claims:8de079ab-d926-5434-acaf-bc10e0358a17",
+    "claims:78178832-a3ae-5cf0-b4c6-10810e4990e3",
+    "claims:2cda9a40-8efc-579c-8462-aa3653fe0987"
+  ],
+  "citations": [
+    "claims:3a748500-596f-5757-8f24-9e25bb6e4659",
+    "claims:efb47660-dc7a-5bdd-beeb-1afe605b402c",
+    "claims:8de079ab-d926-5434-acaf-bc10e0358a17",
+    "claims:78178832-a3ae-5cf0-b4c6-10810e4990e3",
+    "claims:2cda9a40-8efc-579c-8462-aa3653fe0987"
+  ],
+  "logs": [
+    {
+      "type": "info",
+      "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] rebuilding"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] done in 160ms"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] rebuilding"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] done in 382ms"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] rebuilding"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] done in 95ms"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] rebuilding"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] done in 169ms"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:3000/api/kpis/provider-scorecards?range=ytd net::ERR_ABORTED"
+    },
+    {
+      "type": "requestfailed",
+      "text": "GET http://127.0.0.1:3000/api/kpis/summary?range=ytd net::ERR_ABORTED"
+    },
+    {
+      "type": "info",
+      "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] rebuilding"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] done in 117ms"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] rebuilding"
+    },
+    {
+      "type": "log",
+      "text": "[Fast Refresh] done in 112ms"
+    }
+  ],
+  "toolPayload": "{\n  \"filters\": {\n    \"window\": \"over_60\",\n    \"min_age_days\": 60\n  },\n  \"semantic_metric\": \"collection_down_drivers\"\n}"
+}

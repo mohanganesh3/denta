@@ -56,8 +56,7 @@ export default function ChatClient() {
     setApproval(null);
     setApprovalResult("");
     setSelectedCitation(null);
-    if (needsApproval(question)) {
-      await startApproval(question);
+    if (await tryStartApproval(question)) {
       return;
     }
     setStatus("Running SQL-grounded analysis");
@@ -91,7 +90,7 @@ export default function ChatClient() {
     setStatus("Complete");
   }
 
-  async function startApproval(message: string) {
+  async function tryStartApproval(message: string) {
     setStatus("Preparing approval");
     const response = await fetch("/api/agent/actions/start", {
       body: JSON.stringify({ message }),
@@ -99,13 +98,13 @@ export default function ChatClient() {
       method: "POST"
     });
     if (!response.ok) {
-      setStatus("Approval unavailable");
-      return;
+      return false;
     }
     const body = (await response.json()) as ApprovalState;
     setApproval(body);
     setStatus("Approval required");
     setAnswer("This action is paused until a permitted user reviews the change.");
+    return true;
   }
 
   async function resumeApproval(decision: "approved" | "rejected") {
@@ -228,18 +227,4 @@ export default function ChatClient() {
       </section>
     </main>
   );
-}
-
-function needsApproval(message: string) {
-  const lowered = message.toLowerCase();
-  return [
-    "post claim",
-    "appeal claim",
-    "reschedule",
-    "move appointment",
-    "assign recall",
-    "draft sms",
-    "draft text",
-    "text patient"
-  ].some((phrase) => lowered.includes(phrase));
 }

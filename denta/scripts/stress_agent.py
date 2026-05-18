@@ -371,10 +371,18 @@ def streaming_real(context: EvalContext) -> tuple[str, dict[str, Any]]:
 
 def tool_calling_real(context: EvalContext) -> tuple[str, dict[str, Any]]:
     result = agent_result(context, "What is collection rate year to date?", "tool-calling")
-    payload = event_payload(result, "sql_executor", event_type="on_tool_start")
-    sql = str(payload.get("sql", "")).lower()
-    passed = "ledger_entries" in sql and "collection rate" in str(result["answer"]).lower()
-    return ("pass" if passed else "fail"), {"sql": sql[:180]}
+    start_payload = event_payload(result, "sql_executor", event_type="on_tool_start")
+    end_payload = event_payload(result, "sql_executor", event_type="on_tool_end")
+    sql = str(end_payload.get("sql", "")).lower()
+    passed = (
+        start_payload.get("semantic_metric") == "collection_rate"
+        and "ledger_entries" in sql
+        and "collection rate" in str(result["answer"]).lower()
+    )
+    return (
+        "pass" if passed else "fail",
+        {"semantic_metric": start_payload.get("semantic_metric"), "sql": sql[:180]},
+    )
 
 
 def latency_voice(context: EvalContext) -> tuple[str, dict[str, Any]]:
