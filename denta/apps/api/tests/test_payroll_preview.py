@@ -60,5 +60,7 @@ def test_payroll_preview_uses_honest_fallback_without_gusto_credentials(tmp_path
     assert response.status_code == 200
     body = response.json()
     assert body["configured"] is False
-    assert "I don't have Gusto demo credentials yet - here's what I CAN do" in body["honest_dialog"]
+    assert "I don't have Gusto demo credentials wired up yet - here's what I CAN do" in body[
+        "honest_dialog"
+    ]
     assert body["employees"] == []

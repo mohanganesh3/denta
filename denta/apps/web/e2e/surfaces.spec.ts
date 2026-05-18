@@ -68,7 +68,7 @@ const payrollPayload = {
   configured: false,
   employees: [],
   honest_dialog:
-    "I don't have Gusto demo credentials yet - here's what I CAN do: build the dental payroll preview shape from Open Dental hours, keep payroll posting gated, and export approved totals to a QBO JournalEntry once accounting is connected.",
+    "I don't have Gusto demo credentials wired up yet - here's what I CAN do: build the dental payroll preview shape from Open Dental hours, keep payroll posting gated, and export approved totals to a QBO JournalEntry once accounting is connected.",
   pay_schedules: []
 };
 

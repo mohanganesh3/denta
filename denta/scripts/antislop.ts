@@ -67,6 +67,24 @@ for (const required of ["#fafaf7", "#0b0b0c", "#0e0e11", "#0f6b5c"]) {
   }
 }
 
+const previewAgentFile = "packages/agent/src/denta_agent/preview.py";
+const previewAgent = readFileSync(previewAgentFile, "utf8");
+for (const required of ["I don't have", "here's what I CAN do"]) {
+  if (!previewAgent.includes(required)) {
+    failures.push(`${previewAgentFile} is missing honest-preview phrase: ${required}`);
+  }
+}
+for (const required of ["in our pipeline", "wired up", "not_wired"]) {
+  if (!previewAgent.includes(required)) {
+    failures.push(`${previewAgentFile} is missing preview wiring phrase: ${required}`);
+  }
+}
+for (const phrase of ["We're working on it", "This feature is currently unavailable", "Premium"]) {
+  if (previewAgent.includes(phrase)) {
+    failures.push(`${previewAgentFile} contains banned preview phrase: ${phrase}`);
+  }
+}
+
 if (failures.length > 0) {
   console.error(failures.join("\n"));
   process.exit(1);

@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-05-18T11:57:36.697Z",
+  "console_errors": [],
+  "rubric": {
+    "dominant_color": "yes - dark clinical surface with single teal accent",
+    "typography": "yes - Inter Tight body, Fraunces headings, Geist Mono source rows",
+    "focus_ring": "yes - primary preview action has explicit focus-visible outline",
+    "tabular_numbers": "yes - source/status rows use Geist Mono and tabular numeric styling",
+    "authored_empty_state": "yes - each screen states source wiring and safe next workflow",
+    "icons_load_bearing": "yes - no decorative icons on preview screens",
+    "asymmetric_layout": "yes - main copy, right source panel, lower workflow rail",
+    "substantive_heading": "yes - headings name the real workflow boundary",
+    "grayscale_hierarchy": "yes - border, type size, and pane placement carry hierarchy",
+    "dentist_trust": "yes - unsupported capabilities are stated directly instead of hidden"
+  },
+  "results": [
+    {
+      "url": "/inventory",
+      "name": "inventory",
+      "screen": "InventoryHome",
+      "expected": "I don't have QBO vendor bills wired up yet",
+      "screenshot": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-12/inventory-live.png",
+      "checks": {
+        "widthOk": true,
+        "font": "\"Inter Tight\", \"Inter Tight\", ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+        "titleFont": "Fraunces, Fraunces, ui-serif, Georgia, serif",
+        "mono": true,
+        "hasButton": true,
+        "bodyText": "INVENTORY PREVIEW\n\nSupply reorder work starts from accounting evidence.\n\nI don't have QBO vendor bills wired up yet - here's what I CAN do: show the reorder workflow shape, keep live operatory inventory counts in our pipeline, and draft the supplier reorder workflow once accounting bills are connected.\n\nDraft reorder workflow\nSource not wired up yet\n\nSOURCE STATE\n\nSupplier spend\nNeeds credentials\nQBO sandbox credentials are required before vendor bills are read.\nOperatory counts\nNot wired up yet\nLive operatory counts need a scanner or manual count flow.\nTyped tools\npreview_explain -> preview_draft_workflow\nSource refs\nquickbooks_sandbox:Vendor · quickbooks_sandbox:Bill · docs:inventory-count-flow\nRead QBO vendors and bill history.\nRank suppliers by reorder cadence and spend concentration.\nDraft the reorder list without claiming live chairside counts.\nHold supplier purchase actions for op"
+      }
+    },
+    {
+      "url": "/inbound",
+      "name": "inbound",
+      "screen": "InboundQueue",
+      "expected": "I don't have production telephony wired up yet",
+      "screenshot": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-12/inbound-live.png",
+      "checks": {
+        "widthOk": true,
+        "font": "\"Inter Tight\", \"Inter Tight\", ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+        "titleFont": "Fraunces, Fraunces, ui-serif, Georgia, serif",
+        "mono": true,
+        "hasButton": true,
+        "bodyText": "INBOUND VOICE PREVIEW\n\nInbound calls stay supervised until the phone bridge is connected.\n\nI don't have production telephony wired up yet - here's what I CAN do: answer simulated calls right now with the Sarvam voice pipeline, persist transcripts, and point the Twilio SIP bridge path to docs/inbound-telephony.md.\n\nOpen call rehearsal\nSource not wired up yet\n\nSOURCE STATE\n\nSarvam voice stack\nNeeds credentials\nSarvam key is needed before live speech turns leave the server.\nProduction telephony\nNot wired up yet\nTwilio SIP or a phone-number bridge is not connected.\nTyped tools\npreview_explain -> preview_draft_workflow\nSource refs\nvoice_pipeline:sarvam · docs:inbound-telephony\nStart an in-browser inbound call rehearsal.\nRun Saaras transcription and Bulbul speech through the server voice pipeline.\nPersist transcript rows for the operator to inspect.\nStop before production telephony until the S"
+      }
+    },
+    {
+      "url": "/payroll",
+      "name": "payroll",
+      "screen": "PayrollPreview",
+      "expected": "I don't have Gusto demo credentials wired up yet",
+      "screenshot": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-12/payroll-live.png",
+      "checks": {
+        "widthOk": true,
+        "font": "\"Inter Tight\", \"Inter Tight\", ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+        "titleFont": "Fraunces, Fraunces, ui-serif, Georgia, serif",
+        "mono": true,
+        "hasButton": true,
+        "bodyText": "PAYROLL PREVIEW\n\nPayroll review is built; payroll posting stays gated.\n\nI don't have Gusto demo credentials wired up yet - here's what I CAN do: build the dental payroll preview shape from Open Dental hours, keep payroll posting gated, and export approved totals to a QBO JournalEntry once accounting is connected.\n\nBuild payroll review\nSource not wired up yet\n\nSOURCE STATE\n\nGusto demo reads\nNeeds credentials\nGusto demo credentials are required before employee rows are read.\nPayroll posting\nNot wired up yet\nPayroll posting requires production approval and remains gated.\nTyped tools\npreview_explain -> preview_draft_workflow\nSource refs\ngusto_demo:Employees · gusto_demo:PaySchedules · quickbooks_sandbox:JournalEntry\nRead Gusto demo employees and pay schedules when credentials are present.\nEstimate dental pay inputs from Open Dental hours and collections.\nBuild a payroll review packet without"
+      }
+    }
+  ]
+}

@@ -1,4 +1,10 @@
 from .contracts import AgentRuntimeContract
+from .preview import (
+    PreviewAgentResult,
+    PreviewSourceSettings,
+    build_practice_preview,
+    build_practice_preview_async,
+)
 from .reporting import ReportingProposal, propose_month_close
 from .runtime import AgentEvent, AgentState, ChartSpec, Citation, run_readonly_agent
 from .scheduling import SchedulingProposal, propose_scheduling_booking
@@ -16,9 +22,13 @@ __all__ = [
     "AgentState",
     "ChartSpec",
     "Citation",
+    "PreviewAgentResult",
+    "PreviewSourceSettings",
     "ReportingProposal",
     "SchedulingProposal",
     "VoiceAgentResult",
+    "build_practice_preview",
+    "build_practice_preview_async",
     "hand_back_voice_call",
     "propose_month_close",
     "propose_scheduling_booking",

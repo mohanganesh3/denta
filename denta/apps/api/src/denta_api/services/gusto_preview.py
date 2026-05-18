@@ -5,9 +5,9 @@ from denta_api.settings import Settings
 from gusto_client import GustoClient, GustoError
 
 PAYROLL_PREVIEW_FALLBACK = (
-    "I don't have Gusto demo credentials yet - here's what I CAN do: build the dental payroll "
-    "preview shape from Open Dental hours, keep payroll posting gated, and export approved totals "
-    "to a QBO JournalEntry once accounting is connected."
+    "I don't have Gusto demo credentials wired up yet - here's what I CAN do: build the dental "
+    "payroll preview shape from Open Dental hours, keep payroll posting gated, and export approved "
+    "totals to a QBO JournalEntry once accounting is connected."
 )
 
 PAYROLL_PREVIEW_WITH_DEMO = (
