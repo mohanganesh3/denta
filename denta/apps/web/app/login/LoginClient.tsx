@@ -1,6 +1,5 @@
 "use client";
 
-import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
@@ -14,14 +13,18 @@ export function LoginClient() {
     setError(null);
     setPending(true);
     const form = new FormData(event.currentTarget);
-    const result = await signIn("denta-credentials", {
-      email: String(form.get("email") ?? ""),
-      password: String(form.get("password") ?? ""),
-      redirect: false
+    const response = await fetch("/api/auth/login", {
+      body: JSON.stringify({
+        email: String(form.get("email") ?? ""),
+        password: String(form.get("password") ?? "")
+      }),
+      cache: "no-store",
+      headers: { "content-type": "application/json" },
+      method: "POST"
     });
     setPending(false);
-    if (result?.ok) {
-      router.replace("/dashboard");
+    if (response.ok) {
+      router.replace("/workspace");
       router.refresh();
       return;
     }
@@ -39,18 +42,31 @@ export function LoginClient() {
     >
       <label>
         Email
-        <input autoComplete="email" inputMode="email" name="email" required type="email" />
+        <input
+          autoComplete="email"
+          inputMode="email"
+          name="email"
+          required
+          suppressHydrationWarning
+          type="email"
+        />
       </label>
       <label>
         Password
-        <input autoComplete="current-password" name="password" required type="password" />
+        <input
+          autoComplete="current-password"
+          name="password"
+          required
+          suppressHydrationWarning
+          type="password"
+        />
       </label>
       {error ? (
         <p className="auth-error" role="alert">
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={pending}>
+      <button type="submit" disabled={pending} suppressHydrationWarning>
         {pending ? "Checking access" : "Continue"}
       </button>
     </form>

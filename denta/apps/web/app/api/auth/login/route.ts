@@ -23,7 +23,10 @@ export async function POST(request: Request) {
     return NextResponse.json(body, { status: upstream.status });
   }
   if (isFormPost(request)) {
-    const response = NextResponse.redirect(new URL("/dashboard", request.url), { status: 303 });
+    const response = new NextResponse(null, {
+      headers: { Location: "/workspace" },
+      status: 303
+    });
     response.cookies.set("access_token", body.access_token, {
       httpOnly: true,
       path: "/",

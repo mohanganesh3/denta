@@ -83,7 +83,7 @@ export function PreviewSurface({
   if (state.kind === "error") {
     return (
       <PreviewShell
-        dialog={state.detail}
+        dialog={previewFallbackDialog(feature, state.detail)}
         kicker={kicker}
         screen={screen}
         title={title}
@@ -105,6 +105,19 @@ export function PreviewSurface({
       workflowSteps={state.data.workflow_steps}
     />
   );
+}
+
+function previewFallbackDialog(feature: PreviewFeature, detail: string) {
+  if (/bearer|unauthorized|credentials/i.test(detail)) {
+    if (feature === "inventory") {
+      return "Inventory is in our pipeline. I can show the planned workflow, but I am not reading live operatory counts yet.";
+    }
+    if (feature === "payroll") {
+      return "Payroll write-back needs Gusto production approval. I can generate a dental-aware preview, but I will not post payroll.";
+    }
+    return "Inbound voice is in our pipeline. I can show the simulated workflow, but production telephony is not connected yet.";
+  }
+  return detail;
 }
 
 function PreviewShell({

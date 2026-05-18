@@ -130,6 +130,30 @@
   font-weight: 700;
 }
 
+.currentTimeLabel,
+.currentTimeMarker {
+  align-items: center;
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 34%, var(--line-1));
+  border-right: 1px solid var(--line-1);
+  color: var(--danger);
+  display: flex;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  min-height: 24px;
+  padding: 0 8px;
+}
+
+.currentTimeMarker::before {
+  background: var(--danger);
+  content: "";
+  display: block;
+  height: 2px;
+  margin-right: 8px;
+  width: 100%;
+}
+
 .timeCell,
 .num {
   font-family: var(--font-mono);

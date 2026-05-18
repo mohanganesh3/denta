@@ -6,7 +6,7 @@ export default function ReportsPage() {
     <ProductPageShell
       currentPath="/reports"
       title="Reports"
-      description="Daysheets, month-close packets, P and L reports, AR aging, and QBO posting proposals will stay source-cited and HITL-gated."
+      description="Daysheets, Month-Close packets, P&L reports, AR Aging, and QBO posting proposals stay source-cited and HITL-gated."
     >
       <ReportsClient />
     </ProductPageShell>

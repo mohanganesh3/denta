@@ -1,4 +1,4 @@
-import { Button, EmptyState, LoadingSkeleton, ProductShell } from "@denta/ui";
+import { Button, EmptyState, ProductShell } from "@denta/ui";
 import type { ConnectionStatus, NavItem } from "@denta/ui";
 import type { ReactNode } from "react";
 
@@ -90,7 +90,6 @@ export function ProductPageShell({
             }
           />
         )}
-        <LoadingSkeleton rows={3} />
       </div>
     </ProductShell>
   );

@@ -97,7 +97,7 @@ export default function HomePage() {
         <section className={styles.demoStrip} aria-labelledby="agent-demo-title">
           <div>
             <p className="eyebrow">Agent demo strip</p>
-            <h2 id="agent-demo-title">"Show me last month's P and L"</h2>
+            <h2 id="agent-demo-title">"Show me last month's P&L"</h2>
             <p>
               The answer is a replay of the real agent contract: supervisor plan, typed tools,
               citations, and a grounded summary. No number appears without a source.

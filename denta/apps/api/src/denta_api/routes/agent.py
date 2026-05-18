@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from datetime import datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
@@ -39,6 +40,7 @@ from denta_api.models import (
     Claim,
     Document,
     Patient,
+    Procedure,
     RecallTarget,
     User,
     new_id,
@@ -91,6 +93,8 @@ def stream_agent(
         yield f"data: {json.dumps(thread_event)}\n\n"
         for event in result["events"]:
             yield f"data: {json.dumps(serialize_event(event))}\n\n"
+            if getattr(event, "type", "") == "on_chat_model_stream":
+                time.sleep(0.08)
 
     return StreamingResponse(events(), media_type="text/event-stream")
 
@@ -357,9 +361,7 @@ def agent_sarvam_key(settings: Settings) -> str | None:
     return settings.sarvam_api_key if settings.agent_live_sarvam else None
 
 
-def propose_action(
-    db: Session, *, user: User, message: str, settings: Settings
-) -> dict[str, Any]:
+def propose_action(db: Session, *, user: User, message: str, settings: Settings) -> dict[str, Any]:
     resource_id = first_id(message)
     if resource_id is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="id required")
@@ -406,18 +408,14 @@ def approval_payload(
     }
 
 
-def post_claim_approval(
-    db: Session, user: User, proposal: WriteActionProposal
-) -> dict[str, Any]:
+def post_claim_approval(db: Session, user: User, proposal: WriteActionProposal) -> dict[str, Any]:
     claim = tenant_claim(db, user, proposal.resource_id)
     before = claim_snapshot(claim)
     after = {**before, "status": "submitted"}
     return approval_payload("post_claim", "claims", "post", claim.id, before, after)
 
 
-def appeal_claim_approval(
-    db: Session, user: User, proposal: WriteActionProposal
-) -> dict[str, Any]:
+def appeal_claim_approval(db: Session, user: User, proposal: WriteActionProposal) -> dict[str, Any]:
     claim = tenant_claim(db, user, proposal.resource_id)
     before = claim_snapshot(claim)
     after = {**before, "status": "appealed"}
@@ -596,6 +594,7 @@ def execute_appointment_book(
     )
     before = dict(proposal["before"])
     if existing is not None:
+        ensure_scheduled_procedure(db, user, existing, after)
         return before, appointment_snapshot(existing) | {"idempotent": True}
     appointment = Appointment(
         id=new_id(),
@@ -614,7 +613,37 @@ def execute_appointment_book(
     )
     db.add(appointment)
     db.flush()
+    ensure_scheduled_procedure(db, user, appointment, after)
     return before, appointment_snapshot(appointment) | {"idempotent": False}
+
+
+def ensure_scheduled_procedure(
+    db: Session, user: User, appointment: Appointment, after: dict[str, Any]
+) -> None:
+    existing = db.scalar(
+        select(Procedure).where(
+            Procedure.tenant_id == user.tenant_id,
+            Procedure.appointment_id == appointment.id,
+        )
+    )
+    if existing is not None:
+        return
+    db.add(
+        Procedure(
+            id=new_id(),
+            tenant_id=user.tenant_id,
+            appointment_id=appointment.id,
+            provider_id=appointment.provider_id,
+            cdt_code=str(after.get("cdt_code", "D1110")),
+            tooth=None,
+            surface=None,
+            fee_cents=int(after.get("estimated_value_cents", 34000)),
+            posted_at=appointment.scheduled_start,
+            created_at=utc_now(),
+            updated_at=utc_now(),
+            deleted_at=None,
+        )
+    )
 
 
 def execute_patient_sms(
@@ -741,7 +770,6 @@ def first_id(message: str) -> str | None:
         except ValueError:
             continue
     return None
-
 
 
 def tenant_claim(db: Session, user: User, claim_id: str) -> Claim:

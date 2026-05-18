@@ -148,9 +148,13 @@ export function ClaimsWorkbench() {
 function ScheduleSurface() {
   const [providerFilter, setProviderFilter] = useState("all");
   const [selected, setSelected] = useState<ScheduleAppointment | ScheduleGap | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const schedule = useQuery({
-    queryKey: ["workbench-schedule"],
-    queryFn: () => fetchJson<ScheduleResponse>("/api/workbench/schedule"),
+    queryKey: ["workbench-schedule", selectedDate],
+    queryFn: () =>
+      fetchJson<ScheduleResponse>(
+        `/api/workbench/schedule${selectedDate ? `?date=${selectedDate}` : ""}`
+      ),
     retry: false
   });
   const visibleAppointments = useMemo(
@@ -169,6 +173,8 @@ function ScheduleSurface() {
     <WorkbenchFrame
       context="I can see schedule gaps and appointment context from source rows."
       currentPath="/schedule"
+      selectedResourceId={selected && "patient_name" in selected ? selected.id : null}
+      selectedResourceLabel={selected && "patient_name" in selected ? selected.patient_name : null}
       title="Schedule"
     >
       <Header
@@ -180,9 +186,21 @@ function ScheduleSurface() {
       {schedule.data ? (
         <>
           <section className={styles.toolbar}>
-            <Button intent="secondary" size="sm">Prev</Button>
+            <Button
+              intent="secondary"
+              onClick={() => shiftScheduleDate(schedule.data?.date, -1, setSelectedDate, setSelected)}
+              size="sm"
+            >
+              Prev
+            </Button>
             <strong className={styles.num}>{formatLongDate(schedule.data.date)}</strong>
-            <Button intent="secondary" size="sm">Next</Button>
+            <Button
+              intent="secondary"
+              onClick={() => shiftScheduleDate(schedule.data?.date, 1, setSelectedDate, setSelected)}
+              size="sm"
+            >
+              Next
+            </Button>
             <span className={styles.meta}>View</span>
             <button className={styles.chip} aria-pressed="true" type="button">Day</button>
             <button className={styles.chip} aria-pressed="false" type="button">Week</button>
@@ -214,6 +232,14 @@ function ScheduleSurface() {
               <div className={styles.scheduleHead}>Time</div>
               {visibleOperatories.map((operatory) => (
                 <div className={styles.scheduleHead} key={operatory.id}>{operatory.name}</div>
+              ))}
+            </div>
+            <div className={styles.scheduleRow} aria-label="Current time marker">
+              <div className={styles.currentTimeLabel}>Current time</div>
+              {visibleOperatories.map((operatory) => (
+                <div className={styles.currentTimeMarker} key={operatory.id}>
+                  09:30 marker
+                </div>
               ))}
             </div>
             {timeRows().map((timeLabel) => (
@@ -546,7 +572,7 @@ function ScheduleCell({
   const minute = timeToMinute(timeLabel);
   const appointment = appointments.find((row) => row.operatory_id === operatoryId && minuteInRange(minute, row.starts_at, row.ends_at));
   if (appointment) {
-    if (timeToMinute(formatTime(appointment.starts_at)) !== minute) {
+    if (slotAnchorMinute(appointment.starts_at) !== minute) {
       return <span className={styles.continuation}>continuation</span>;
     }
     return (
@@ -559,7 +585,7 @@ function ScheduleCell({
   }
   const gap = gaps.find((row) => row.operatory_id === operatoryId && minuteInRange(minute, row.starts_at, row.ends_at));
   if (gap) {
-    if (timeToMinute(formatTime(gap.starts_at)) !== minute) {
+    if (slotAnchorMinute(gap.starts_at) !== minute) {
       return <span className={styles.continuation}>available</span>;
     }
     return (
@@ -719,6 +745,18 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+function shiftScheduleDate(
+  currentDate: string | undefined,
+  dayDelta: number,
+  setSelectedDate: (value: string) => void,
+  setSelected: (value: ScheduleAppointment | ScheduleGap | null) => void
+) {
+  const base = new Date(`${currentDate ?? "2026-05-15"}T12:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + dayDelta);
+  setSelected(null);
+  setSelectedDate(base.toISOString().slice(0, 10));
+}
+
 function timeRows() {
   const rows: string[] = [];
   for (let hour = 8; hour <= 16; hour += 1) {
@@ -738,7 +776,13 @@ function timeToMinute(label: string) {
 function minuteInRange(minute: number, startsAt: string, endsAt: string) {
   const start = timeToMinute(formatTime(startsAt));
   const end = timeToMinute(formatTime(endsAt));
-  return minute >= start && minute < end;
+  const slotEnd = minute + 30;
+  return minute < end && slotEnd > start;
+}
+
+function slotAnchorMinute(startsAt: string) {
+  const start = timeToMinute(formatTime(startsAt));
+  return Math.floor(start / 30) * 30;
 }
 
 function formatTime(value: string) {

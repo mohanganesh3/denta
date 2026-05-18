@@ -93,17 +93,50 @@
   padding: 0;
 }
 
+.toolCard {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
 .toolCard details {
   display: grid;
   gap: 8px;
   padding: 12px;
 }
 
+.toolHeader,
 .toolCard summary {
   align-items: center;
   cursor: pointer;
   display: flex;
+  gap: 8px;
   justify-content: space-between;
+}
+
+.toolHeader {
+  cursor: default;
+}
+
+.expandButton {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: rgba(244, 244, 240, 0.76);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  margin-left: auto;
+  min-height: 26px;
+  padding: 0 8px;
+}
+
+.expandButton:hover,
+.expandButton:focus-visible {
+  border-color: var(--accent);
+  color: #f4f4f0;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .toolCard pre,

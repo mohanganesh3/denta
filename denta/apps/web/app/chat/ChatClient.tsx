@@ -135,19 +135,40 @@ export default function ChatClient() {
   }
 
   return (
-    <main className="chat-shell">
-      <section className="chat-workspace">
-        <div className="chat-header">
-          <p className="product-eyebrow">Ask Denta</p>
-          <h1 className="chat-title">Chat with your practice data</h1>
-          <span className="chat-status">{status}</span>
-        </div>
+    <main className="data-room-shell">
+      <aside className="data-room-context" aria-label="Practice context">
+        <a className="workspace-wordmark" href="/workspace">
+          Denta
+        </a>
+        <section>
+          <p className="surface-eyebrow">Practice Data Room</p>
+          <h1>Ask with sources visible.</h1>
+          <p>
+            Questions run through the practice semantic layer. Numeric answers need tool output,
+            citations, and source rows before they are useful to a dentist.
+          </p>
+        </section>
+        <nav>
+          <a href="/workspace">Workspace</a>
+          <a href="/huddle">Huddle</a>
+          <a href="/ops">Ops</a>
+          <a href="/reports">Reports</a>
+        </nav>
+      </aside>
 
-        <div className="chat-grid">
-          <section className="chat-thread" aria-label="Agent thread">
-            <article className="chat-message user-message">{question}</article>
-            <article className="chat-message assistant-message">
-              {answer || "Run a question to see the answer stream."}
+      <section className="data-room-main" aria-label="Agent conversation">
+        <header className="data-room-header">
+          <div>
+            <p className="surface-eyebrow">Ask Denta</p>
+            <h2>Chat with your practice data</h2>
+          </div>
+          <span className="chat-status">{status}</span>
+        </header>
+
+        <section className="data-answer-card">
+          <div className="question-pill">{question}</div>
+          <article className="answer-body">
+            <p>{answer || "Ask about production, collections, claims, recall, payroll preview, or reports. Denta should answer with source-backed evidence, not guesses."}</p>
               {approval ? (
                 <section className="approval-card" aria-label="Approval card">
                   <div className="approval-card-header">
@@ -189,30 +210,8 @@ export default function ChatClient() {
                   ))}
                 </div>
               ) : null}
-            </article>
-          </section>
-
-          <aside className="tool-rail" aria-label="Tool calls">
-            <p className="product-eyebrow">Trace</p>
-            {toolEvents.map((event, index) => (
-              <details className="tool-card" key={`${event.name}-${index}`} open={index === 0}>
-                <summary>
-                  <span>{event.name}</span>
-                  <span>{event.type === "on_tool_end" ? "done" : "running"}</span>
-                </summary>
-                <pre>{JSON.stringify(event.payload, null, 2)}</pre>
-              </details>
-            ))}
-            <div className="data-viewer">
-              <p className="product-eyebrow">Data row</p>
-              {selectedCitation ? (
-                <pre>{JSON.stringify(selectedCitation, null, 2)}</pre>
-              ) : (
-                <p>Select a citation to inspect the source row.</p>
-              )}
-            </div>
-          </aside>
-        </div>
+          </article>
+        </section>
 
         <form className="chat-form" onSubmit={submit}>
           <label htmlFor="agent-question">Question</label>
@@ -225,6 +224,34 @@ export default function ChatClient() {
           <button type="submit">Ask</button>
         </form>
       </section>
+
+      <aside className="data-room-trace" aria-label="Source and tool trace">
+        <section>
+          <p className="surface-eyebrow">Tool Calls</p>
+          {toolEvents.length === 0 ? (
+            <p>No tool call in this thread yet.</p>
+          ) : (
+            toolEvents.map((event, index) => (
+              <details className="tool-card" key={`${event.name}-${index}`} open={index === 0}>
+                <summary>
+                  <span>{event.name}</span>
+                  <span>{event.type === "on_tool_end" ? "done" : "running"}</span>
+                </summary>
+                <pre>{JSON.stringify(event.payload, null, 2)}</pre>
+              </details>
+            ))
+          )}
+        </section>
+
+        <section className="data-viewer">
+          <p className="surface-eyebrow">Cited Row</p>
+          {selectedCitation ? (
+            <pre>{JSON.stringify(selectedCitation, null, 2)}</pre>
+          ) : (
+            <p>Select a citation to inspect the source row.</p>
+          )}
+        </section>
+      </aside>
     </main>
   );
 }

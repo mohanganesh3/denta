@@ -161,7 +161,7 @@ export default function ReportsClient() {
   return (
     <section className={styles.surface} data-screen="DaysheetReview">
       <div className={styles.tabs} aria-label="Report types">
-        {["Daysheet", "Month close", "P and L", "AR aging", "Provider scorecards"].map((item) => (
+        {["Daysheet", "Month-Close", "P&L", "AR Aging", "Provider Scorecards"].map((item) => (
           <button className={styles.tab} key={item} type="button">
             {item}
           </button>

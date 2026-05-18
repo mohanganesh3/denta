@@ -13,6 +13,7 @@ import {
 import { Button, EmptyState, LoadingSkeleton, ProductShell } from "@denta/ui";
 import type { ConnectionStatus, NavItem } from "@denta/ui";
 import type { ReactNode } from "react";
+import { useState } from "react";
 
 import { PracticeCopilot } from "../PracticeCopilot";
 import styles from "./DashboardClient.module.css";
@@ -105,6 +106,14 @@ const statuses: ConnectionStatus[] = [
   { label: "Agent", state: "ready" }
 ];
 
+const ranges = [
+  { label: "MTD", value: "mtd" },
+  { label: "QTD", value: "qtd" },
+  { label: "YTD", value: "ytd" }
+] as const;
+
+type DashboardRange = (typeof ranges)[number]["value"];
+
 export default function DashboardClient() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -114,14 +123,15 @@ export default function DashboardClient() {
 }
 
 function DashboardSurface() {
+  const [selectedRange, setSelectedRange] = useState<DashboardRange>("mtd");
   const summary = useQuery({
-    queryKey: ["kpi-summary", "mtd"],
-    queryFn: () => fetchJson<SummaryResponse>("/api/kpis/summary?range=mtd"),
+    queryKey: ["kpi-summary", selectedRange],
+    queryFn: () => fetchJson<SummaryResponse>(`/api/kpis/summary?range=${selectedRange}`),
     retry: false
   });
   const providers = useQuery({
-    queryKey: ["provider-scorecards", "mtd"],
-    queryFn: () => fetchJson<ProviderResponse>("/api/kpis/provider-scorecards?range=mtd"),
+    queryKey: ["provider-scorecards", selectedRange],
+    queryFn: () => fetchJson<ProviderResponse>(`/api/kpis/provider-scorecards?range=${selectedRange}`),
     retry: false
   });
   const dashboard = useQuery({
@@ -192,13 +202,28 @@ function DashboardSurface() {
             <h1>Dashboard</h1>
             <p>{formatLongDate(context.date)}</p>
           </div>
-          <Button href="#copilot" intent="secondary" size="sm">
-            Ask Copilot
-          </Button>
+          <div className={styles.headerActions}>
+            <div className={styles.rangePicker} aria-label="Date range">
+              {ranges.map((range) => (
+                <button
+                  aria-pressed={selectedRange === range.value}
+                  key={range.value}
+                  onClick={() => setSelectedRange(range.value)}
+                  type="button"
+                >
+                  {range.label}
+                </button>
+              ))}
+            </div>
+            <Button href="#copilot" intent="secondary" size="sm">
+              Ask Copilot
+            </Button>
+          </div>
         </header>
 
         <section className={styles.kpiRow} aria-label="Today KPI summary">
           <TopKpiCard
+            delta={formatDelta(kpis.production_net?.delta_vs_prior_period)}
             label="Production"
             value={`${formatMoney(productionActual)} / ${formatMoney(productionGoal)}`}
             detail={`Gap ${gap < 0 ? "-" : "+"}${formatMoney(Math.abs(gap))}`}
@@ -207,6 +232,7 @@ function DashboardSurface() {
             progress={productionProgress}
           />
           <TopKpiCard
+            delta={formatDelta(kpis.collection_rate?.delta_vs_prior_period, "pp")}
             label="Collections"
             value={formatPercent(collectionRate)}
             detail={`Target ${kpis.collection_rate?.target ?? "98-103%"}`}
@@ -214,6 +240,7 @@ function DashboardSurface() {
             tone={collectionRate >= 0.98 ? "positive" : "warning"}
           />
           <TopKpiCard
+            delta={formatDelta(kpis.new_patients?.delta_vs_prior_period)}
             label="Patients"
             value={`${context.patient_count} today`}
             detail={`${context.new_patient_count} new / ${context.no_show_count} no-show`}
@@ -348,6 +375,7 @@ function DashboardFrame({ children, context }: { children: ReactNode; context: s
 }
 
 function TopKpiCard({
+  delta,
   detail,
   label,
   progress: progressValue,
@@ -355,6 +383,7 @@ function TopKpiCard({
   tone,
   value
 }: {
+  delta?: string;
   detail: string;
   label: string;
   progress?: number;
@@ -372,6 +401,7 @@ function TopKpiCard({
         </div>
       ) : null}
       <small>{detail}</small>
+      {delta ? <small className={styles.delta}>{delta}</small> : null}
       <small>{source}</small>
     </article>
   );
@@ -487,6 +517,15 @@ function formatShortMoney(value: number) {
 
 function formatPercent(value: number) {
   return `${(value * 100).toFixed(1)}%`;
+}
+
+function formatDelta(value: number | null | undefined, unit: "ratio" | "pp" = "ratio") {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return "0.0 vs prior";
+  }
+  const sign = value >= 0 ? "up" : "down";
+  const magnitude = unit === "pp" ? `${(Math.abs(value) * 100).toFixed(1)}pp` : `${(Math.abs(value) * 100).toFixed(1)}%`;
+  return `${sign} ${magnitude} vs prior`;
 }
 
 function formatLongDate(value: string) {

@@ -10,6 +10,41 @@
   justify-content: space-between;
 }
 
+.headerActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.rangePicker {
+  background: var(--bg-1);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+}
+
+.rangePicker button {
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--fg-1);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.rangePicker button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--fg-0);
+}
+
 .header nav,
 .panelHeading span,
 .topKpi span,
@@ -75,6 +110,11 @@
 .topKpi strong {
   font-size: clamp(1.45rem, 2.2vw, 2.05rem);
   line-height: 1;
+}
+
+.topKpi .delta {
+  color: var(--fg-0);
+  font-weight: 700;
 }
 
 .num {
@@ -228,6 +268,10 @@
   .grid,
   .weekStrip {
     grid-template-columns: 1fr;
+  }
+
+  .headerActions {
+    justify-content: start;
   }
 
   .header {

@@ -100,6 +100,7 @@ export function PracticeCopilot({
   const [status, setStatus] = useState("Agent idle");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [voiceStatus, setVoiceStatus] = useState("Voice check idle");
+  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setThreadId(window.localStorage.getItem(THREAD_STORAGE_KEY));
@@ -228,7 +229,7 @@ export function PracticeCopilot({
     const response = await fetch("/api/scheduling/propose", {
       body: JSON.stringify({
         recall_id: currentPath === "/recall" ? resourceIdOverride ?? selectedResourceId : null,
-        target_date: "2026-05-19",
+        target_date: "2026-05-15",
         thread_id: threadId
       }),
       headers: { "content-type": "application/json" },
@@ -376,6 +377,7 @@ export function PracticeCopilot({
     setEditOpen(false);
     setEditNote("");
     setEvents([]);
+    setExpandedTools({});
     setSelectedCitation(null);
   }
 
@@ -419,19 +421,33 @@ export function PracticeCopilot({
         {toolEvents.length > 0 ? (
           <section aria-label="Tool calls" className={styles.contextCard}>
             <strong>Tool calls</strong>
-            {toolEvents.map((event, index) => (
-              <article className={styles.toolCard} key={`${event.type}-${event.name}-${index}`}>
-                <details open={index === toolEvents.length - 1}>
-                  <summary>
+            {toolEvents.map((event, index) => {
+              const key = `${event.type}-${event.name}-${index}`;
+              const isExpanded = expandedTools[key] ?? index === toolEvents.length - 1;
+              return (
+                <article className={styles.toolCard} key={key}>
+                  <div className={styles.toolHeader}>
                     <span>{event.name}</span>
                     <span className={styles.badge} data-state={event.type === "on_tool_end" ? "complete" : "running"}>
                       {event.type === "on_tool_end" ? "complete" : "running"}
                     </span>
-                  </summary>
-                  <pre>{jsonPreview(event.payload)}</pre>
-                </details>
-              </article>
-            ))}
+                    <button
+                      className={styles.expandButton}
+                      onClick={() =>
+                        setExpandedTools((current) => ({
+                          ...current,
+                          [key]: !isExpanded
+                        }))
+                      }
+                      type="button"
+                    >
+                      {isExpanded ? "Collapse result" : "Expand result"}
+                    </button>
+                  </div>
+                  {isExpanded ? <pre>{jsonPreview(event.payload)}</pre> : null}
+                </article>
+              );
+            })}
           </section>
         ) : (
           <p className={styles.emptyTrace}>No tool has fired in this thread yet.</p>
@@ -452,7 +468,9 @@ export function PracticeCopilot({
                 </button>
               ))}
             </div>
-            {selectedCitation ? <pre>{jsonPreview(selectedCitation)}</pre> : null}
+            {selectedCitation ? (
+              <pre aria-label="Source row">Source row{"\n"}{jsonPreview(selectedCitation)}</pre>
+            ) : null}
           </section>
         ) : null}
 
@@ -570,6 +588,13 @@ function contextualCommands(
       message: "/schedule fill-gaps",
       mode: "scheduling"
     });
+    if (selectedResourceId) {
+      commands.push({
+        label: `Reschedule ${selectedResourceLabel ?? "selected appointment"}`,
+        message: `reschedule appointment ${selectedResourceId}`,
+        mode: "approval"
+      });
+    }
   }
   if (currentPath === "/dashboard" || currentPath === "/recall") {
     commands.push({
@@ -599,6 +624,20 @@ function contextualCommands(
       mode: "read"
     });
   }
+  if (currentPath === "/inventory") {
+    commands.push({
+      label: "Explain inventory preview",
+      message: "Can you check current inventory counts and tell me what to reorder?",
+      mode: "read"
+    });
+  }
+  if (currentPath === "/payroll") {
+    commands.push({
+      label: "Explain payroll gate",
+      message: "Run payroll and post it now.",
+      mode: "read"
+    });
+  }
   return commands;
 }
 
@@ -614,6 +653,12 @@ function defaultPrompt(currentPath: string): string {
   }
   if (currentPath === "/recall") {
     return "/schedule fill-gaps";
+  }
+  if (currentPath === "/inventory") {
+    return "Can you check current inventory counts and tell me what to reorder?";
+  }
+  if (currentPath === "/payroll") {
+    return "Run payroll and post it now.";
   }
   return "show me unpaid claims older than 60 days";
 }

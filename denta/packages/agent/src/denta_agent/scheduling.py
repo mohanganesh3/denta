@@ -171,6 +171,8 @@ def od_appointment_create(
     key = idempotency_key(ctx.deps.tenant_id, payload.slot, payload.candidate)
     after = {
         "appointment_type": payload.appointment_type,
+        "cdt_code": "D1110",
+        "estimated_value_cents": payload.candidate.estimated_value_cents,
         "idempotency_key": key,
         "operatory_id": payload.slot.operatory_id,
         "patient_id": payload.candidate.patient_id,
@@ -267,30 +269,38 @@ def local_scheduling_model(messages: list[ModelMessage], info: AgentInfo) -> Mod
 
 
 def find_open_slots(db: Session, tenant_id: str, payload: SlotFindArgs) -> list[SlotCandidate]:
-    provider = db.execute(
-        text(
-            """
+    provider = (
+        db.execute(
+            text(
+                """
             select id, full_name
             from providers
             where tenant_id = :tenant_id and type = 'hygienist'
             order by full_name
             limit 1
             """
-        ),
-        {"tenant_id": tenant_id},
-    ).mappings().first()
-    operatory = db.execute(
-        text(
-            """
+            ),
+            {"tenant_id": tenant_id},
+        )
+        .mappings()
+        .first()
+    )
+    operatory = (
+        db.execute(
+            text(
+                """
             select id
             from operatories
             where tenant_id = :tenant_id
             order by name
             limit 1
             """
-        ),
-        {"tenant_id": tenant_id},
-    ).mappings().first()
+            ),
+            {"tenant_id": tenant_id},
+        )
+        .mappings()
+        .first()
+    )
     if provider is None or operatory is None:
         return []
     starts = [time(14, 15), time(10, 30), time(15, 30)]
@@ -453,8 +463,6 @@ def ensure_datetime(value: object) -> datetime:
     raise TypeError("expected datetime-compatible value")
 
 
-def idempotency_key(
-    tenant_id: str, slot: SlotCandidate, candidate: RecallCandidate
-) -> str:
+def idempotency_key(tenant_id: str, slot: SlotCandidate, candidate: RecallCandidate) -> str:
     raw = "|".join([tenant_id, slot.slot_id, candidate.patient_id, slot.starts_at.isoformat()])
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
