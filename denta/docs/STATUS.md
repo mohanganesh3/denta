@@ -599,3 +599,22 @@ UX REBUILD GOAL 5 - Copilot Panel : DONE @ f8a4634
 - notes: Replaced static shell Copilot placeholders with the persistent right-side agent panel, SSE thread persistence, streamed token handling, tool cards, citation chips that highlight claim rows, HITL approval cards, resume-to-audit flow, voice permission check, page-aware commands, and claim workbench refetch after approval. Live browser proof posted one denied claim through HITL and verified the audit row plus current claim status.
 
 STATUS: UX REBUILD GOAL 6 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 6 - Recall + Scheduling Agent : DONE @ a553eec
+- code: apps/web/app/recall/; apps/web/app/api/workbench/recall/route.ts; apps/web/app/PracticeCopilot.tsx; apps/web/app/ProductPageShell.tsx; apps/api/src/denta_api/routes/workbench.py; apps/api/src/denta_api/routes/scheduling.py; apps/api/src/denta_api/schemas.py; packages/agent/src/denta_agent/scheduling.py
+- tests: apps/web/e2e/recall-scheduling.spec.ts; apps/api/tests/test_scheduling.py; live Playwright recall workflow; SQLite audit proof for appointment_book idempotency
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_scheduling.py tests/test_agent.py tests/test_kpis.py 12 passed
+- pnpm e2e: targeted recall-scheduling 1 passed; full suite remains blocked by unrepaired reports, voice, inventory, payroll, and stale dashboard/chat specs noted in Goal 5
+- pnpm --filter @denta/web build: green, 54 routes generated
+- pnpm --filter @denta/ui lint: green
+- pnpm --filter @denta/web lint: green
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-6/recall-scheduling-hitl.png; docs/test-evidence/goal-6/live-recall-scheduling-approved.png; docs/test-evidence/goal-6/live-recall-mobile.png
+- notes: Added a source-backed Recall Workbench, scoring factors from recall due date, treatment plan value, insurance, last visit, and recall update timestamps. The Copilot now runs the typed SchedulingAgent proposal path, passes a selected recall ID into `od_recall_score_batch`, renders the appointment_book HITL card, resumes approval, writes the appointment once, and preserves idempotent replays.
+
+STATUS: UX REBUILD GOAL 7 IN PROGRESS
