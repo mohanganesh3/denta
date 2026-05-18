@@ -44,6 +44,7 @@ from denta_api.models import (
     new_id,
     utc_now,
 )
+from denta_api.observability import emit_agent_event
 from denta_api.rbac import role_allowed
 from denta_api.schemas import AgentMutationRequest, AgentStreamRequest, ApprovalResumeRequest
 from denta_api.services.qbo import QuickBooksJournalEntryPoster
@@ -112,6 +113,14 @@ def start_mutation(
     )
     db.add(run)
     db.flush()
+    emit_agent_event(
+        "mutation_interrupted",
+        action=proposal["action"],
+        run_id=run.id,
+        tenant_id=user.tenant_id,
+        thread_id=thread.id,
+        user_id=user.id,
+    )
     pending = AgentInterrupt(
         id=new_id(),
         tenant_id=user.tenant_id,
@@ -181,6 +190,14 @@ def resume_mutation(
         run.status = "completed"
         run.completed_at = utc_now()
         db.commit()
+        emit_agent_event(
+            "mutation_resumed",
+            decision="rejected",
+            run_id=run.id,
+            tenant_id=user.tenant_id,
+            thread_id=run.thread_id,
+            user_id=user.id,
+        )
         return {"command": str(resume_command), "status": "rejected"}
     before, after = execute_approved_action(db, user=user, proposal=proposal, settings=settings)
     db.add(
@@ -188,11 +205,18 @@ def resume_mutation(
             id=new_id(),
             tenant_id=user.tenant_id,
             actor_user_id=user.id,
+            agent_run_id=run.id,
             action=str(proposal["action"]),
+            external_request_id=str(proposal.get("idempotency_key") or pending.id),
+            external_response_id=str(after.get("appointment_id") or after.get("status")),
             resource_type=str(proposal["resource"]),
             resource_id=str(proposal["resource_id"]),
             before=before,
             after=after,
+            hitl_token_hash=pending.id,
+            source_system=str(proposal["resource"]),
+            status="approved",
+            tool_call_id=str(proposal.get("idempotency_key") or pending.id),
             created_at=utc_now(),
         )
     )
@@ -201,6 +225,15 @@ def resume_mutation(
     run.status = "completed"
     run.completed_at = utc_now()
     db.commit()
+    emit_agent_event(
+        "mutation_resumed",
+        action=proposal["action"],
+        decision="approved",
+        run_id=run.id,
+        tenant_id=user.tenant_id,
+        thread_id=run.thread_id,
+        user_id=user.id,
+    )
     return {"after": after, "before": before, "command": str(resume_command), "status": "approved"}
 
 
@@ -239,6 +272,13 @@ def execute_agent_run(
         )
     )
     db.flush()
+    emit_agent_event(
+        "run_started",
+        run_id=run.id,
+        tenant_id=user.tenant_id,
+        thread_id=thread.id,
+        user_id=user.id,
+    )
     result = run_readonly_agent(
         agent_db,
         question=payload.message,
@@ -264,6 +304,15 @@ def execute_agent_run(
     run.status = "completed"
     run.completed_at = utc_now()
     db.commit()
+    emit_agent_event(
+        "run_completed",
+        citation_count=len(citations),
+        event_count=len(result["events"]),
+        run_id=run.id,
+        tenant_id=user.tenant_id,
+        thread_id=thread.id,
+        user_id=user.id,
+    )
     return result
 
 

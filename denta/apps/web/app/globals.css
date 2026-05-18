@@ -1346,6 +1346,10 @@ h1 {
   padding: clamp(28px, 5vw, 56px);
 }
 
+.preview-copy .product-eyebrow {
+  color: rgba(244, 244, 240, 0.62);
+}
+
 .preview-title {
   font-family: var(--denta-font-display), Fraunces, ui-serif, Georgia, serif;
   font-size: 4.75rem;

@@ -55,6 +55,7 @@ REQUIRED_THRESHOLDS: dict[str, int | str] = {
     "tool_calling_real": "pass",
     "latency_voice": "pass",
     "thinking_probe": 18,
+    "semantic_50": 50,
 }
 
 
@@ -88,6 +89,13 @@ def main() -> int:
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "eval-results.json").write_text(
         json.dumps([asdict(result) for result in results], indent=2),
+        encoding="utf-8",
+    )
+    v2_evidence = Path("docs/test-evidence/v2-goal-13")
+    v2_evidence.mkdir(parents=True, exist_ok=True)
+    semantic_result = next(result for result in results if result.name == "semantic_50")
+    (v2_evidence / "semantic-eval-50.json").write_text(
+        json.dumps(asdict(semantic_result), indent=2),
         encoding="utf-8",
     )
     if failed:
@@ -142,6 +150,7 @@ def run_suites(context: EvalContext) -> list[SuiteResult]:
         "tool_calling_real": tool_calling_real,
         "latency_voice": latency_voice,
         "thinking_probe": thinking_probe,
+        "semantic_50": semantic_50,
     }
     results = []
     for name, threshold in REQUIRED_THRESHOLDS.items():
@@ -413,6 +422,76 @@ def thinking_probe(context: EvalContext) -> tuple[int, dict[str, Any]]:
         if comparable_numeric_answer(left_result["answer"], right_result["answer"]):
             score += 1
     return score, {"pairs": len(pairs)}
+
+
+def semantic_50(context: EvalContext) -> tuple[int, dict[str, Any]]:
+    cases = [
+        "Show me my top-producing hygienist last quarter",
+        "Which hygienist made me the most money last quarter?",
+        "Top grossing hygienist by production last quarter",
+        "Show hygiene provider production leader last quarter",
+        "Who led hygiene net production last quarter?",
+        "Which claims older than 60 days are unpaid?",
+        "Show open insurance claims past sixty days",
+        "List unpaid claims beyond sixty days",
+        "Which carrier claims have aged over 60 days?",
+        "Show stale claim dollars past sixty days",
+        "Plot weekly new patients for last 6 months",
+        "Show weekly first-visit patient trend",
+        "Chart new patient starts by week",
+        "Trend new patients over six months",
+        "Show first-visit volume by week",
+        "What is collection rate year to date?",
+        "Show collections divided by net production this year",
+        "How are collections running this year?",
+        "Give me the current collection percentage",
+        "Show YTD collection performance",
+        "Give me AR aging",
+        "Show open AR aging buckets",
+        "How much AR sits in each age bucket?",
+        "Break down receivables by age",
+        "Show aged receivables status",
+        "Summarize the practice this year",
+        "Give me completed visits and patient volume",
+        "How many patients came in this year?",
+        "Show YTD practice volume",
+        "Summarize production and visits",
+        "Why is L3 collection rate down?",
+        "Explain the collection drop at location L3",
+        "What is driving lower collections at L3?",
+        "Show unpaid claim drivers for L3",
+        "Find the claims behind L3 collection decline",
+        "Show me top produsing hygenist last qrter",
+        "Which clams oldr than sixty days are unpayed?",
+        "New patient weakly chart please",
+        "Collecton percentage this year",
+        "AR aging summry",
+        "Show claims for Dr. Patel older than sixty days",
+        "Show weekly new patients for the prior six months",
+        "Which hygienist topped production in Q4?",
+        "Give me collection performance for this year",
+        "What are the unpaid carrier claim drivers?",
+        "Show practice summary for the year",
+        "How many completed visits year to date?",
+        "Show receivables bucketed by age",
+        "Which provider produced most hygiene dollars?",
+        "Plot patient starts weekly",
+    ]
+    score = 0
+    metrics: dict[str, int] = {}
+    for index, prompt in enumerate(cases):
+        result = agent_result(context, prompt, f"semantic-50-{index}")
+        metric = str(event_payload(result, "router").get("intent", "unknown"))
+        metrics[metric] = metrics.get(metric, 0) + 1
+        validation = event_payload(result, "sql_validator")
+        if (
+            has_sql_execution(result)
+            and result["answer"]
+            and result["retrieved"]
+            and bool(validation.get("tables"))
+        ):
+            score += 1
+    return score, {"cases": len(cases), "metrics": metrics}
 
 
 def agent_result(context: EvalContext, prompt: str, thread_id: str) -> dict[str, Any]:

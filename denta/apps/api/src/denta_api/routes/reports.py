@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from denta_api.database import get_db
 from denta_api.deps import tenant_scoped_user
 from denta_api.models import AgentInterrupt, AgentRun, User, new_id, utc_now
+from denta_api.observability import emit_agent_event
 from denta_api.routes.agent import enforce_action, interrupt_for_approval, resolve_thread
 from denta_api.settings import Settings, get_settings
 
@@ -80,6 +81,14 @@ def propose_month_close_posting(
     )
     db.add(pending)
     db.commit()
+    emit_agent_event(
+        "mutation_interrupted",
+        action=approval["action"],
+        run_id=run.id,
+        tenant_id=user.tenant_id,
+        thread_id=thread.id,
+        user_id=user.id,
+    )
     return {
         "approval": approval,
         "interrupt_id": pending.id,

@@ -1,0 +1,18 @@
+{
+  "name": "semantic_50",
+  "score": 50,
+  "threshold": 50,
+  "passed": true,
+  "details": {
+    "cases": 50,
+    "metrics": {
+      "top_hygienist": 10,
+      "open_claims": 11,
+      "weekly_new_patients": 8,
+      "collection_rate": 7,
+      "ar_aging": 5,
+      "collection_down_drivers": 3,
+      "practice_summary": 6
+    }
+  }
+}

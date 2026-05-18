@@ -33,6 +33,7 @@ from denta_api.models import (
     new_id,
     utc_now,
 )
+from denta_api.observability import emit_agent_event
 from denta_api.routes.agent import enforce_action, interrupt_for_approval, resolve_thread
 from denta_api.settings import Settings, get_settings
 
@@ -159,11 +160,18 @@ def outbound_takeover(
             id=new_id(),
             tenant_id=user.tenant_id,
             actor_user_id=user.id,
+            agent_run_id=None,
             action="call_takeover",
+            external_request_id=call.id,
+            external_response_id="takeover",
             resource_type="voice_call",
             resource_id=call.id,
             before={"status": "live"},
             after={"reason": "insurance_complexity", "status": "takeover"},
+            hitl_token_hash=None,
+            source_system="voice",
+            status="approved",
+            tool_call_id=f"call_takeover:{call.id}",
             created_at=utc_now(),
         )
     )
@@ -254,6 +262,14 @@ def outbound_handback(
     )
     append_transcripts(db, user.tenant_id, call.id, result)
     db.commit()
+    emit_agent_event(
+        "mutation_interrupted",
+        action=approval["action"],
+        run_id=run.id,
+        tenant_id=user.tenant_id,
+        thread_id=thread.id,
+        user_id=user.id,
+    )
     return voice_response(call, result, approval=approval, interrupt_id=pending.id, run_id=run.id)
 
 

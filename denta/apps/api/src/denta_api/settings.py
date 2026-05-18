@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     gusto_company_uuid: str | None = None
     gusto_access_token: str | None = None
     gusto_api_version: str = "2025-06-15"
+    logfire_token: str | None = None
+    observability_environment: str = "local"
+    observability_enabled: bool = True
     access_token_minutes: int = 15
     refresh_token_days: int = 14
 

@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12,<3.15"
 dependencies = [
   "faker>=26,<27",
+  "imageio-ffmpeg>=0.6,<1",
 ]
 
 [dependency-groups]

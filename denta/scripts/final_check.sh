@@ -14,3 +14,5 @@ pnpm scan:secrets
 pnpm build
 scripts/deploy.sh --dry-run
 make demo
+uv run python scripts/probe_demo.py dist/demo.mp4
+uv run python scripts/validate_audit_schema.py

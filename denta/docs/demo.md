@@ -1,4 +1,4 @@
-# 90-Second Demo Script
+# 3-Minute Demo Film Script
 
 Run the script with:
 
@@ -7,28 +7,27 @@ make demo
 ```
 
 `make demo` creates a fresh seed in a temporary database, signs in as the seeded owner, runs five
-agent questions, pauses and approves one claim-posting action, then exercises the voice transcript
-path with the same agent thread contract. Evidence lands in `docs/test-evidence/goal-12/demo-run.json`.
+agent questions, approves one scheduling proposal, pauses and approves one claim-posting action,
+checks the reporting HITL gate, then exercises the voice transcript path with the same agent thread
+contract. It also renders `dist/demo.mp4` at 3:00 +/- 5s from browser evidence frames. Evidence
+lands in `docs/test-evidence/v2-goal-13/demo-run.json`.
 
 ## Talk Track
 
-**0:00-0:10** Open `/` and say: "Denta pulls accounting, payroll, and clinical operations into one
-practice command center."
+**0:00-0:30** Sara opens `/huddle`. Show production gap, recall candidates, and the `Fill 2:15`
+workflow. Approve the HITL card and confirm the appointment write is idempotent.
 
-**0:10-0:22** Sign in at `/login` with the seeded owner and open `/dashboard`. Show net production,
-collection rate, AR aging, and provider scorecards sourced from the deterministic seed.
+**0:30-1:30** Priya opens `/voice`. Start outbound recall, trigger takeover, change the requested
+date, hand back, and approve the `VoiceConfirm` card. The trace shows no booking tool before
+hand-back and one booking after approval.
 
-**0:22-0:42** Open `/chat` and ask: "Show me my top-producing hygienist last quarter." Expand the
-SQL tool card and click the citation chip so the row-level grounding is visible.
+**1:30-2:15** Marcus opens `/ops` and `/chat`. Ask: "why is L3 collection rate down?" The InfoAgent
+answers with SQL grounding, claim citations, and source references. Ask for appeal drafts and show
+that claims remain HITL-gated.
 
-**0:42-0:58** Ask: "Which claims older than 60 days are unpaid?" Show the answer, SQL event, and
-claim citation.
+**2:15-2:45** Open `/reports`. Generate the month-close packet, show the balanced entries, and
+approve the FinancialPost card. If QuickBooks sandbox credentials are absent, the product says so
+and creates no posting row.
 
-**0:58-1:12** Ask: "Plot weekly new patients for last 6 months." Point out that chart data comes
-from the same seeded operational rows as the KPIs.
-
-**1:12-1:26** Ask to post a ready claim. Show the LangGraph interrupt, the before/after approval
-diff, then approve it. Confirm the audit row and submitted status.
-
-**1:26-1:30** Open `/voice`, run the recorded transcript "show me unpaid claims older than 60 days
-for Dr. Patel", and show first-audio and barge-in budgets under the Goal 10 thresholds.
+**2:45-3:00** Open `/inventory`, `/inbound`, and `/payroll`. Each honest preview states what is
+wired, what is still gated, and what the agent can safely draft from connected sources.
