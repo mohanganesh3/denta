@@ -456,3 +456,22 @@ V2 GOAL 10 — ReportingAgent + accounting-ready reports : BLOCKED @ 81d854a
 - notes: ReportingAgent now builds a 10-entry balanced month-close packet from ledger rows, pauses through FinancialPost HITL, and refuses QBO posting before any `qbo_journal_entry_posts` row when QBO sandbox credentials are absent. Live QBO posting acceptance remains blocked until QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN, and QBO_REALM_ID are configured.
 
 STATUS: V2 GOAL 11 IN PROGRESS
+
+---
+
+V2 GOAL 11 — VoiceAgent + WebRTC outbound : DONE @ 68d5d37
+- code: packages/agent/src/denta_agent/voice.py; apps/api/src/denta_api/routes/voice.py; apps/api/migrations/versions/0005_goal_11_voice_calls.py; apps/web/app/voice; apps/web/app/api/voice
+- tests: packages/agent/tests/test_voice_agent.py; apps/api/tests/test_voice.py; apps/web/e2e/voice.spec.ts; live browser proof on `/voice`
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 104 passed
+- pnpm e2e: 28 passed
+- pnpm build: green, 41 app routes generated
+- uv run alembic upgrade head: green from apps/api
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-11/
+- notes: Added typed VoiceAgent tools, persistent voice call/transcript tables, takeover audit, date-change rollback with no `schedule_book` before hand-back, VoiceConfirm HITL, idempotent appointment booking, and dark Ops-style look-test evidence.
+
+STATUS: V2 GOAL 12 IN PROGRESS
