@@ -418,3 +418,22 @@ V2 GOAL 8 — Agent v2 supervisor + InfoAgent : DONE @ 66505ad
 - notes: Replaced the old read router with a LangGraph supervisor and Pydantic AI InfoAgent, removed browser/server regex intent routing, added typed write-intent tool calls before HITL, and verified the Marcus collection-rate question with claim citations in a real browser trace.
 
 STATUS: V2 GOAL 9 IN PROGRESS
+
+---
+
+V2 GOAL 9 — SchedulingAgent + automated scheduling : DONE @ 6cb24a1
+- code: packages/agent/src/denta_agent/scheduling.py; apps/api/src/denta_api/routes/scheduling.py; apps/api/src/denta_api/routes/agent.py; apps/web/app/huddle; apps/web/app/api/scheduling
+- tests: apps/api/tests/test_scheduling.py; apps/web/e2e/scheduling.spec.ts; live Huddle browser trace plus SQLite idempotency proof
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 98 passed
+- pnpm e2e: 27 passed
+- pnpm build: green, 37 app routes generated
+- uv run alembic upgrade head: green from apps/api
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-9/
+- notes: Added typed SchedulingAgent tools for slot finding, recall scoring, and appointment proposal; Huddle HITL approval writes through the shared interrupt resume path, audit log, Casbin appointments:book policy, and idempotency key replay protection.
+
+STATUS: V2 GOAL 10 IN PROGRESS
