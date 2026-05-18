@@ -580,3 +580,22 @@ UX REBUILD GOAL 4 - Schedule + Patients + Claims pages : DONE @ c6ffe7a
 - notes: Rebuilt Schedule, Patients, and Claims as dense source-backed workbenches with operatory gap clicks, patient search/sort/detail, claims status filtering, batch selection, detail sheets, right-side Copilot context, semantic status dots, and no document-level horizontal overflow on mobile.
 
 STATUS: UX REBUILD GOAL 5 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 5 - Copilot Panel : DONE @ f8a4634
+- code: apps/web/app/PracticeCopilot.tsx; apps/web/app/PracticeCopilot.module.css; apps/web/app/ProductPageShell.tsx; apps/web/app/dashboard/DashboardClient.tsx; apps/web/app/clinical-workbench.tsx; apps/web/app/clinical-workbench.module.css; apps/api/src/denta_api/routes/agent.py; apps/api/src/denta_api/routes/workbench.py
+- tests: apps/web/e2e/copilot-panel.spec.ts; live Playwright claims workflow; SQLite audit proof for denied claim approval
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_agent.py tests/test_kpis.py 10 passed
+- pnpm e2e: targeted copilot-panel 1 passed; full suite currently 22 passed / 10 stale-or-future-goal failures from pre-rebuild dashboard assertions and unrepaired reports, voice, inventory, and payroll surfaces
+- pnpm --filter @denta/web build: green, 53 routes generated
+- pnpm --filter @denta/ui lint: green
+- pnpm --filter @denta/web lint: green
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-5/copilot-claims-hitl.png; docs/test-evidence/goal-5/live-copilot-claims-approved.png; docs/test-evidence/goal-5/live-copilot-denied-claim-approved.png; docs/test-evidence/goal-5/live-copilot-claims-mobile.png
+- notes: Replaced static shell Copilot placeholders with the persistent right-side agent panel, SSE thread persistence, streamed token handling, tool cards, citation chips that highlight claim rows, HITL approval cards, resume-to-audit flow, voice permission check, page-aware commands, and claim workbench refetch after approval. Live browser proof posted one denied claim through HITL and verified the audit row plus current claim status.
+
+STATUS: UX REBUILD GOAL 6 IN PROGRESS
