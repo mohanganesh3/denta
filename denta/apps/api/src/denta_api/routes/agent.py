@@ -83,6 +83,12 @@ def stream_agent(
     result = execute_agent_run(db, agent_db=agent_db, user=user, payload=payload, settings=settings)
 
     def events():
+        thread_event = {
+            "name": "agent_thread",
+            "payload": {"run_id": result["run_id"], "thread_id": result["thread_id"]},
+            "type": "thread",
+        }
+        yield f"data: {json.dumps(thread_event)}\n\n"
         for event in result["events"]:
             yield f"data: {json.dumps(serialize_event(event))}\n\n"
 
@@ -152,6 +158,7 @@ def start_mutation(
         "langgraph": graph_pause,
         "run_id": run.id,
         "status": "interrupted",
+        "thread_id": thread.id,
     }
 
 
@@ -313,7 +320,7 @@ def execute_agent_run(
         thread_id=thread.id,
         user_id=user.id,
     )
-    return result
+    return result | {"run_id": run.id, "thread_id": thread.id}
 
 
 def resolve_thread(db: Session, *, user: User, thread_id: str | None) -> AgentThread:

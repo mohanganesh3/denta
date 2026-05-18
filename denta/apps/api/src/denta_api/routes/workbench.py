@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from denta_api.database import get_db
@@ -48,12 +48,22 @@ def schedule_workbench(
     day_start = datetime.combine(day, time.min, tzinfo=UTC)
     day_end = day_start + timedelta(days=1)
 
-    operatories = db.execute(
-        select(Operatory).where(Operatory.tenant_id == user.tenant_id).order_by(Operatory.name)
-    ).scalars().all()
-    providers = db.execute(
-        select(Provider).where(Provider.tenant_id == user.tenant_id).order_by(Provider.type, Provider.full_name)
-    ).scalars().all()
+    operatories = (
+        db.execute(
+            select(Operatory).where(Operatory.tenant_id == user.tenant_id).order_by(Operatory.name)
+        )
+        .scalars()
+        .all()
+    )
+    providers = (
+        db.execute(
+            select(Provider)
+            .where(Provider.tenant_id == user.tenant_id)
+            .order_by(Provider.type, Provider.full_name)
+        )
+        .scalars()
+        .all()
+    )
     rows = db.execute(
         select(Appointment, Patient, Provider, Operatory)
         .join(Patient, Appointment.patient_id == Patient.id)
@@ -69,12 +79,16 @@ def schedule_workbench(
     appointment_ids = [appointment.id for appointment, _, _, _ in rows]
     procedures_by_appointment: dict[str, list[Procedure]] = defaultdict(list)
     if appointment_ids:
-        proc_rows = db.execute(
-            select(Procedure).where(
-                Procedure.tenant_id == user.tenant_id,
-                Procedure.appointment_id.in_(appointment_ids),
+        proc_rows = (
+            db.execute(
+                select(Procedure).where(
+                    Procedure.tenant_id == user.tenant_id,
+                    Procedure.appointment_id.in_(appointment_ids),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for procedure in proc_rows:
             procedures_by_appointment[procedure.appointment_id].append(procedure)
 
@@ -91,7 +105,9 @@ def schedule_workbench(
             starts_at=as_utc(appointment.scheduled_start).isoformat(),
             ends_at=as_utc(appointment.scheduled_end).isoformat(),
             status=appointment.status,
-            cdt_codes=[procedure.cdt_code for procedure in procedures_by_appointment[appointment.id]],
+            cdt_codes=[
+                procedure.cdt_code for procedure in procedures_by_appointment[appointment.id]
+            ],
             production_cents=sum(
                 procedure.fee_cents for procedure in procedures_by_appointment[appointment.id]
             ),
@@ -101,7 +117,9 @@ def schedule_workbench(
     ]
     return ScheduleWorkbenchResponse(
         date=day.isoformat(),
-        operatories=[WorkbenchOperatory(id=operatory.id, name=operatory.name) for operatory in operatories],
+        operatories=[
+            WorkbenchOperatory(id=operatory.id, name=operatory.name) for operatory in operatories
+        ],
         providers=[
             WorkbenchProvider(id=provider.id, name=provider.full_name, type=provider.type)
             for provider in providers
@@ -129,7 +147,9 @@ def patients_workbench(
                 func.lower(Patient.email).like(term),
             )
         )
-    patients = db.execute(stmt.order_by(Patient.last_name, Patient.first_name).limit(80)).scalars().all()
+    patients = (
+        db.execute(stmt.order_by(Patient.last_name, Patient.first_name).limit(80)).scalars().all()
+    )
     patient_ids = [patient.id for patient in patients]
     appointment_rows = (
         db.execute(
@@ -147,17 +167,17 @@ def patients_workbench(
                 RecallTarget.tenant_id == user.tenant_id,
                 RecallTarget.patient_id.in_(patient_ids),
             )
-        ).scalars().all()
+        )
+        .scalars()
+        .all()
         if patient_ids
         else []
     )
-    plan_rows = (
-        db.execute(
-            select(InsurancePlan.id, InsuranceCarrier.name)
-            .join(InsuranceCarrier, InsurancePlan.carrier_id == InsuranceCarrier.id)
-            .where(InsurancePlan.tenant_id == user.tenant_id)
-        ).all()
-    )
+    plan_rows = db.execute(
+        select(InsurancePlan.id, InsuranceCarrier.name)
+        .join(InsuranceCarrier, InsurancePlan.carrier_id == InsuranceCarrier.id)
+        .where(InsurancePlan.tenant_id == user.tenant_id)
+    ).all()
     carriers = {plan_id: name for plan_id, name in plan_rows}
     last_visit: dict[str, tuple[Appointment, Provider]] = {}
     next_visit: dict[str, tuple[Appointment, Provider]] = {}
@@ -177,18 +197,27 @@ def patients_workbench(
                 id=patient.id,
                 patient_name=f"{patient.last_name}, {patient.first_name}",
                 age=patient_age(patient.dob),
-                last_visit=last_visit.get(patient.id, (None, None))[0].scheduled_start.date().isoformat()
+                last_visit=last_visit.get(patient.id, (None, None))[0]
+                .scheduled_start.date()
+                .isoformat()
                 if patient.id in last_visit
                 else None,
-                next_appointment=next_visit.get(patient.id, (None, None))[0].scheduled_start.date().isoformat()
+                next_appointment=next_visit.get(patient.id, (None, None))[0]
+                .scheduled_start.date()
+                .isoformat()
                 if patient.id in next_visit
                 else None,
-                provider=(last_visit.get(patient.id) or next_visit.get(patient.id) or (None, None))[1].full_name
+                provider=(last_visit.get(patient.id) or next_visit.get(patient.id) or (None, None))[
+                    1
+                ].full_name
                 if (last_visit.get(patient.id) or next_visit.get(patient.id))
                 else None,
                 insurance=carriers.get(patient.primary_insurance_id),
                 recall_status=recalls.get(patient.id, "none"),
-                source_query="patients joined to appointments, providers, insurance plans, carriers, and recalls",
+                source_query=(
+                    "patients joined to appointments, providers, insurance plans, "
+                    "carriers, and recalls"
+                ),
             )
             for patient in patients
         ],
@@ -221,14 +250,20 @@ def claims_workbench(
                 func.lower(InsuranceCarrier.name).like(term),
             )
         )
-    rows = db.execute(stmt.order_by(Claim.submitted_at.desc()).limit(120)).all()
+    actionable_first = case(
+        (Claim.status.in_(["ready", "submitted", "denied", "appealed"]), 0),
+        else_=1,
+    )
+    rows = db.execute(stmt.order_by(actionable_first, Claim.submitted_at.asc()).limit(120)).all()
     claim_ids = [claim.id for claim, _, _ in rows]
     claim_procs = (
         db.execute(
             select(ClaimProcedure, Procedure, Provider)
             .join(Procedure, ClaimProcedure.procedure_id == Procedure.id)
             .join(Provider, Procedure.provider_id == Provider.id)
-            .where(ClaimProcedure.tenant_id == user.tenant_id, ClaimProcedure.claim_id.in_(claim_ids))
+            .where(
+                ClaimProcedure.tenant_id == user.tenant_id, ClaimProcedure.claim_id.in_(claim_ids)
+            )
         ).all()
         if claim_ids
         else []
@@ -254,7 +289,10 @@ def claims_workbench(
                 status=claim.status,
                 age_days=(now - as_utc(claim.submitted_at)).days if claim.submitted_at else None,
                 line_count=line_count_by_claim.get(claim.id, 0),
-                source_query="claims joined to patients, claim procedures, procedures, providers, plans, and carriers",
+                source_query=(
+                    "claims joined to patients, claim procedures, procedures, "
+                    "providers, plans, and carriers"
+                ),
             )
             for claim, patient, carrier in rows
         ],

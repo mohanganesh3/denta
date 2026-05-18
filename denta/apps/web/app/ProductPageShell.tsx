@@ -1,13 +1,8 @@
-import {
-  Button,
-  CopilotPanel,
-  EmptyState,
-  LoadingSkeleton,
-  ProductShell,
-  ToolCallCard
-} from "@denta/ui";
+import { Button, EmptyState, LoadingSkeleton, ProductShell } from "@denta/ui";
 import type { ConnectionStatus, NavItem } from "@denta/ui";
 import type { ReactNode } from "react";
+
+import { PracticeCopilot } from "./PracticeCopilot";
 
 const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
@@ -57,18 +52,10 @@ export function ProductPageShell({
       navItems={navItems}
       statuses={statuses}
       copilot={
-        <CopilotPanel context={title}>
-          <EmptyState
-            title="Page-aware copilot"
-            detail={pageSuggestions[currentPath] ?? "Ask a practice-data question from this surface."}
-          />
-          <ToolCallCard
-            args={`page: ${currentPath}`}
-            duration="idle"
-            name="supervisor_plan"
-            status="complete"
-          />
-        </CopilotPanel>
+        <PracticeCopilot
+          context={pageSuggestions[currentPath] ?? "Ask a practice-data question from this surface."}
+          currentPath={currentPath}
+        />
       }
     >
       <div style={{ display: "grid", gap: 16 }}>

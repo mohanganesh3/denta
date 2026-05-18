@@ -1,11 +1,16 @@
 "use client";
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Button, CopilotPanel, EmptyState, LoadingSkeleton, ProductShell, ToolCallCard } from "@denta/ui";
+import { Button, EmptyState, LoadingSkeleton, ProductShell } from "@denta/ui";
 import type { ConnectionStatus, NavItem } from "@denta/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
+import {
+  PracticeCopilot,
+  sendCopilotCommand,
+  type PracticeCitation
+} from "./PracticeCopilot";
 import styles from "./clinical-workbench.module.css";
 
 type Provider = {
@@ -316,6 +321,7 @@ function ClaimsSurface() {
   const [sortKey, setSortKey] = useState<keyof ClaimRow>("age_days");
   const [direction, setDirection] = useState<SortDirection>("desc");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [highlightedClaimId, setHighlightedClaimId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ClaimRow | null>(null);
   const claims = useQuery({
     queryKey: ["workbench-claims", status, search],
@@ -326,11 +332,37 @@ function ClaimsSurface() {
     () => sortRows(claims.data?.claims ?? [], sortKey, direction),
     [claims.data?.claims, direction, sortKey]
   );
+  const firstSelectedClaim = rows.find((claim) => selectedIds.has(claim.id)) ?? null;
+
+  useEffect(() => {
+    function onMutated(event: Event) {
+      const detailValue = (event as CustomEvent<{ resource?: string }>).detail;
+      if (detailValue?.resource === "claims") {
+        void claims.refetch();
+      }
+    }
+    window.addEventListener("denta-copilot-mutated", onMutated);
+    return () => window.removeEventListener("denta-copilot-mutated", onMutated);
+  }, [claims.refetch]);
+
+  function handleCitationSelect(citation: PracticeCitation) {
+    if (citation.table !== "claims") {
+      return;
+    }
+    setHighlightedClaimId(citation.pk);
+    const sourceRow = rows.find((claim) => claim.id === citation.pk);
+    if (sourceRow) {
+      setDetail(sourceRow);
+    }
+  }
 
   return (
     <WorkbenchFrame
       context="I can see denied and submitted claims. Batch selection can move to HITL posting in the Copilot."
       currentPath="/claims"
+      onCitationSelect={handleCitationSelect}
+      selectedResourceId={firstSelectedClaim?.id ?? null}
+      selectedResourceLabel={firstSelectedClaim?.claim_number ?? null}
       title="Claims"
     >
       <Header title="Claims" subtitle="Biller-grade work queue for posting, denial review, and appeal drafting." />
@@ -361,8 +393,33 @@ function ClaimsSurface() {
         <section className={styles.selectedBar}>
           <strong>{selectedIds.size} claims selected</strong>
           <div className={styles.actions}>
-            <Button href="#copilot" size="sm">Post selected claims</Button>
-            <Button href="#copilot" intent="secondary" size="sm">Draft appeals</Button>
+            <Button
+              onClick={() => {
+                if (firstSelectedClaim) {
+                  sendCopilotCommand({
+                    message: `post claim ${firstSelectedClaim.id}`,
+                    mode: "approval"
+                  });
+                }
+              }}
+              size="sm"
+            >
+              Post selected claims
+            </Button>
+            <Button
+              intent="secondary"
+              onClick={() => {
+                if (firstSelectedClaim) {
+                  sendCopilotCommand({
+                    message: `appeal claim ${firstSelectedClaim.id}`,
+                    mode: "approval"
+                  });
+                }
+              }}
+              size="sm"
+            >
+              Draft appeals
+            </Button>
           </div>
         </section>
       ) : null}
@@ -385,7 +442,13 @@ function ClaimsSurface() {
               </thead>
               <tbody>
                 {rows.map((claim) => (
-                  <tr data-claim-id={claim.id} key={claim.id}>
+                  <tr
+                    aria-current={highlightedClaimId === claim.id ? "true" : undefined}
+                    className={highlightedClaimId === claim.id ? styles.highlightedRow : undefined}
+                    data-claim-id={claim.id}
+                    data-source-row={`claims:${claim.id}`}
+                    key={claim.id}
+                  >
                     <td>
                       <input
                         aria-label={`Select claim ${claim.claim_number}`}
@@ -418,11 +481,17 @@ function WorkbenchFrame({
   children,
   context,
   currentPath,
+  onCitationSelect,
+  selectedResourceId,
+  selectedResourceLabel,
   title
 }: {
   children: ReactNode;
   context: string;
   currentPath: string;
+  onCitationSelect?: (citation: PracticeCitation) => void;
+  selectedResourceId?: string | null;
+  selectedResourceLabel?: string | null;
   title: string;
 }) {
   return (
@@ -431,10 +500,13 @@ function WorkbenchFrame({
       navItems={navItems}
       statuses={statuses}
       copilot={
-        <CopilotPanel context={title}>
-          <EmptyState title={`${title} context`} detail={context} />
-          <ToolCallCard args={`page: ${currentPath}`} duration="idle" name="supervisor_plan" status="complete" />
-        </CopilotPanel>
+        <PracticeCopilot
+          context={context}
+          currentPath={currentPath}
+          onCitationSelect={onCitationSelect}
+          selectedResourceId={selectedResourceId}
+          selectedResourceLabel={selectedResourceLabel}
+        />
       }
     >
       <section className={styles.surface}>{children}</section>

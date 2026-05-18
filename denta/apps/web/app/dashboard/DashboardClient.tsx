@@ -10,17 +10,11 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import {
-  Button,
-  CopilotPanel,
-  EmptyState,
-  LoadingSkeleton,
-  ProductShell,
-  ToolCallCard
-} from "@denta/ui";
+import { Button, EmptyState, LoadingSkeleton, ProductShell } from "@denta/ui";
 import type { ConnectionStatus, NavItem } from "@denta/ui";
 import type { ReactNode } from "react";
 
+import { PracticeCopilot } from "../PracticeCopilot";
 import styles from "./DashboardClient.module.css";
 
 type PrimitiveValue = number | string | Record<string, number>;
@@ -333,15 +327,7 @@ function DashboardFrame({ children, context }: { children: ReactNode; context: s
       navItems={navItems}
       statuses={statuses}
       copilot={
-        <CopilotPanel context="Dashboard">
-          <EmptyState title="Dashboard context" detail={context} />
-          <ToolCallCard
-            args="metric: production_gap, collection_rate, open_claims_aging"
-            duration="idle"
-            name="supervisor_plan"
-            status="complete"
-          />
-        </CopilotPanel>
+        <PracticeCopilot context={context} currentPath="/dashboard" />
       }
     >
       {children}
