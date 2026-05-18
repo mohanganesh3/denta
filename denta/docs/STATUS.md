@@ -475,3 +475,22 @@ V2 GOAL 11 — VoiceAgent + WebRTC outbound : DONE @ 68d5d37
 - notes: Added typed VoiceAgent tools, persistent voice call/transcript tables, takeover audit, date-change rollback with no `schedule_book` before hand-back, VoiceConfirm HITL, idempotent appointment booking, and dark Ops-style look-test evidence.
 
 STATUS: V2 GOAL 12 IN PROGRESS
+
+---
+
+V2 GOAL 12 — PreviewAgent + three honest screens : DONE @ 08f4bbc
+- code: packages/agent/src/denta_agent/preview.py; apps/api/src/denta_api/routes/preview.py; apps/web/app/{PreviewSurface.tsx,inventory,inbound,payroll}; scripts/antislop.ts
+- tests: packages/agent/tests/test_preview_agent.py; apps/api/tests/test_preview.py; apps/web/e2e/preview.spec.ts; live Playwright screenshots on `/inventory`, `/inbound`, and `/payroll`
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 110 passed
+- pnpm e2e: 31 passed
+- pnpm build: green, 43 app routes generated
+- uv run alembic upgrade head: green from apps/api
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-12/
+- notes: Added typed PreviewAgent tools for inventory, inbound voice, and payroll, exposed a tenant-scoped preview API, shipped three dark Ops-style honest screens, and extended the antislop gate to require the honest-preview language.
+
+STATUS: V2 GOAL 13 IN PROGRESS
