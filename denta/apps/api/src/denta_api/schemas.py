@@ -89,6 +89,90 @@ class DashboardContextResponse(BaseModel):
     week: list[DashboardWeekDay]
 
 
+class WorkbenchProvider(BaseModel):
+    id: str
+    name: str
+    type: str
+
+
+class WorkbenchOperatory(BaseModel):
+    id: str
+    name: str
+
+
+class ScheduleAppointmentRow(BaseModel):
+    id: str
+    patient_id: str
+    patient_name: str
+    provider_id: str
+    provider_name: str
+    provider_type: str
+    operatory_id: str
+    operatory: str
+    starts_at: str
+    ends_at: str
+    status: str
+    cdt_codes: list[str]
+    production_cents: int
+    source_query: str
+
+
+class ScheduleGapRow(BaseModel):
+    id: str
+    operatory_id: str
+    operatory: str
+    starts_at: str
+    ends_at: str
+    duration_min: int
+    kind: str
+    source_query: str
+
+
+class ScheduleWorkbenchResponse(BaseModel):
+    date: str
+    operatories: list[WorkbenchOperatory]
+    providers: list[WorkbenchProvider]
+    appointments: list[ScheduleAppointmentRow]
+    gaps: list[ScheduleGapRow]
+    source_query: str
+
+
+class PatientWorkbenchRow(BaseModel):
+    id: str
+    patient_name: str
+    age: int | None
+    last_visit: str | None
+    next_appointment: str | None
+    provider: str | None
+    insurance: str | None
+    recall_status: str
+    source_query: str
+
+
+class PatientWorkbenchResponse(BaseModel):
+    patients: list[PatientWorkbenchRow]
+    source_query: str
+
+
+class ClaimWorkbenchRow(BaseModel):
+    id: str
+    claim_number: str
+    patient_name: str
+    provider: str | None
+    carrier: str | None
+    amount_cents: int
+    paid_cents: int
+    status: str
+    age_days: int | None
+    line_count: int
+    source_query: str
+
+
+class ClaimWorkbenchResponse(BaseModel):
+    claims: list[ClaimWorkbenchRow]
+    source_query: str
+
+
 class OpenDentalAppointmentsResponse(BaseModel):
     practice_id: str
     date: str

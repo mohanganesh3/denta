@@ -1,0 +1,581 @@
+{
+  "checkedAt": "2026-05-18T16:19:25.514Z",
+  "base": "http://127.0.0.1:3100",
+  "errors": [],
+  "logs": [
+    {
+      "route": "/schedule desktop",
+      "result": {
+        "href": "http://127.0.0.1:3100/schedule",
+        "title": "Schedule",
+        "copilot": true,
+        "product": true,
+        "horizontalOverflow": false,
+        "tables": 0,
+        "rows": 0,
+        "hasSheet": false,
+        "numbers": [
+          {
+            "text": "Friday, May 15, 2026",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "D1206, D1351",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$126",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 450m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "D2140, D7140",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$382",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 180m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "D1120, D1351",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$166",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 240m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "D1206",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$68",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 120m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$0",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 30m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          }
+        ]
+      }
+    },
+    {
+      "route": "/schedule mobile",
+      "result": {
+        "href": "http://127.0.0.1:3100/schedule",
+        "title": "Schedule",
+        "copilot": true,
+        "product": true,
+        "horizontalOverflow": false,
+        "tables": 0,
+        "rows": 0,
+        "hasSheet": true,
+        "numbers": [
+          {
+            "text": "Friday, May 15, 2026",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "D1206, D1351",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$126",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 450m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "D2140, D7140",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$382",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 180m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "D1120, D1351",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$166",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 240m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "D1206",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$68",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 120m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$0",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "GAP 30m",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "OperatoryOP-02",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          }
+        ]
+      }
+    },
+    {
+      "route": "/patients desktop",
+      "result": {
+        "href": "http://127.0.0.1:3100/patients",
+        "title": "Patients",
+        "copilot": true,
+        "product": true,
+        "horizontalOverflow": false,
+        "tables": 1,
+        "rows": 80,
+        "hasSheet": false,
+        "numbers": [
+          {
+            "text": "47",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "May 6",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "21",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Apr 20",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "58",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Mar 24",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "68",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Dec 17",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "37",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Apr 14",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "55",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Mar 2",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "45",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Jan 15",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "26",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Apr 9",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          }
+        ]
+      }
+    },
+    {
+      "route": "/patients mobile",
+      "result": {
+        "href": "http://127.0.0.1:3100/patients",
+        "title": "Patients",
+        "copilot": true,
+        "product": true,
+        "horizontalOverflow": false,
+        "tables": 1,
+        "rows": 9,
+        "hasSheet": true,
+        "numbers": [
+          {
+            "text": "66",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Dec 1",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "57",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Dec 12",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "33",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Feb 12",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "72",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Mar 2",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "58",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Apr 13",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "29",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Apr 20",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "62",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "Apr 29",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "47",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "May 6",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          }
+        ]
+      }
+    },
+    {
+      "route": "/claims desktop",
+      "result": {
+        "href": "http://127.0.0.1:3100/claims",
+        "title": "Claims",
+        "copilot": true,
+        "product": true,
+        "horizontalOverflow": false,
+        "tables": 1,
+        "rows": 120,
+        "hasSheet": false,
+        "numbers": [
+          {
+            "text": "005f2f12",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$67",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "77d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "e7ffc8cc",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "76d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "daa94525",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "76d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "6678cb97",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "76d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "292e31f0",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "76d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "c844ce89",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          }
+        ]
+      }
+    },
+    {
+      "route": "/claims mobile",
+      "result": {
+        "href": "http://127.0.0.1:3100/claims",
+        "title": "Claims",
+        "copilot": true,
+        "product": true,
+        "horizontalOverflow": false,
+        "tables": 1,
+        "rows": 20,
+        "hasSheet": true,
+        "numbers": [
+          {
+            "text": "1 claims selected",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "a3cf76eb",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "16d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "27c3d2d4",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "16d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "58cc520f",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "16d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "033c048e",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "16d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "a86184c8",
+            "font": "\"Inter Tight\", system-ui",
+            "numeric": "normal"
+          },
+          {
+            "text": "$100",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          },
+          {
+            "text": "16d",
+            "font": "\"Geist Mono\", \"SF Mono\", monospace",
+            "numeric": "tabular-nums"
+          }
+        ]
+      }
+    }
+  ],
+  "console": [],
+  "screenshots": [
+    "schedule-desktop.png",
+    "schedule-mobile.png",
+    "patients-desktop.png",
+    "patients-mobile.png",
+    "claims-desktop.png",
+    "claims-mobile.png"
+  ]
+}

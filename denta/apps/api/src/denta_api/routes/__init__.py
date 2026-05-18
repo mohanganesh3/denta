@@ -11,6 +11,7 @@ from denta_api.routes.reports import router as reports_router
 from denta_api.routes.scheduling import router as scheduling_router
 from denta_api.routes.surfaces import router as surfaces_router
 from denta_api.routes.voice import router as voice_router
+from denta_api.routes.workbench import router as workbench_router
 
 router = APIRouter()
 router.include_router(agent_router)
@@ -24,3 +25,4 @@ router.include_router(reports_router)
 router.include_router(scheduling_router)
 router.include_router(surfaces_router)
 router.include_router(voice_router)
+router.include_router(workbench_router)
