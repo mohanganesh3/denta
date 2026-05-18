@@ -305,3 +305,21 @@ V2 GOAL 1 — Design before code : DONE @ 99b858c
 - notes: Established the v2 mission contract, storyboards, design tokens, look-test rubric, antislop specification, and explicit feature plan for claims, scheduling, voice, inventory, payroll, reports, and chat-with-data.
 
 STATUS: V2 GOAL 2 IN PROGRESS
+
+---
+
+V2 GOAL 3 — Auth + RBAC + tenant skeleton : DONE @ 1e0e940
+- code: apps/api/src/denta_api/{deps.py,rbac.py,casbin_model.conf,casbin_policy.csv}; apps/web/{auth.ts,next-auth.d.ts,app/api,app/login}; apps/web/app/{globals.css,layout.tsx}
+- tests: apps/api/tests/test_auth.py; apps/web/tests/auth-contract.test.ts; apps/web/e2e/auth.spec.ts; Browser MCP login look-test
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 83 passed
+- pnpm e2e: 23 passed after restarting a stale dev server and clearing generated .next output
+- pnpm build: green, 31 app routes generated
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-3/
+- notes: Kept the tested FastAPI auth skeleton, added Auth.js v5 credential sessions with tenant/role/access-token binding, moved Casbin policy to checked-in files with exact action matching, rejected tenant-claim drift, and recorded the 55124fb survival audit. Blocking follow-up for Goal 8: replace the old v1 deterministic agent router with the v2 LangGraph supervisor and Pydantic AI subagents before agent acceptance.
+
+STATUS: V2 GOAL 4 IN PROGRESS
