@@ -1,0 +1,43 @@
+{
+  "goal": "v2-goal-3",
+  "base_commit": "55124fb",
+  "kept": [
+    {
+      "path": "apps/api/src/denta_api/routes/auth.py",
+      "reason": "Argon2 login, refresh cookie, access token, and me endpoint have focused pytest coverage."
+    },
+    {
+      "path": "apps/api/src/denta_api/deps.py",
+      "reason": "Tenant-scoped dependency is covered by cross-tenant API denial tests and now rejects tenant-claim drift."
+    },
+    {
+      "path": "apps/api/tests/test_auth.py",
+      "reason": "Exercises login, refresh, logout, tenant scoping, role denial, and HITL-required claim posting."
+    },
+    {
+      "path": "apps/web/app/login/page.tsx",
+      "reason": "Login surface uses project styling rather than shadcn defaults and is backed by Playwright coverage."
+    }
+  ],
+  "rewritten": [
+    {
+      "path": "apps/api/src/denta_api/rbac.py",
+      "reason": "Inline policy and broad action matching were replaced by checked-in Casbin model and policy files."
+    },
+    {
+      "path": "apps/web/app/api/_auth.ts",
+      "reason": "API proxy authorization now reads the Auth.js v5 server session before forwarding to FastAPI."
+    }
+  ],
+  "added": [
+    "apps/api/src/denta_api/casbin_model.conf",
+    "apps/api/src/denta_api/casbin_policy.csv",
+    "apps/web/auth.ts",
+    "apps/web/app/api/auth/[...nextauth]/route.ts",
+    "apps/web/app/login/LoginClient.tsx",
+    "apps/web/next-auth.d.ts",
+    "apps/web/tests/auth-contract.test.ts",
+    "docs/ADR/v2-goal-3-auth-rbac.md"
+  ],
+  "known_follow_up": "Goal 8 must replace old v1 deterministic agent routing with the v2 LangGraph supervisor and Pydantic AI subagents."
+}

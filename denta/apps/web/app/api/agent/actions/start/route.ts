@@ -1,12 +1,13 @@
+import { authorizationHeaders } from "../../../_auth";
+
 export async function POST(request: Request) {
   const upstreamBase = process.env.DENTA_API_BASE_URL ?? "http://127.0.0.1:8000";
-  const authorization = request.headers.get("authorization");
   const upstream = await fetch(`${upstreamBase}/api/agent/actions/start`, {
     body: await request.text(),
     cache: "no-store",
     headers: {
       "content-type": "application/json",
-      ...(authorization ? { Authorization: authorization } : {})
+      ...(await authorizationHeaders(request))
     },
     method: "POST"
   });

@@ -1,3 +1,4 @@
+import "@denta/tokens/css";
 import "@denta/ui/tokens.css";
 import "./globals.css";
 import type { Metadata } from "next";

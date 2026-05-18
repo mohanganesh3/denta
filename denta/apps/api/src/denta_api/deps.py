@@ -38,6 +38,8 @@ def current_user(
     )
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="inactive user")
+    if claims.get("tenant_id") != user.tenant_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="tenant mismatch")
     return user
 
 

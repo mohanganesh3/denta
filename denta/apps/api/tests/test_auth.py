@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import jwt
 from denta_api import create_app
 from denta_api.models import Base, Claim, Patient, Role, Tenant, User
 from denta_api.security import create_token, hash_password
@@ -194,6 +195,32 @@ def test_me_rejects_refresh_token_as_access_token(tmp_path: Path) -> None:
     assert response.status_code == 401
 
 
+def test_me_rejects_token_with_cross_tenant_claim(tmp_path: Path) -> None:
+    context = build_context(tmp_path)
+    settings = Settings(
+        database_url="sqlite://",
+        jwt_secret="goal-two-secret-goal-two-secret-1",
+    )
+    with context.session_factory() as db:
+        user = db.scalar(select(User).where(User.email == context.biller_email))
+        assert user is not None
+        now = datetime.now(UTC)
+        token = jwt.encode(
+            {
+                "sub": user.id,
+                "tenant_id": context.other_tenant_id,
+                "roles": ["biller"],
+                "typ": "access",
+                "iat": int(now.timestamp()),
+                "exp": int((now + timedelta(minutes=15)).timestamp()),
+            },
+            settings.jwt_secret,
+            algorithm="HS256",
+        )
+    response = context.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+
+
 def test_refresh_cookie_issues_new_access_token(tmp_path: Path) -> None:
     context = build_context(tmp_path)
     login_response = context.client.post(
@@ -243,6 +270,16 @@ def test_tenant_scope_blocks_other_tenant_claim(tmp_path: Path) -> None:
     token = access_for(context, context.biller_email)
     response = context.client.post(
         f"/api/claims/{context.other_claim_id}/post",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 404
+
+
+def test_casbin_policy_uses_exact_action_matching(tmp_path: Path) -> None:
+    context = build_context(tmp_path)
+    token = access_for(context, context.biller_email)
+    response = context.client.post(
+        f"/api/claims/{context.claim_id}/post-anything",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 404

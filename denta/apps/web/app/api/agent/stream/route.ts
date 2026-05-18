@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 
+import { authorizationHeaders } from "../../_auth";
+
 export async function POST(request: Request) {
   const upstreamBase = process.env.DENTA_API_BASE_URL ?? "http://127.0.0.1:8000";
-  const authorization = request.headers.get("authorization");
   const body = await request.text();
   try {
     const upstream = await fetch(`${upstreamBase}/api/agent/stream`, {
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
       cache: "no-store",
       headers: {
         "content-type": "application/json",
-        ...(authorization ? { Authorization: authorization } : {})
+        ...(await authorizationHeaders(request))
       },
       method: "POST"
     });

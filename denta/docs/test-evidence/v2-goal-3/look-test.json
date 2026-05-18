@@ -1,0 +1,29 @@
+{
+  "goal": "v2-goal-3",
+  "route": "/login",
+  "screenshot": "docs/test-evidence/v2-goal-3/login.png",
+  "browser_checks": {
+    "authjs_provider_marker": true,
+    "form_action": "/api/auth/login",
+    "heading_visible": true,
+    "email_visible": true,
+    "password_visible": true,
+    "horizontal_overflow": false
+  },
+  "computed_type": {
+    "heading": "Fraunces",
+    "body": "Inter Tight"
+  },
+  "rubric": {
+    "single_dominant_color": true,
+    "uses_inter_tight_fraunces_geist": true,
+    "visible_focus_and_hover": true,
+    "tabular_numbers_where_present": true,
+    "authored_empty_state": true,
+    "icons_are_load_bearing": true,
+    "not_three_card_grid": true,
+    "substantive_heading": true,
+    "grayscale_hierarchy_holds": true,
+    "dentist_trust_signal": true
+  }
+}
