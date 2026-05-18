@@ -528,3 +528,21 @@ UX REBUILD GOAL 1 - Wireframes + Design System + Linter : DONE @ 97a1c58
 - notes: Restarted the UX rebuild from wireframes before React. The new app-shell, dashboard, schedule, patients, claims, copilot, recall, reports, inventory, payroll, voice, settings, login, and marketing-home wireframes are now the frontend contract. The linter enforces static anti-slop rules now and activates product-page required checks when rebuilt screens opt into `data-denta-product-page`.
 
 STATUS: UX REBUILD GOAL 2 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 2 - App Shell + Design Primitives : DONE @ 2a9d149
+- code: packages/ui/src/{Button.tsx,primitives.tsx,primitives.css,index.ts}; apps/web/app/ProductPageShell.tsx; apps/web/app/{dashboard,schedule,patients,claims,recall,reports,inventory,payroll,voice,settings}; apps/web/stories/DesignPrimitives.stories.tsx
+- tests: Playwright shell verification at 1440x900 and 390x844; Storybook build; Next build; package type checks; web/unit tests
+- pnpm test: packages/ui 1 passed; apps/web 6 passed
+- pnpm --filter @denta/ui lint: green
+- pnpm --filter @denta/web lint: green
+- pnpm --filter @denta/web build: green, 49 routes generated
+- pnpm --filter @denta/web build-storybook: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- scripts/audit.sh: green
+- evidence: docs/test-evidence/goal-2/shell-desktop.png; docs/test-evidence/goal-2/shell-mobile.png
+- notes: Added the structural product shell with 200px nav, 360px fixed Copilot, mobile horizontal nav, status bar, Command K collapse, and primitive components for the rebuilt dashboard, tables, HITL, tool cards, citations, skeletons, empty states, command palette, and sheets. Product routes now use the structural shell with source-bound, non-authored content until their goal-specific data implementations land.
+
+STATUS: UX REBUILD GOAL 3 IN PROGRESS
