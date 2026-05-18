@@ -678,3 +678,23 @@ UX REBUILD GOAL 9 - Voice Agent : DONE @ 78b9bed
 - notes: Mounted the real Voice workbench inside the product shell, verified takeover and patient date-change state without a booking tool call, hand-back then created VoiceConfirm HITL, approval wrote the Open Dental cache appointment idempotently, and repaired stale browser specs so the full suite is green.
 
 STATUS: UX REBUILD GOAL 10 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 10 - Marketing Site : DONE @ bfcbec1
+- code: apps/web/app/page.tsx; apps/web/app/marketing-home.module.css; apps/web/app/marketing-content.ts; apps/web/public/marketing-dashboard.png
+- tests: apps/web/e2e/marketing.spec.ts; full apps/web Playwright suite; production-server screenshot proof at desktop and mobile
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_reports.py tests/test_agent.py tests/test_kpis.py 15 passed
+- pnpm e2e: apps/web 34 passed
+- pnpm --filter @denta/web build: green, 57 routes generated
+- pnpm --filter @denta/web lint: green
+- pnpm --filter @denta/ui lint: green
+- make eval: green, 14 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-10/marketing-desktop.png; docs/test-evidence/goal-10/marketing-mobile.png; docs/test-evidence/goal-10/marketing-desktop.json; docs/test-evidence/goal-10/marketing-mobile.json
+- notes: Rebuilt the marketing home to the wireframe with a real captured dashboard screenshot, Open Dental/QuickBooks/Gusto integration strip, agent demo event replay, 2x3 automation matrix, honest preview labels, login CTA, no blocked copy, no console errors, and no mobile overflow. A stale port-3000 server was killed before the final full Playwright run.
+
+STATUS: UX REBUILD GOAL 11 IN PROGRESS
