@@ -736,3 +736,21 @@ UX REBUILD GOAL 12 - Agent Stress Test + Eval : DONE @ 0b9d54a
 - notes: The eval harness covers correctness_30, grounding_probe, counterfactual, multi_hop, typos_and_paraphrase, prompt_injection, tool_appropriateness, hitl_correctness, refusal, streaming_real, tool_calling_real, latency_voice, thinking_probe, and semantic_50. Current scores meet or exceed every threshold.
 
 STATUS: UX REBUILD GOAL 13 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 13 - Observability + Deploy + Demo Film : DONE @ 923cb2e
+- code: apps/api/src/denta_api/observability.py; infra/{otel-collector.yaml,prometheus.yml,grafana}; scripts/{demo.py,deploy.sh,final_check.sh,probe_demo.py,validate_audit_schema.py}; docs/demo.md
+- tests: scripts/final_check.sh; make demo; scripts/deploy.sh --dry-run; scripts/probe_demo.py; scripts/validate_audit_schema.py; full Python, package, browser, eval, audit, build gates
+- pnpm test: 5 workspace suites passed; apps/web 6 passed
+- uv run pytest: 113 passed
+- pnpm e2e: apps/web 35 passed
+- pnpm build: green
+- make eval: green, 14 suites passed
+- make demo: green; dist/demo.mp4 generated at 180.000s
+- scripts/final_check.sh: green
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-13/demo-run.json; docs/test-evidence/goal-12/demo-run.json; dist/demo.mp4
+- notes: Final gate booted the local stack, reproduced seed 42, verified all tests, regenerated the unattended three-minute demo film, probed the movie duration, validated audit schema, and preserved the honest QBO credential gate instead of claiming a live sandbox post without credentials.
