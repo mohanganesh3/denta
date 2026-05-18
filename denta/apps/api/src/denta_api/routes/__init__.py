@@ -5,6 +5,7 @@ from denta_api.routes.auth import router as auth_router
 from denta_api.routes.claims import router as claims_router
 from denta_api.routes.kpis import router as kpis_router
 from denta_api.routes.opendental import router as opendental_router
+from denta_api.routes.payroll import router as payroll_router
 from denta_api.routes.voice import router as voice_router
 
 router = APIRouter()
@@ -13,4 +14,5 @@ router.include_router(auth_router)
 router.include_router(claims_router)
 router.include_router(kpis_router)
 router.include_router(opendental_router)
+router.include_router(payroll_router)
 router.include_router(voice_router)

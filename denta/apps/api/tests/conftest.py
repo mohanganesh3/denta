@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 PATHS = [
     ROOT,
+    ROOT / "packages" / "gusto_client" / "src",
     ROOT / "packages" / "opendental_client" / "src",
     ROOT / "packages" / "qbo_client" / "src",
 ]

@@ -1,0 +1,31 @@
+{
+  "goal": "v2-goal-6",
+  "route": "/payroll",
+  "api_route": "/api/payroll/preview",
+  "screenshot": "docs/test-evidence/v2-goal-6/payroll.png",
+  "source_boundary": {
+    "gusto_credentials_present": false,
+    "live_demo_reads_enabled_when_configured": true,
+    "payroll_posting_enabled": false
+  },
+  "canonical_dialog": "I don't have Gusto demo credentials yet - here's what I CAN do: build the dental payroll preview shape from Open Dental hours, keep payroll posting gated, and export approved totals to a QBO JournalEntry once accounting is connected.",
+  "look_test": {
+    "single_dominant_color": true,
+    "uses_v2_type_system": true,
+    "focus_ring_present": true,
+    "numbers_tabular": true,
+    "authored_empty_state": true,
+    "icons_load_bearing": true,
+    "layout_not_three_card_grid": true,
+    "headings_specific": true,
+    "hierarchy_survives_without_color": true,
+    "dentist_trust_signal": true
+  },
+  "gates": {
+    "focused_api_tests": "2 passed",
+    "playwright_payroll_spec": "1 passed",
+    "full_playwright": "24 passed",
+    "antislop": "green",
+    "secret_scan": "green"
+  }
+}

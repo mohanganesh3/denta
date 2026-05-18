@@ -14,7 +14,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 PATHS = [
     ROOT,
+    ROOT / "apps" / "api" / "src",
+    ROOT / "packages" / "agent" / "src",
+    ROOT / "packages" / "gusto_client" / "src",
     ROOT / "packages" / "opendental_client" / "src",
+    ROOT / "packages" / "qbo_client" / "src",
 ]
 for path in PATHS:
     if str(path) not in sys.path:

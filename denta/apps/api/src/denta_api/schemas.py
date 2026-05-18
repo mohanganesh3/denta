@@ -68,6 +68,19 @@ class OpenDentalWebhookRequest(BaseModel):
     payload: dict[str, object]
 
 
+class PayrollPreviewEmployee(BaseModel):
+    uuid: str
+    name: str
+    email: str | None
+
+
+class PayrollPreviewResponse(BaseModel):
+    configured: bool
+    honest_dialog: str
+    employees: list[PayrollPreviewEmployee]
+    pay_schedules: list[dict[str, object]]
+
+
 class AgentStreamRequest(BaseModel):
     message: str
     thread_id: str | None = None

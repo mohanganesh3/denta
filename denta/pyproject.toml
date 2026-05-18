@@ -16,7 +16,13 @@ dev = [
 ]
 
 [tool.uv.workspace]
-members = ["apps/api", "packages/agent", "packages/opendental_client", "packages/qbo_client"]
+members = [
+  "apps/api",
+  "packages/agent",
+  "packages/gusto_client",
+  "packages/opendental_client",
+  "packages/qbo_client",
+]
 
 [tool.black]
 line-length = 100

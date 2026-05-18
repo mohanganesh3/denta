@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     qbo_realm_id: str | None = None
     qbo_redirect_uri: str = "http://localhost:3000/api/auth/intuit/callback"
     qbo_minor_version: int = 75
+    gusto_base_url: str = "https://api.gusto-demo.com"
+    gusto_company_uuid: str | None = None
+    gusto_access_token: str | None = None
+    gusto_api_version: str = "2025-06-15"
     access_token_minutes: int = 15
     refresh_token_days: int = 14
 
