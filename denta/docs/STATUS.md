@@ -698,3 +698,23 @@ UX REBUILD GOAL 10 - Marketing Site : DONE @ bfcbec1
 - notes: Rebuilt the marketing home to the wireframe with a real captured dashboard screenshot, Open Dental/QuickBooks/Gusto integration strip, agent demo event replay, 2x3 automation matrix, honest preview labels, login CTA, no blocked copy, no console errors, and no mobile overflow. A stale port-3000 server was killed before the final full Playwright run.
 
 STATUS: UX REBUILD GOAL 11 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 11 - Honest Preview Features : DONE @ d3250ca
+- code: apps/web/app/inbound/page.tsx; apps/web/app/globals.css; apps/web/e2e/{preview,payroll}.spec.ts
+- tests: apps/web/e2e/preview.spec.ts; apps/web/e2e/payroll.spec.ts; full apps/web Playwright suite; root Python suite; full eval harness
+- pnpm test: 5 workspace suites passed; apps/web 6 passed
+- uv run pytest: 113 passed
+- pnpm e2e: apps/web 35 passed
+- pnpm --filter @denta/web build: green, 57 routes generated
+- pnpm --filter @denta/web lint: green
+- pnpm --filter @denta/ui lint: green
+- make eval: green, 14 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-11/
+- notes: Inventory, Inbound Voice, and Payroll now render as honest preview product surfaces inside the structural shell with persistent Copilot, source-state panels, typed PreviewAgent traces, desktop and mobile screenshot proof, no live inventory count claim, no production inbound telephony claim, and no payroll-posting claim.
+
+STATUS: UX REBUILD GOAL 12 IN PROGRESS
