@@ -494,3 +494,24 @@ V2 GOAL 12 — PreviewAgent + three honest screens : DONE @ 08f4bbc
 - notes: Added typed PreviewAgent tools for inventory, inbound voice, and payroll, exposed a tenant-scoped preview API, shipped three dark Ops-style honest screens, and extended the antislop gate to require the honest-preview language.
 
 STATUS: V2 GOAL 13 IN PROGRESS
+
+---
+
+V2 GOAL 13 — Eval harness, observability, deploy, demo film : DONE @ 80dbb15
+- code: apps/api/src/denta_api/{observability.py,main.py,models.py,routes}; apps/api/migrations/versions/0006_goal_13_observability_audit.py; scripts/{demo.py,stress_agent.py,probe_demo.py,validate_audit_schema.py,final_check.sh}; packages/eval/suites/semantic_50.yaml; docs/demo.md
+- tests: scripts/demo.py; scripts/probe_demo.py; scripts/validate_audit_schema.py; scripts/deploy.sh --dry-run; packages/eval semantic_50 suite; Playwright preview look-test screenshots
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 110 passed
+- pnpm e2e: 31 passed
+- pnpm build: green, 43 app routes generated
+- uv run alembic upgrade head: green from apps/api
+- make eval: green, 14 suites passed including semantic_50 score 50/50
+- make demo: green; dist/demo.mp4 generated at 180.000s and demo-run evidence written
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- audit schema validator: green
+- evidence: docs/test-evidence/v2-goal-13/; dist/demo.mp4
+- notes: Added Logfire/OTel agent-run events, v2 audit-schema columns, semantic 50-case eval evidence, deploy/final-check validators, and a 3-minute unattended demo film. Final COMPLETE remains blocked by the existing Goal 5 and Goal 10 live QuickBooks sandbox credential requirements: QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN, and QBO_REALM_ID.
+
+STATUS: V2 LIVE QBO VERIFICATION BLOCKED
