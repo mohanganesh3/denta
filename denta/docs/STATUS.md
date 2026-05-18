@@ -20,6 +20,25 @@ STATUS: V2 GOAL 2 IN PROGRESS
 
 ---
 
+V2 GOAL 2 — Storybook wireframes : DONE @ 9666560
+- code: apps/web/.storybook/; apps/web/stories/; apps/web/tests/storybook-wireframes.test.ts; scripts/{audit.sh,antislop.ts}
+- tests: Storybook 8 React/Vite build; Playwright MCP visual checks for Sara, Marcus, and Priya; full existing v1 unit/e2e/eval/build gates
+- pnpm test: 5 workspace suites passed; apps/web 4 tests passed
+- uv run pytest: 81 passed
+- pnpm e2e: 23 passed
+- pnpm build: green, 31 app routes generated
+- pnpm --filter @denta/web build-storybook: green
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-2/
+- notes: Rendered all canonical B1/B2/B3 screens in Storybook using v2 tokens and bracketed markers only; Playwright MCP verified screen markers, no horizontal overflow, and caught/fixed the Priya layout overlap before completion.
+
+STATUS: V2 GOAL 3 IN PROGRESS
+
+---
+
 V2 REBUILD STARTED @ 3f90230
 STATUS: V2 GOAL 1 IN PROGRESS
 Last compaction: 2026-05-18
