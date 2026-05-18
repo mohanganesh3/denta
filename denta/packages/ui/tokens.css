@@ -1,4 +1,5 @@
 @import "./src/button.css";
+@import "./src/primitives.css";
 
 @theme {
   --color-bg-0: #fafaf8;

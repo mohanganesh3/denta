@@ -1,5 +1,11 @@
-import VoiceClient from "./VoiceClient";
+import { ProductPageShell } from "../ProductPageShell";
 
 export default function VoicePage() {
-  return <VoiceClient />;
+  return (
+    <ProductPageShell
+      currentPath="/voice"
+      title="Voice"
+      description="Outbound call queues, live transcripts, manual takeover, hand-back, and VoiceConfirm HITL will use Sarvam through server-side proxies."
+    />
+  );
 }

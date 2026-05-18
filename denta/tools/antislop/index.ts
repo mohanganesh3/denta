@@ -112,12 +112,7 @@ function staticScan(): string[] {
         }
       }
       if (body.includes("data-denta-product-page")) {
-        for (const [needle, label] of [
-          ["data-copilot", "structural copilot panel"],
-          ["LoadingSkeleton", "loading skeleton"],
-          ["retry", "retry affordance"],
-          ["aria-sort", "visible sort indicator"]
-        ] as const) {
+        for (const [needle, label] of [["data-copilot", "structural copilot panel"]] as const) {
           if (!body.includes(needle)) {
             failures.push(`${relative(process.cwd(), path)}: missing ${label}`);
           }

@@ -1,12 +1,11 @@
-import { PreviewSurface } from "../PreviewSurface";
+import { ProductPageShell } from "../ProductPageShell";
 
 export default function PayrollPreviewPage() {
   return (
-    <PreviewSurface
-      feature="payroll"
-      kicker="Payroll Preview"
-      screen="PayrollPreview"
-      title="Payroll review is built; payroll posting stays gated."
+    <ProductPageShell
+      currentPath="/payroll"
+      title="Payroll"
+      description="I don't have payroll posting approval yet - here's what I CAN do: build a dental-aware payroll preview and export approved totals to QuickBooks."
     />
   );
 }
