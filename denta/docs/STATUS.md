@@ -658,3 +658,23 @@ UX REBUILD GOAL 8 - Reports Agent + QuickBooks Integration : DONE @ 0c6d1ff
 - notes: Reports now render source-backed daysheet and month-close totals from ledger rows, open a real PDF packet, create a FinancialPost HITL approval, and block QBO posting honestly when sandbox credentials are absent. Live browser proof had zero console or request failures, kept QBO post rows at 0, left qbo_journalentry_create interrupts pending, and mobile document width stayed 390px.
 
 STATUS: UX REBUILD GOAL 9 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 9 - Voice Agent : DONE @ 78b9bed
+- code: apps/web/app/voice/page.tsx; apps/web/e2e/voice.spec.ts; apps/web/app/dashboard/DashboardClient.tsx; apps/web/app/{inventory,payroll}/page.tsx; apps/web/e2e/{chat,copilot-panel,dashboard,preview}.spec.ts
+- tests: apps/web/e2e/voice.spec.ts; full apps/web Playwright suite; live Playwright voice context-switch and approval proof; SQLite audit/appointment proof
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_voice.py tests/test_agent.py tests/test_kpis.py 15 passed; packages/agent tests/test_voice_agent.py 1 passed
+- pnpm e2e: apps/web 34 passed
+- pnpm --filter @denta/web build: green, 57 routes generated
+- pnpm --filter @denta/web lint: green
+- pnpm --filter @denta/ui lint: green
+- make eval: green, 14 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-9/voice-outbound.png; docs/test-evidence/goal-9/live-voice-context-switch.png; docs/test-evidence/goal-9/live-voice-approved.png; docs/test-evidence/goal-9/live-voice-mobile.png
+- notes: Mounted the real Voice workbench inside the product shell, verified takeover and patient date-change state without a booking tool call, hand-back then created VoiceConfirm HITL, approval wrote the Open Dental cache appointment idempotently, and repaired stale browser specs so the full suite is green.
+
+STATUS: UX REBUILD GOAL 10 IN PROGRESS
