@@ -618,3 +618,23 @@ UX REBUILD GOAL 6 - Recall + Scheduling Agent : DONE @ a553eec
 - notes: Added a source-backed Recall Workbench, scoring factors from recall due date, treatment plan value, insurance, last visit, and recall update timestamps. The Copilot now runs the typed SchedulingAgent proposal path, passes a selected recall ID into `od_recall_score_batch`, renders the appointment_book HITL card, resumes approval, writes the appointment once, and preserves idempotent replays.
 
 STATUS: UX REBUILD GOAL 7 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 7 - Claims Agent + Insurance Posting : DONE @ e1d394e
+- code: apps/api/src/denta_api/routes/{agent.py,claims.py}; apps/api/tests/test_agent.py; apps/web/app/PracticeCopilot.tsx; apps/web/app/clinical-workbench.tsx; apps/web/app/api/claims/batch/propose/route.ts; apps/web/e2e/claims-agent.spec.ts
+- tests: apps/web/e2e/claims-agent.spec.ts; apps/api/tests/test_agent.py; live Playwright claims workflow; SQLite audit proof for claim_batch_post
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_agent.py tests/test_kpis.py 11 passed
+- pnpm e2e: targeted claims-agent 1 passed; full suite remains blocked by unrepaired future-goal reports, voice, inventory, payroll, and stale dashboard/chat specs noted in Goal 5
+- pnpm --filter @denta/web build: green, 55 routes generated
+- pnpm --filter @denta/ui lint: green
+- pnpm --filter @denta/web lint: green
+- make eval: green, 14 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-7/claims-batch-post-hitl.png; docs/test-evidence/goal-7/live-claims-batch-post-approved.png; docs/test-evidence/goal-7/live-claims-mobile.png
+- notes: Added tenant-scoped ClaimsAgent batch proposals for post and appeal flows, clean typed tool traces, HITL interrupts, stable claim-batch idempotency keys, batch executors, audit rows, and right-side Copilot actions from selected claim rows. Live browser proof selected three real tenant claims, rendered claim_batch_post HITL, approved it, wrote one audit row with three claims, submitted all three rows, had zero console/request failures, and mobile document width stayed 390px.
+
+STATUS: UX REBUILD GOAL 8 IN PROGRESS
