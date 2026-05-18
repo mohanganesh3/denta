@@ -4,6 +4,7 @@ p, owner, claims, appeal
 p, owner, appointments, read
 p, owner, appointments, book
 p, owner, appointments, reschedule
+p, owner, qbo_journal_entries, post
 p, owner, recall, read
 p, owner, recall, assign
 p, owner, communications, read
@@ -14,6 +15,7 @@ p, office_manager, claims, appeal
 p, office_manager, appointments, read
 p, office_manager, appointments, book
 p, office_manager, appointments, reschedule
+p, office_manager, qbo_journal_entries, post
 p, office_manager, recall, read
 p, office_manager, recall, assign
 p, office_manager, communications, read

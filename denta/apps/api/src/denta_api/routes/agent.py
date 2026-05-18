@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timedelta
 from typing import Annotated, Any
@@ -16,7 +17,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
+from qbo_client import (
+    QboJournalEntryCreate,
+    QboOAuthConfig,
+    QuickBooksClient,
+    QuickBooksOAuthClient,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,6 +46,7 @@ from denta_api.models import (
 )
 from denta_api.rbac import role_allowed
 from denta_api.schemas import AgentMutationRequest, AgentStreamRequest, ApprovalResumeRequest
+from denta_api.services.qbo import QuickBooksJournalEntryPoster
 from denta_api.settings import Settings, get_settings
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
@@ -144,6 +152,7 @@ def resume_mutation(
     payload: ApprovalResumeRequest,
     user: Annotated[User, Depends(tenant_scoped_user)],
     db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, Any]:
     decision = payload.decision.lower()
     if decision not in {"approved", "rejected"}:
@@ -173,7 +182,7 @@ def resume_mutation(
         run.completed_at = utc_now()
         db.commit()
         return {"command": str(resume_command), "status": "rejected"}
-    before, after = execute_approved_action(db, user=user, proposal=proposal)
+    before, after = execute_approved_action(db, user=user, proposal=proposal, settings=settings)
     db.add(
         AuditLog(
             id=new_id(),
@@ -422,11 +431,11 @@ def enforce_action(user: User, proposal: dict[str, Any]) -> None:
 
 
 def execute_approved_action(
-    db: Session, *, user: User, proposal: dict[str, Any]
+    db: Session, *, settings: Settings, user: User, proposal: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     executor = ACTION_EXECUTORS.get(str(proposal["action"]))
     if executor is not None:
-        return executor(db, user, proposal)
+        return executor(db, user, proposal, settings)
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         detail="unsupported action",
@@ -434,8 +443,9 @@ def execute_approved_action(
 
 
 def execute_post_claim(
-    db: Session, user: User, proposal: dict[str, Any]
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
     claim = tenant_claim(db, user, str(proposal["resource_id"]))
     before = claim_snapshot(claim)
     claim.status = "submitted"
@@ -444,8 +454,9 @@ def execute_post_claim(
 
 
 def execute_claim_appeal(
-    db: Session, user: User, proposal: dict[str, Any]
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
     claim = tenant_claim(db, user, str(proposal["resource_id"]))
     before = claim_snapshot(claim)
     claim.status = "appealed"
@@ -453,8 +464,9 @@ def execute_claim_appeal(
 
 
 def execute_reschedule(
-    db: Session, user: User, proposal: dict[str, Any]
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
     appointment = tenant_appointment(db, user, str(proposal["resource_id"]))
     before = appointment_snapshot(appointment)
     duration = appointment.scheduled_end - appointment.scheduled_start
@@ -464,8 +476,9 @@ def execute_reschedule(
 
 
 def execute_assign_recall(
-    db: Session, user: User, proposal: dict[str, Any]
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
     recall = tenant_recall(db, user, str(proposal["resource_id"]))
     before = recall_snapshot(recall)
     recall.status = "scheduled"
@@ -473,8 +486,9 @@ def execute_assign_recall(
 
 
 def execute_appointment_book(
-    db: Session, user: User, proposal: dict[str, Any]
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
     after = dict(proposal["after"])
     idempotency_key = str(after["idempotency_key"])
     marker = f"agent:{idempotency_key}"
@@ -508,8 +522,9 @@ def execute_appointment_book(
 
 
 def execute_patient_sms(
-    db: Session, user: User, proposal: dict[str, Any]
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
     patient = tenant_patient(db, user, str(proposal["resource_id"]))
     before = {"patient_id": patient.id}
     after = dict(proposal["after"])
@@ -530,6 +545,80 @@ def execute_patient_sms(
     return before, after
 
 
+def execute_qbo_journal_entries(
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    if not all(
+        [
+            settings.qbo_client_id,
+            settings.qbo_client_secret,
+            settings.qbo_realm_id,
+            settings.qbo_refresh_token,
+        ]
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="QuickBooks sandbox credentials are required before posting journal entries.",
+        )
+    entries = [
+        QboJournalEntryCreate.model_validate(entry["payload"])
+        for entry in proposal.get("entries", [])
+        if isinstance(entry, dict)
+    ]
+    request_ids = [
+        str(entry["request_id"]) for entry in proposal.get("entries", []) if isinstance(entry, dict)
+    ]
+    posted = asyncio.run(post_qbo_entries(db, user, settings, entries, request_ids))
+    return dict(proposal["before"]), {
+        "entry_count": len(posted),
+        "posted": posted,
+        "status": "posted",
+    }
+
+
+async def post_qbo_entries(
+    db: Session,
+    user: User,
+    settings: Settings,
+    entries: list[QboJournalEntryCreate],
+    request_ids: list[str],
+) -> list[dict[str, Any]]:
+    oauth_config = QboOAuthConfig(
+        auth_url=settings.qbo_auth_url,
+        client_id=str(settings.qbo_client_id),
+        client_secret=SecretStr(str(settings.qbo_client_secret)),
+        redirect_uri=settings.qbo_redirect_uri,
+        token_url=settings.qbo_token_url,
+    )
+    async with QuickBooksOAuthClient(config=oauth_config) as oauth:
+        tokens = await oauth.refresh_access_token(str(settings.qbo_refresh_token))
+    qbo = QuickBooksClient(
+        access_token=tokens.access_token.get_secret_value(),
+        base_url=settings.qbo_base_url,
+        minor_version=settings.qbo_minor_version,
+        realm_id=str(settings.qbo_realm_id),
+    )
+    poster = QuickBooksJournalEntryPoster(db)
+    posted = []
+    for entry, request_id in zip(entries, request_ids, strict=True):
+        result = await poster.post(
+            client=qbo,
+            entry=entry,
+            realm_id=str(settings.qbo_realm_id),
+            request_id=request_id,
+            tenant_id=user.tenant_id,
+        )
+        posted.append(
+            {
+                "qbo_id": result.qbo_id,
+                "request_id": request_id,
+                "reused_existing": result.reused_existing,
+                "sync_token": result.sync_token,
+            }
+        )
+    return posted
+
+
 def parse_datetime(value: str) -> datetime:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return parsed
@@ -541,6 +630,7 @@ ACTION_EXECUTORS = {
     "draft_patient_sms": execute_patient_sms,
     "mark_claim_appealed": execute_claim_appeal,
     "post_claim": execute_post_claim,
+    "qbo_journalentry_create": execute_qbo_journal_entries,
     "reschedule_appointment": execute_reschedule,
 }
 

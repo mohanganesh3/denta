@@ -437,3 +437,22 @@ V2 GOAL 9 — SchedulingAgent + automated scheduling : DONE @ 6cb24a1
 - notes: Added typed SchedulingAgent tools for slot finding, recall scoring, and appointment proposal; Huddle HITL approval writes through the shared interrupt resume path, audit log, Casbin appointments:book policy, and idempotency key replay protection.
 
 STATUS: V2 GOAL 10 IN PROGRESS
+
+---
+
+V2 GOAL 10 — ReportingAgent + accounting-ready reports : BLOCKED @ pending
+- code: packages/agent/src/denta_agent/reporting.py; apps/api/src/denta_api/routes/reports.py; apps/api/src/denta_api/routes/agent.py; apps/web/app/reports; apps/web/app/api/reports; apps/api/src/denta_api/casbin_policy.csv
+- tests: packages/agent/tests/test_reporting.py; apps/api/tests/test_reports.py; apps/web/e2e/reports.spec.ts; live Browser run on `/reports`
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 102 passed
+- pnpm e2e: 28 passed
+- pnpm build: green, 40 app routes generated
+- uv run alembic upgrade head: green from apps/api
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-10/live-reports-qbo-gate.png; docs/test-evidence/v2-goal-10/live-db-qbo-gate.json; docs/test-evidence/v2-goal-10/look-test.json
+- notes: ReportingAgent now builds a 10-entry balanced month-close packet from ledger rows, pauses through FinancialPost HITL, and refuses QBO posting before any `qbo_journal_entry_posts` row when QBO sandbox credentials are absent. Live QBO posting acceptance remains blocked until QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN, and QBO_REALM_ID are configured.
+
+STATUS: V2 GOAL 11 IN PROGRESS

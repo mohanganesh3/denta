@@ -9,13 +9,14 @@ from denta_agent.write_tools import (
 )
 
 
-def test_goal9_write_tool_contract_names() -> None:
+def test_write_tool_contract_names_include_financial_actions() -> None:
     assert WRITE_TOOL_ACTIONS == {
         "assign_recall",
         "appointment_book",
         "draft_patient_sms",
         "mark_claim_appealed",
         "post_claim",
+        "qbo_journalentry_create",
         "reschedule_appointment",
     }
 

@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-05-18T11:06:01.353Z",
+  "screenshot": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-10/live-reports-qbo-gate.png",
+  "rubric": {
+    "single_dominant_color": "yes",
+    "intentional_type_stack": "yes",
+    "visible_interactive_states": "yes",
+    "tabular_numbers": "yes",
+    "authored_empty_or_blocked_state": "yes",
+    "load_bearing_icons_only": "yes",
+    "asymmetric_layout": "yes",
+    "substantive_heading": "yes",
+    "grayscale_hierarchy": "yes",
+    "dentist_trust": "yes"
+  },
+  "notes": "Reports page renders a balanced month-close packet, FinancialPost HITL card, and explicit QBO credential gate without claiming a live post."
+}

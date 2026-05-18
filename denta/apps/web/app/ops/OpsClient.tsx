@@ -72,6 +72,7 @@ export default function OpsClient() {
         <a href="/huddle">Huddle</a>
         <a href="/dashboard">KPIs</a>
         <a href="/chat">Agent</a>
+        <a href="/reports">Reports</a>
         <a href="/payroll">Payroll</a>
       </nav>
 

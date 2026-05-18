@@ -24,6 +24,7 @@ WriteActionName = Literal[
     "draft_patient_sms",
     "mark_claim_appealed",
     "post_claim",
+    "qbo_journalentry_create",
     "reschedule_appointment",
 ]
 
@@ -75,6 +76,7 @@ WRITE_TOOL_ACTIONS = frozenset(
         "draft_patient_sms",
         "mark_claim_appealed",
         "post_claim",
+        "qbo_journalentry_create",
         "reschedule_appointment",
     }
 )
