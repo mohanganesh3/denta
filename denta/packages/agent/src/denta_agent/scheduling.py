@@ -45,6 +45,7 @@ class SlotFindResult(BaseModel):
 class RecallScoreArgs(BaseModel):
     target_date: date
     limit: int = 4
+    preferred_recall_id: str | None = None
 
 
 class RecallCandidate(BaseModel):
@@ -97,6 +98,7 @@ class SchedulingDeps:
 def propose_scheduling_booking(
     db: Session,
     *,
+    preferred_recall_id: str | None = None,
     sarvam_api_key: str | None = None,
     sarvam_base_url: str = "https://api.sarvam.ai/v1",
     target_date: date,
@@ -107,7 +109,12 @@ def propose_scheduling_booking(
         sarvam_api_key=sarvam_api_key,
         sarvam_base_url=sarvam_base_url,
     )
-    prompt = f"Target date: {target_date.isoformat()}\nDuration minutes: 60\nSurface: Huddle"
+    prompt = (
+        f"Target date: {target_date.isoformat()}\n"
+        "Duration minutes: 60\n"
+        f"Preferred recall UUID: {preferred_recall_id or ''}\n"
+        "Surface: Huddle"
+    )
     result = agent.run_sync(
         prompt,
         deps=SchedulingDeps(db=db, tenant_id=tenant_id, user_id=user_id),
@@ -228,11 +235,18 @@ def local_scheduling_model(messages: list[ModelMessage], info: AgentInfo) -> Mod
             ]
         )
     if recall_result is None:
+        preferred_recall_id = preferred_recall_id_from_prompt(prompt)
         return ModelResponse(
             parts=[
                 ToolCallPart(
                     "od_recall_score_batch",
-                    {"payload": {"limit": 4, "target_date": target_date}},
+                    {
+                        "payload": {
+                            "limit": 4,
+                            "preferred_recall_id": preferred_recall_id,
+                            "target_date": target_date,
+                        }
+                    },
                 )
             ]
         )
@@ -326,19 +340,52 @@ def slot_is_open(
 def score_recall_candidates(
     db: Session, tenant_id: str, payload: RecallScoreArgs
 ) -> list[RecallCandidate]:
-    rows = db.execute(
-        text(
-            """
-            select r.id as recall_id, r.patient_id, r.due_at, p.first_name, p.last_name
-            from recall_targets r
-            join patients p on p.id = r.patient_id
-            where r.tenant_id = :tenant_id and r.status = 'due'
-            order by r.due_at
-            limit :limit
-            """
-        ),
-        {"limit": payload.limit, "tenant_id": tenant_id},
-    ).mappings().all()
+    rows = []
+    if payload.preferred_recall_id:
+        rows.extend(
+            db.execute(
+                text(
+                    """
+                    select r.id as recall_id, r.patient_id, r.due_at, p.first_name, p.last_name
+                    from recall_targets r
+                    join patients p on p.id = r.patient_id
+                    where r.tenant_id = :tenant_id
+                      and r.status = 'due'
+                      and r.id = :preferred_recall_id
+                    limit 1
+                    """
+                ),
+                {
+                    "preferred_recall_id": payload.preferred_recall_id,
+                    "tenant_id": tenant_id,
+                },
+            )
+            .mappings()
+            .all()
+        )
+    rows.extend(
+        db.execute(
+            text(
+                """
+                select r.id as recall_id, r.patient_id, r.due_at, p.first_name, p.last_name
+                from recall_targets r
+                join patients p on p.id = r.patient_id
+                where r.tenant_id = :tenant_id
+                  and r.status = 'due'
+                  and (:preferred_recall_id is null or r.id != :preferred_recall_id)
+                order by r.due_at
+                limit :limit
+                """
+            ),
+            {
+                "limit": max(payload.limit - len(rows), 0),
+                "preferred_recall_id": payload.preferred_recall_id,
+                "tenant_id": tenant_id,
+            },
+        )
+        .mappings()
+        .all()
+    )
     candidates: list[RecallCandidate] = []
     for row in rows:
         due_at = ensure_datetime(row["due_at"])
@@ -364,6 +411,15 @@ def target_date_from_prompt(prompt: str) -> date:
         if line.startswith(marker):
             return date.fromisoformat(line.removeprefix(marker).strip())
     return datetime.now(UTC).date()
+
+
+def preferred_recall_id_from_prompt(prompt: str) -> str | None:
+    marker = "Preferred recall UUID:"
+    for line in prompt.splitlines():
+        if line.startswith(marker):
+            value = line.removeprefix(marker).strip()
+            return value or None
+    return None
 
 
 def last_tool_return(

@@ -6,7 +6,7 @@ import { Button } from "@denta/ui";
 
 import styles from "./PracticeCopilot.module.css";
 
-type CopilotMode = "approval" | "read";
+type CopilotMode = "approval" | "read" | "scheduling";
 
 type AgentEvent = {
   name: string;
@@ -27,6 +27,7 @@ type ApprovalPayload = {
   diff?: Record<string, unknown>;
   resource: string;
   resource_id: string;
+  tool_trace?: unknown[];
 };
 
 type ApprovalState = {
@@ -46,6 +47,7 @@ type CopilotCommand = {
 type CopilotCommandEvent = {
   message: string;
   mode: CopilotMode;
+  resourceId?: string | null;
 };
 
 declare global {
@@ -105,7 +107,7 @@ export function PracticeCopilot({
   useEffect(() => {
     function onCommand(event: CustomEvent<CopilotCommandEvent>) {
       setInput(event.detail.message);
-      void runCommand(event.detail.message, event.detail.mode);
+      void runCommand(event.detail.message, event.detail.mode, event.detail.resourceId);
     }
     window.addEventListener("denta-copilot-command", onCommand);
     return () => window.removeEventListener("denta-copilot-command", onCommand);
@@ -124,15 +126,27 @@ export function PracticeCopilot({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const command = commands.find((item) => item.label === input.trim());
-    await runCommand(command?.message ?? input, command?.mode ?? "read");
+    const typedSlash = input.trim() === "/schedule fill-gaps";
+    await runCommand(
+      command?.message ?? input,
+      command?.mode ?? (typedSlash ? "scheduling" : "read")
+    );
   }
 
-  async function runCommand(message: string, mode: CopilotMode) {
+  async function runCommand(
+    message: string,
+    mode: CopilotMode,
+    resourceIdOverride?: string | null
+  ) {
     if (!message.trim()) {
       return;
     }
     if (mode === "approval") {
       await startApproval(message);
+      return;
+    }
+    if (mode === "scheduling") {
+      await startSchedulingProposal(resourceIdOverride);
       return;
     }
     await streamAnswer(message);
@@ -191,6 +205,43 @@ export function PracticeCopilot({
     setApproval(body);
     storeThread(body.thread_id ?? threadId);
     setAnswer("This write is paused. Review the before and after state before resuming.");
+    setStatus("Waiting for approval");
+  }
+
+  async function startSchedulingProposal(resourceIdOverride?: string | null) {
+    setApproval(null);
+    setApprovalResult("");
+    setEditOpen(false);
+    setEditNote("");
+    setStatus("Running SchedulingAgent tools");
+    const response = await fetch("/api/scheduling/propose", {
+      body: JSON.stringify({
+        recall_id: currentPath === "/recall" ? resourceIdOverride ?? selectedResourceId : null,
+        target_date: "2026-05-19",
+        thread_id: threadId
+      }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { detail?: string };
+      setStatus(body.detail ?? "Scheduling proposal could not be created");
+      return;
+    }
+    const body = (await response.json()) as ApprovalState;
+    setApproval(body);
+    storeThread(body.thread_id ?? threadId);
+    const trace = body.approval.tool_trace;
+    if (Array.isArray(trace)) {
+      setEvents(
+        trace.map((name) => ({
+          name: String(name),
+          payload: { source: "SchedulingAgent" },
+          type: "on_tool_end"
+        }))
+      );
+    }
+    setAnswer("SchedulingAgent found a slot and recall patient. Booking is paused for approval.");
     setStatus("Waiting for approval");
   }
 
@@ -462,6 +513,25 @@ function contextualCommands(
       message: "find recall patients who can fill an open hygiene slot today",
       mode: "read"
     });
+    commands.push({
+      label: "Fill next gap",
+      message: "/schedule fill-gaps",
+      mode: "scheduling"
+    });
+  }
+  if (currentPath === "/dashboard" || currentPath === "/recall") {
+    commands.push({
+      label: "Fill next gap",
+      message: "/schedule fill-gaps",
+      mode: "scheduling"
+    });
+  }
+  if (currentPath === "/recall" && selectedResourceId) {
+    commands.push({
+      label: `Assign ${selectedResourceLabel ?? "selected recall"}`,
+      message: `assign recall ${selectedResourceId}`,
+      mode: "approval"
+    });
   }
   if (currentPath === "/claims" && selectedResourceId) {
     commands.push({
@@ -489,6 +559,9 @@ function defaultPrompt(currentPath: string): string {
   }
   if (currentPath === "/schedule") {
     return "find recall patients who can fill an open hygiene slot today";
+  }
+  if (currentPath === "/recall") {
+    return "/schedule fill-gaps";
   }
   return "show me unpaid claims older than 60 days";
 }

@@ -19,6 +19,7 @@ router = APIRouter(prefix="/api/scheduling", tags=["scheduling"])
 
 
 class SchedulingProposalRequest(BaseModel):
+    recall_id: str | None = None
     target_date: date | None = None
     thread_id: str | None = None
 
@@ -34,6 +35,7 @@ def propose_booking(
     thread = resolve_thread(db, user=user, thread_id=payload.thread_id)
     proposal = propose_scheduling_booking(
         db,
+        preferred_recall_id=payload.recall_id,
         sarvam_api_key=settings.sarvam_api_key if settings.agent_live_sarvam else None,
         target_date=target_date,
         tenant_id=user.tenant_id,
@@ -91,4 +93,5 @@ def propose_booking(
         "langgraph": graph_pause,
         "run_id": run.id,
         "status": "interrupted",
+        "thread_id": thread.id,
     }

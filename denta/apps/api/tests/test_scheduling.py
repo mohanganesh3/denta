@@ -91,3 +91,19 @@ def test_scheduling_agent_interrupts_and_books_idempotently(tmp_path: Path) -> N
     )
     assert second_resume.status_code == 200
     assert appointment_count(context) == before_count + 1
+
+
+def test_recall_workbench_scores_real_rows(tmp_path: Path) -> None:
+    context = build_context(tmp_path)
+    response = context.client.get(
+        "/api/workbench/recall?horizon=due",
+        headers=auth_header(context),
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["recalls"]
+    first = body["recalls"][0]
+    assert first["score"] >= body["recalls"][-1]["score"]
+    assert first["patient_id"]
+    assert first["factors"]
+    assert "recall targets joined to patients" in body["source_query"]

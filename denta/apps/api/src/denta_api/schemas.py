@@ -173,6 +173,33 @@ class ClaimWorkbenchResponse(BaseModel):
     source_query: str
 
 
+class RecallScoreFactor(BaseModel):
+    label: str
+    value: str
+    source: str
+
+
+class RecallWorkbenchRow(BaseModel):
+    id: str
+    patient_id: str
+    patient_name: str
+    due_at: str
+    last_visit: str | None
+    value_cents: int
+    score: float
+    confidence: str
+    last_touch_days: int
+    insurance: str | None
+    status: str
+    factors: list[RecallScoreFactor]
+    source_query: str
+
+
+class RecallWorkbenchResponse(BaseModel):
+    recalls: list[RecallWorkbenchRow]
+    source_query: str
+
+
 class OpenDentalAppointmentsResponse(BaseModel):
     practice_id: str
     date: str

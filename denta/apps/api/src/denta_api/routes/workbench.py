@@ -21,6 +21,8 @@ from denta_api.models import (
     Procedure,
     Provider,
     RecallTarget,
+    TreatmentPlan,
+    TreatmentPlanProcedure,
     User,
 )
 from denta_api.schemas import (
@@ -28,6 +30,9 @@ from denta_api.schemas import (
     ClaimWorkbenchRow,
     PatientWorkbenchResponse,
     PatientWorkbenchRow,
+    RecallScoreFactor,
+    RecallWorkbenchResponse,
+    RecallWorkbenchRow,
     ScheduleAppointmentRow,
     ScheduleGapRow,
     ScheduleWorkbenchResponse,
@@ -225,6 +230,53 @@ def patients_workbench(
     )
 
 
+@router.get("/recall", response_model=RecallWorkbenchResponse)
+def recall_workbench(
+    user: Annotated[User, Depends(tenant_scoped_user)],
+    db: Annotated[Session, Depends(get_db)],
+    horizon: Annotated[str, Query(pattern="^(due|next_30|treatment)$")] = "due",
+) -> RecallWorkbenchResponse:
+    today = datetime.now(UTC)
+    stmt = (
+        select(RecallTarget, Patient, InsuranceCarrier.name)
+        .join(Patient, RecallTarget.patient_id == Patient.id)
+        .outerjoin(InsurancePlan, Patient.primary_insurance_id == InsurancePlan.id)
+        .outerjoin(InsuranceCarrier, InsurancePlan.carrier_id == InsuranceCarrier.id)
+        .where(RecallTarget.tenant_id == user.tenant_id)
+    )
+    if horizon == "due":
+        stmt = stmt.where(RecallTarget.status == "due", RecallTarget.due_at <= today)
+    elif horizon == "next_30":
+        stmt = stmt.where(
+            RecallTarget.status == "due",
+            RecallTarget.due_at <= today + timedelta(days=30),
+        )
+    else:
+        stmt = stmt.where(RecallTarget.status == "due")
+    rows = db.execute(stmt.order_by(RecallTarget.due_at).limit(120)).all()
+    patient_ids = [patient.id for _, patient, _ in rows]
+    last_visit_by_patient = last_visit_map(db, user, patient_ids)
+    value_by_patient = unscheduled_value_map(db, user, patient_ids)
+    scored = [
+        recall_row(
+            carrier=carrier,
+            last_visit=last_visit_by_patient.get(patient.id),
+            patient=patient,
+            recall=recall,
+            today=today,
+            value_cents=value_by_patient.get(patient.id, 0),
+        )
+        for recall, patient, carrier in rows
+    ]
+    return RecallWorkbenchResponse(
+        recalls=sorted(scored, key=lambda item: item.score, reverse=True),
+        source_query=(
+            "recall targets joined to patients, insurance carriers, treatment plans, "
+            "treatment plan procedures, and appointment history"
+        ),
+    )
+
+
 @router.get("/claims", response_model=ClaimWorkbenchResponse)
 def claims_workbench(
     user: Annotated[User, Depends(tenant_scoped_user)],
@@ -297,6 +349,105 @@ def claims_workbench(
             for claim, patient, carrier in rows
         ],
         source_query="tenant-scoped claims queue with carrier, provider, line, and aging context",
+    )
+
+
+def last_visit_map(db: Session, user: User, patient_ids: list[str]) -> dict[str, datetime]:
+    if not patient_ids:
+        return {}
+    rows = db.execute(
+        select(Appointment.patient_id, func.max(Appointment.scheduled_start))
+        .where(
+            Appointment.tenant_id == user.tenant_id,
+            Appointment.patient_id.in_(patient_ids),
+            Appointment.scheduled_start <= datetime.now(UTC),
+            Appointment.status.in_(["scheduled", "confirmed", "arrived", "completed"]),
+        )
+        .group_by(Appointment.patient_id)
+    ).all()
+    return {patient_id: as_utc(value) for patient_id, value in rows if value is not None}
+
+
+def unscheduled_value_map(db: Session, user: User, patient_ids: list[str]) -> dict[str, int]:
+    if not patient_ids:
+        return {}
+    rows = db.execute(
+        select(
+            TreatmentPlan.patient_id,
+            func.coalesce(func.sum(TreatmentPlanProcedure.fee_cents), 0),
+        )
+        .join(
+            TreatmentPlanProcedure,
+            TreatmentPlanProcedure.treatment_plan_id == TreatmentPlan.id,
+        )
+        .where(
+            TreatmentPlan.tenant_id == user.tenant_id,
+            TreatmentPlan.patient_id.in_(patient_ids),
+            TreatmentPlan.status.in_(["presented", "accepted"]),
+            TreatmentPlanProcedure.tenant_id == user.tenant_id,
+            TreatmentPlanProcedure.status.in_(["presented", "accepted"]),
+        )
+        .group_by(TreatmentPlan.patient_id)
+    ).all()
+    return {patient_id: int(value or 0) for patient_id, value in rows}
+
+
+def recall_row(
+    *,
+    carrier: str | None,
+    last_visit: datetime | None,
+    patient: Patient,
+    recall: RecallTarget,
+    today: datetime,
+    value_cents: int,
+) -> RecallWorkbenchRow:
+    due_at = as_utc(recall.due_at)
+    overdue_days = max((today.date() - due_at.date()).days, 0)
+    last_touch_days = max((today.date() - as_utc(recall.updated_at).date()).days, 0)
+    value_lift = min(value_cents / 500000, 0.18)
+    overdue_lift = min(overdue_days / 240, 0.2)
+    insurance_lift = 0.08 if carrier else 0
+    recency_lift = 0.06 if last_touch_days <= 30 else 0.02
+    score = round(min(0.94, 0.52 + overdue_lift + value_lift + insurance_lift + recency_lift), 2)
+    confidence = "high" if score >= 0.78 else "medium" if score >= 0.68 else "watch"
+    return RecallWorkbenchRow(
+        confidence=confidence,
+        due_at=due_at.isoformat(),
+        factors=[
+            RecallScoreFactor(
+                label="Recall due",
+                source="recall_targets.due_at",
+                value=f"{overdue_days} days overdue",
+            ),
+            RecallScoreFactor(
+                label="Unscheduled value",
+                source="treatment_plan_procedures.fee_cents",
+                value=f"${value_cents / 100:,.0f}",
+            ),
+            RecallScoreFactor(
+                label="Insurance",
+                source="patients.primary_insurance_id",
+                value=carrier or "self-pay or not recorded",
+            ),
+            RecallScoreFactor(
+                label="Last touch",
+                source="recall_targets.updated_at",
+                value=f"{last_touch_days} days ago",
+            ),
+        ],
+        id=recall.id,
+        insurance=carrier,
+        last_touch_days=last_touch_days,
+        last_visit=last_visit.date().isoformat() if last_visit else None,
+        patient_id=patient.id,
+        patient_name=f"{patient.last_name}, {patient.first_name}",
+        score=score,
+        source_query=(
+            "recall target scored from due date, treatment plan value, insurance, "
+            "appointment history, and recall update timestamp"
+        ),
+        status=recall.status,
+        value_cents=value_cents,
     )
 
 

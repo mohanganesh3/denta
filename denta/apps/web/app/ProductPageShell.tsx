@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { PracticeCopilot } from "./PracticeCopilot";
 
-const navItems: NavItem[] = [
+export const productNavItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/schedule", label: "Schedule" },
   { href: "/patients", label: "Patients" },
@@ -17,7 +17,7 @@ const navItems: NavItem[] = [
   { href: "/settings", label: "Settings" }
 ];
 
-const statuses: ConnectionStatus[] = [
+export const productStatuses: ConnectionStatus[] = [
   { label: "Open Dental", state: "review" },
   { label: "QuickBooks", state: "review" },
   { label: "Sarvam", state: "review" },
@@ -49,8 +49,8 @@ export function ProductPageShell({
   return (
     <ProductShell
       currentPath={currentPath}
-      navItems={navItems}
-      statuses={statuses}
+      navItems={productNavItems}
+      statuses={productStatuses}
       copilot={
         <PracticeCopilot
           context={pageSuggestions[currentPath] ?? "Ask a practice-data question from this surface."}
