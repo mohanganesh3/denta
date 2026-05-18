@@ -1,60 +1,119 @@
-# Denta v2 Plan
+# Denta UX Rebuild Plan
 
-Each goal is independently committable and must reference `docs/rubric.md`, the relevant storyboard
-fixture, `docs/features/v2-practice-agent-plan.md`, screenshot evidence, antislop checks, and
-real-source grounding before it can be marked green.
+This plan replaces the earlier frontend build contract. The current mission is to rebuild the
+frontend, UX, and integration surfaces from wireframes before React implementation. Backend pieces
+that already work can be kept only when they satisfy the real-source, HITL, and typed-agent rules.
 
-**Goal 1 - Design before code.** Storyboards B1/B2/B3 written into
-`docs/storyboards/*.md`; design tokens `packages/tokens/`; look-test rubric in `docs/rubric.md`;
-antislop linter spec in `tools/antislop/spec.md`. **Acceptance**: rubric file referenced by every
-later goal's acceptance.
+Every goal must pass:
 
-**Goal 2 - Storybook wireframes.** Every screen in B1/B2/B3 rendered in Storybook 8 with v2 tokens
-and no lorem text; values are typed bracket markers. **Acceptance**: zero numeric literals outside
-Storybook `__fixtures__/` files.
+- `pnpm antislop`
+- `pnpm scan:secrets`
+- `scripts/audit.sh`
+- relevant unit/API/browser checks
+- screenshot evidence at 1440x900 and 390x844 when a UI exists
+- the 3-second look-test in `docs/wireframes/README.md`
 
-**Goal 3 - Auth + RBAC + tenant skeleton.** Audit what survives from commit `55124fb`. Keep a file
-only if it has no shadcn-default classes, passes antislop, and has tests. Ship Casbin policy and
-Auth.js v5 tenant scoping. **Acceptance**: cross-tenant access denied test passes.
+## Goal 1 - Wireframes + Design System + Linter
 
-**Goal 4 - Open Dental client + cache.** `packages/opendental_client/` covers required Open Dental
-endpoints; `apps/api/services/od_cache.py` writes through Postgres and honors webhook invalidation.
-**Acceptance**: appointment API returns identical JSON from live Open Dental and warm cache; 60s soak
-does not trip throttle.
+Create ASCII wireframes in `docs/wireframes/` for every product and marketing screen. Build
+`packages/ui/tokens.css` from the rebuild token contract. Build `tools/antislop/` with static,
+ESLint-compatible, and Playwright DOM checks. Do not write React code before this goal is committed.
 
-**Goal 5 - QuickBooks Sandbox client.** OAuth round-trip, dental entity mappings, idempotent journal
-entry poster. **Acceptance**: create a real journal entry in a QuickBooks sandbox and verify it.
+Acceptance: every required wireframe exists, tokens expose the Denta v2 variables, and
+`pnpm antislop` runs green.
 
-**Goal 6 - Gusto demo client or preview.** Demo client implements reads; PreviewAgent implements
-write-gated screens. **Acceptance**: payroll preview shows real demo employees or an explicitly
-documented preview fallback, and honest dialog renders verbatim.
+## Goal 2 - App Shell + Design Primitives
 
-**Goal 7 - Marketing site + Huddle View + Ops Cockpit.** Two-surface app with real data from Goals
-4-6. Marketing has only two teaser screens. **Acceptance**: Huddle View on a tenant pointed at Open
-Dental test data shows production, collections, and recall list from live/cache data; antislop green
-on every route.
+Build the authenticated shell: 200px left nav, max-1200px main area, persistent 360px right Copilot,
+bottom status bar, mobile drawer behavior, and Command K toggle. Build primitives in `packages/ui`:
+Button, Card, DataTable, KPIStat, Sheet, CommandPalette, Badge, Chart wrapper, CopilotPanel,
+HITLCard, ToolCallCard, CitationChip, EmptyState, LoadingSkeleton, and ErrorBoundary.
 
-**Goal 8 - Agent v2 supervisor + InfoAgent.** LangGraph supervisor wired, semantic layer loaded,
-InfoAgent answers KPI questions with citations. **Acceptance**: "why is L3 collection rate down?"
-answers in under 3 seconds with at least two citations to real Open Dental ClaimNums.
+Acceptance: Playwright screenshots at desktop and mobile; Copilot toggles with Command K; Storybook
+stories exist for primitives; antislop green.
 
-**Goal 9 - SchedulingAgent + automated scheduling.** Full Sara Huddle flow operational.
-**Acceptance**: from a clean Open Dental test state, the agent fills one open slot with HITL and Open
-Dental shows the appointment.
+## Goal 3 - Dashboard
 
-**Goal 10 - ReportingAgent + accounting-ready reports.** Daysheet PDF, month-close packet, and QBO
-posting. **Acceptance**: month-close produces a PDF, posts at least ten journal entries visible in
-QBO sandbox, and reconciles within $0.01.
+Build the dashboard exactly to `docs/wireframes/01-dashboard.md`. Use real KPI APIs, Recharts with
+token colors, provider scorecards, schedule gaps, AR aging, open claims, and week strip.
 
-**Goal 11 - VoiceAgent + WebRTC outbound.** Full Priya recall block flow. **Acceptance**: recorded
-simulated call books an appointment; takeover and hand-back work; transcripts and audit are
-complete.
+Acceptance: every number traces to API response; production gap is visible within three seconds;
+charts have source tooltips; antislop green.
 
-**Goal 12 - PreviewAgent + three honest screens.** Inventory, Inbound Voice, and Payroll ship with
-canonical honest dialog language. **Acceptance**: linter passes honest-preview phrasing on every
-screen.
+## Goal 4 - Schedule + Patients + Claims Pages
 
-**Goal 13 - Eval harness, observability, deploy, demo film.** Logfire/OTel wired to every agent run,
-pgvector eval suite, and unattended Playwright film capture. **Acceptance**: `make demo` produces
-`dist/demo.mp4` at 3:00 +/- 5s; every rubric question is yes on every captured frame; no antislop
-failure in the bundle.
+Build schedule, patient index, and claims work queue to their wireframes. Include sorting, filters,
+detail sheets, status pills, batch actions, and source-row highlighting.
+
+Acceptance: all pages render with real data, sorting and filters work, detail sheets work, claims
+batch selection can start a Copilot HITL proposal.
+
+## Goal 5 - Copilot Panel
+
+Wire the persistent right-side Copilot to the LangGraph SSE endpoint. Render supervisor plans, token
+streams, tool cards, citations, HITL approvals, slash commands, page-aware suggestions, and voice
+toggle.
+
+Acceptance: unpaid-claims question streams tool events and citations; citation click highlights a
+source row; write action creates a HITL card; approval writes audit row.
+
+## Goal 6 - Recall + Scheduling Agent
+
+Build recall workbench and fill-gaps flow. Copilot scores recall patients, proposes slots, pauses
+for HITL, and books through Open Dental cache or live API boundary.
+
+Acceptance: dashboard fill-gap flow creates an interrupted run, approval writes one appointment,
+and repeat approval is idempotent.
+
+## Goal 7 - Claims Agent + Insurance Posting
+
+Build the denied-claim and draft-claim workflows. Selected claims route to ClaimsAgent, draft
+appeals, or ready-to-post batches. Every external write is HITL-gated.
+
+Acceptance: three claims post end-to-end with audit trail and idempotent external request tracking.
+
+## Goal 8 - Reports Agent + QuickBooks Integration
+
+Build daysheet PDF, month-close packet, P and L report, AR report, and QBO journal-entry posting
+proposal.
+
+Acceptance: daysheet PDF opens; month-close packet balances; QBO posting works when sandbox
+credentials are present, otherwise the UI gives an honest credential gate.
+
+## Goal 9 - Voice Agent
+
+Build outbound WebRTC simulation, Copilot voice mode, Sarvam STT/TTS proxy flow, manual takeover,
+hand-back, transcript persistence, and VoiceConfirm HITL.
+
+Acceptance: simulated outbound call books an appointment after HITL; context switch before hand-back
+does not hallucinate a booking tool call.
+
+## Goal 10 - Marketing Site
+
+Build the marketing home and supporting pages using real product screenshots and a recorded agent
+demo strip. No stock art, no generic SaaS copy, no authored product numbers.
+
+Acceptance: crawler finds no broken links or banned copy; hero contains a real dashboard screenshot.
+
+## Goal 11 - Honest Preview Features
+
+Build Inventory, Inbound Voice, and Payroll screens with honest-preview language and real QBO/Gusto
+data where available.
+
+Acceptance: each screen states what is not wired, what the agent can do now, and never implies live
+inventory counts, production inbound telephony, or payroll posting.
+
+## Goal 12 - Agent Stress Test + Eval
+
+Update eval suites for correctness, grounding, counterfactuals, multi-hop reasoning, typos,
+prompt-injection resistance, tool appropriateness, HITL correctness, refusal, streaming realness,
+tool-calling realness, and paraphrase invariance.
+
+Acceptance: `make eval` passes all thresholds.
+
+## Goal 13 - Observability + Deploy + Demo Film
+
+Wire observability, deployment script, and unattended demo film capture.
+
+Acceptance: `make demo` produces playable `dist/demo.mp4`; all status checks are green; final
+`docs/STATUS.md` line is `STATUS: COMPLETE - all 13 goals green at <commit-sha>`.
