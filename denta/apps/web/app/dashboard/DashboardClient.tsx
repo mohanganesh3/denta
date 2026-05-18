@@ -154,6 +154,18 @@ function DashboardSurface() {
   }
 
   const kpis = summary.data.kpis;
+  if (Object.keys(kpis).length === 0 && providers.data.providers.length === 0) {
+    return (
+      <DashboardFrame context="No KPI rows returned from the current practice filters">
+        <EmptyState
+          title="No KPI rows returned"
+          detail="The KPI API responded, but the current range did not return production, collection, or provider rows."
+          action={<Button onClick={() => void Promise.all([summary.refetch(), providers.refetch(), dashboard.refetch()])}>Retry</Button>}
+        />
+      </DashboardFrame>
+    );
+  }
+
   const context = dashboard.data;
   const productionActual = context.production_scheduled_cents;
   const productionGoal = context.production_goal_cents;

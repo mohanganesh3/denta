@@ -34,10 +34,11 @@ test("Payroll preview is owned by PreviewAgent", async ({ page }) => {
   await fulfillPreview(page);
   await page.goto("/payroll");
 
-  await expect(page.locator('[data-screen="PayrollPreview"]')).toBeVisible();
-  await expect(page.getByText("I don't have Gusto demo credentials wired up yet")).toBeVisible();
-  await expect(page.getByText(requiredText)).toBeVisible();
-  await expect(page.getByText("quickbooks_sandbox:JournalEntry")).toBeVisible();
+  const payrollSurface = page.locator('[data-screen="PayrollPreview"]');
+  await expect(payrollSurface).toBeVisible();
+  await expect(payrollSurface.getByText("I don't have Gusto demo credentials wired up yet")).toBeVisible();
+  await expect(payrollSurface.getByText(requiredText)).toBeVisible();
+  await expect(payrollSurface.getByText("quickbooks_sandbox:JournalEntry")).toBeVisible();
   await capture(page, "payroll.png");
 });
 

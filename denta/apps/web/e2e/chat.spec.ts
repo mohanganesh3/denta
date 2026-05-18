@@ -91,8 +91,8 @@ test("approval card renders before and after diff for resume decisions", async (
     .fill("post claim 11111111-1111-1111-1111-111111111111");
   await page.getByRole("button", { name: "Ask" }).click();
   await expect(page.getByLabel("Approval card")).toBeVisible();
-  await expect(page.getByText("Before")).toBeVisible();
-  await expect(page.getByText("After")).toBeVisible();
+  await expect(page.getByText("Before", { exact: true })).toBeVisible();
+  await expect(page.getByText("After", { exact: true })).toBeVisible();
   await expect(page.getByText('"status": "ready"')).toBeVisible();
   await expect(page.getByText('"status": "submitted"')).toBeVisible();
 

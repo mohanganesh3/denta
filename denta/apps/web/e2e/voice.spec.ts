@@ -85,7 +85,7 @@ test("outbound voice handles takeover, date change, hand-back, and HITL booking"
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("Open Dental cache booked with HITL")).toBeVisible();
 
-  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/v2-goal-11");
+  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-9");
   mkdirSync(evidenceDir, { recursive: true });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "voice-outbound.png") });

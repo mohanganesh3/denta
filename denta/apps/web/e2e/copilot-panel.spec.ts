@@ -71,21 +71,27 @@ test("right-side copilot streams tools, highlights claim citations, and resumes 
       status: 200
     })
   );
-  await page.route("**/api/agent/actions/start", async (route) => {
-    const body = JSON.parse(route.request().postData() ?? "{}") as { message: string };
-    expect(body.message).toContain(claimId);
+  await page.route("**/api/claims/batch/propose", async (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}") as {
+      action: string;
+      claim_ids: string[];
+    };
+    expect(body.action).toBe("post");
+    expect(body.claim_ids).toEqual([claimId]);
     route.fulfill({
       json: {
         approval: {
-          action: "post_claim",
+          action: "claim_batch_post",
           after: { claim_id: claimId, status: "submitted" },
           before: { claim_id: claimId, status: "ready" },
+          claim_ids: [claimId],
           diff: {
             after: { status: "submitted" },
-            before: { status: "ready" }
+            before: { claim_count: 1 }
           },
           resource: "claims",
-          resource_id: claimId
+          resource_id: claimId,
+          tool_trace: ["claim_list", "claim_batch_action"]
         },
         interrupt_id: "interrupt-copilot",
         run_id: "run-hitl",
@@ -113,7 +119,7 @@ test("right-side copilot streams tools, highlights claim citations, and resumes 
   await page.getByRole("button", { name: "Post selected claims" }).click();
   const approvalCard = page.getByLabel("HITL approval card");
   await expect(approvalCard).toBeVisible();
-  await expect(approvalCard).toContainText("post_claim");
+  await expect(approvalCard).toContainText("claim_batch_post");
   await expect(approvalCard).toContainText("submitted");
   await approvalCard.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("Approved and audit logged")).toBeVisible();

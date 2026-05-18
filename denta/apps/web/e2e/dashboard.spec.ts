@@ -31,6 +31,35 @@ type ProviderPayload = {
   }>;
 };
 
+type DashboardPayload = {
+  date: string;
+  patient_count: number;
+  new_patient_count: number;
+  no_show_count: number;
+  production_scheduled_cents: number;
+  production_goal_cents: number;
+  schedule_gaps: Array<{
+    duration_min: number;
+    kind: string;
+    operatory: string;
+    source_query: string;
+    starts_at: string;
+  }>;
+  trend: Array<{
+    date: string;
+    production_cents: number;
+    source_query: string;
+    target_cents: number;
+  }>;
+  week: Array<{
+    date: string;
+    label: string;
+    production_cents: number;
+    source_query: string;
+    target_cents: number;
+  }>;
+};
+
 const source = "select real seeded practice rows";
 
 const summaryPayload: KpiPayload = {
@@ -68,6 +97,44 @@ const providerPayload: ProviderPayload = {
   ]
 };
 
+const dashboardPayload: DashboardPayload = {
+  date: "2026-05-19",
+  new_patient_count: 3,
+  no_show_count: 2,
+  patient_count: 24,
+  production_goal_cents: 920000,
+  production_scheduled_cents: 780000,
+  schedule_gaps: [
+    {
+      duration_min: 60,
+      kind: "hygiene",
+      operatory: "Op 2",
+      source_query: "appointments cache gap scan",
+      starts_at: "2026-05-19T10:30:00Z"
+    },
+    {
+      duration_min: 45,
+      kind: "restorative",
+      operatory: "Op 1",
+      source_query: "appointments cache gap scan",
+      starts_at: "2026-05-19T14:15:00Z"
+    }
+  ],
+  trend: Array.from({ length: 8 }).map((_, index) => ({
+    date: `2026-05-${String(12 + index).padStart(2, "0")}`,
+    production_cents: 680000 + index * 14000,
+    source_query: "procedurelogs daily production",
+    target_cents: 760000
+  })),
+  week: ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, index) => ({
+    date: `2026-05-${String(18 + index).padStart(2, "0")}`,
+    label,
+    production_cents: index <= 1 ? 780000 + index * 20000 : 0,
+    source_query: "appointments week production",
+    target_cents: 920000
+  }))
+};
+
 test("dashboard renders KPI data from API responses", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await fulfillDashboard(page, summaryPayload, providerPayload);
@@ -78,28 +145,29 @@ test("dashboard renders KPI data from API responses", async ({ page }) => {
   const apiBody = (await summaryResponse.json()) as KpiPayload;
   expect(apiBody.kpis.production_net?.value).toBe(56420677);
 
-  await expect(page.getByRole("heading", { name: "Practice command center" })).toBeVisible();
-  await expect(page.getByText("$564,207")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByText("$7,800 / $9,200")).toBeVisible();
+  await expect(page.getByText("Gap -$1,400")).toBeVisible();
   await expect(page.getByText("Dr. Maya Patel")).toBeVisible();
-  await expect(page.getByText("Doctor to hygiene split")).toBeVisible();
+  await expect(page.getByText("Open receivables by bucket")).toBeVisible();
+  await expect(page.getByText("Claim dollars needing attention")).toBeVisible();
 
   const fontVariant = await page
-    .locator(".tabular-nums")
+    .getByText("$7,800 / $9,200")
     .first()
     .evaluate((element) => getComputedStyle(element).fontVariantNumeric);
   expect(fontVariant).toContain("tabular-nums");
 
-  await expect(page.locator(".data-table tbody tr").first()).toContainText("0-30");
-  await page.getByRole("button", { name: /Sort high to low/ }).click();
-  await expect(page.locator(".data-table tbody tr").first()).toContainText("90+");
+  await expect(page.getByRole("link", { name: /0-30/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /90\+/ }).first()).toBeVisible();
 
-  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-5");
+  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-3");
   mkdirSync(evidenceDir, { recursive: true });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "dashboard.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Practice command center" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scrollWidth).toBeLessThanOrEqual(390);
@@ -109,14 +177,15 @@ test("dashboard renders KPI data from API responses", async ({ page }) => {
 test("dashboard renders loading state", async ({ page }) => {
   await page.route("**/api/kpis/summary?**", () => new Promise(() => undefined));
   await page.route("**/api/kpis/provider-scorecards?**", () => new Promise(() => undefined));
+  await page.route("**/api/kpis/dashboard", () => new Promise(() => undefined));
   await page.goto("/dashboard");
-  await expect(page.getByText("Loading practice metrics")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
 });
 
 test("dashboard renders empty state", async ({ page }) => {
   await fulfillDashboard(page, { range: "ytd", kpis: {} }, { range: "ytd", providers: [] });
   await page.goto("/dashboard");
-  await expect(page.getByText("No KPI rows returned")).toBeVisible();
+  await expect(page.getByText("No KPI rows returned", { exact: true })).toBeVisible();
 });
 
 test("dashboard renders error state", async ({ page }) => {
@@ -126,15 +195,24 @@ test("dashboard renders error state", async ({ page }) => {
   await page.route("**/api/kpis/provider-scorecards?**", (route) =>
     route.fulfill({ json: { detail: "unavailable" }, status: 500 })
   );
+  await page.route("**/api/kpis/dashboard", (route) =>
+    route.fulfill({ json: { detail: "unavailable" }, status: 500 })
+  );
   await page.goto("/dashboard");
-  await expect(page.getByText("KPI service is unavailable")).toBeVisible();
+  await expect(page.getByText("Dashboard metrics could not load")).toBeVisible();
 });
 
-async function fulfillDashboard(page: Page, summary: KpiPayload, providers: ProviderPayload) {
+async function fulfillDashboard(
+  page: Page,
+  summary: KpiPayload,
+  providers: ProviderPayload,
+  dashboard: DashboardPayload = dashboardPayload
+) {
   await page.route("**/api/kpis/summary?**", (route) => route.fulfill({ json: summary }));
   await page.route("**/api/kpis/provider-scorecards?**", (route) =>
     route.fulfill({ json: providers })
   );
+  await page.route("**/api/kpis/dashboard", (route) => route.fulfill({ json: dashboard }));
 }
 
 function datum(
