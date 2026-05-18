@@ -1,0 +1,36 @@
+{
+  "goal": "v2-goal-7",
+  "screens": {
+    "huddle": "docs/test-evidence/v2-goal-7/huddle.png",
+    "ops": "docs/test-evidence/v2-goal-7/ops.png"
+  },
+  "source_boundaries": {
+    "huddle_api": "/api/surfaces/huddle",
+    "huddle_sources": ["Open Dental appointments", "Open Dental procedurelogs", "Open Dental payments", "Open Dental recalls"],
+    "ops_sources": ["KPI API", "Gusto payroll preview API"],
+    "browser_receives_provider_credentials": false
+  },
+  "look_test": {
+    "single_dominant_color": true,
+    "uses_v2_type_system": true,
+    "focus_ring_present": true,
+    "numbers_tabular": true,
+    "authored_empty_state": true,
+    "icons_load_bearing": true,
+    "layout_not_three_card_grid": true,
+    "headings_specific": true,
+    "hierarchy_survives_without_color": true,
+    "dentist_trust_signal": true
+  },
+  "gates": {
+    "uv_run_pytest": "95 passed",
+    "pnpm_test": "5 workspace suites passed; apps/web 6 tests passed",
+    "pnpm_e2e": "26 passed",
+    "pnpm_build": "green, 36 app routes generated",
+    "make_eval": "green, 13 suites passed",
+    "scripts_audit": "green",
+    "pnpm_antislop": "green",
+    "pnpm_scan_secrets": "green",
+    "alembic_upgrade_head": "green"
+  }
+}

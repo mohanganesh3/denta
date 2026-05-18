@@ -81,6 +81,45 @@ class PayrollPreviewResponse(BaseModel):
     pay_schedules: list[dict[str, object]]
 
 
+class SurfaceMoneyMetric(BaseModel):
+    value_cents: int
+    source_system: str
+    source_query: str
+    source_refs: list[str]
+
+
+class HuddleRecallCandidate(BaseModel):
+    patient_ref: str
+    due_date: str | None
+    likely_to_book: float
+    estimated_value_cents: int
+    source_ref: str
+
+
+class HuddleAppointmentRow(BaseModel):
+    appointment_ref: str
+    patient_ref: str
+    provider_ref: str
+    operatory_ref: str
+    starts_at: str | None
+    status: str
+    source_ref: str
+
+
+class HuddleSurfaceResponse(BaseModel):
+    practice_id: str
+    date: str
+    source_system: str = "opendental"
+    fetched_at: str
+    connection_banner: str | None = None
+    production: SurfaceMoneyMetric
+    collections: SurfaceMoneyMetric
+    production_goal: SurfaceMoneyMetric
+    gap_to_goal_cents: int
+    recall_candidates: list[HuddleRecallCandidate]
+    today: list[HuddleAppointmentRow]
+
+
 class AgentStreamRequest(BaseModel):
     message: str
     thread_id: str | None = None

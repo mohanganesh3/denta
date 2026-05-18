@@ -26,6 +26,18 @@ export default function HomePage() {
           <a href="/products/agent">Agent</a>
           <a href="/products/voice">Voice</a>
         </section>
+        <section className="surface-teasers" aria-label="Product surfaces">
+          <a className="surface-teaser huddle-teaser" href="/huddle">
+            <span>Huddle View</span>
+            <strong>Open Dental schedule, recall, and production in the morning room.</strong>
+            <small>[live Open Dental source rows]</small>
+          </a>
+          <a className="surface-teaser ops-teaser" href="/ops">
+            <span>Ops Cockpit</span>
+            <strong>Dense KPI wall, payroll gate, and command panel for operators.</strong>
+            <small>[KPI API + Gusto preview]</small>
+          </a>
+        </section>
       </main>
       <MarketingFooter />
     </>
