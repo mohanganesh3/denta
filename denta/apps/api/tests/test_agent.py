@@ -64,6 +64,23 @@ def ready_claim_id(context: AgentContext) -> str:
         return claim.id
 
 
+def ready_claim_ids(context: AgentContext, count: int = 3) -> list[str]:
+    with context.session_factory() as db:
+        user = db.scalar(select(User).where(User.email == "owner@north-park-dental.test"))
+        assert user is not None
+        claims = (
+            db.scalars(select(Claim).where(Claim.tenant_id == user.tenant_id).limit(count))
+            .unique()
+            .all()
+        )
+        assert len(claims) == count
+        for claim in claims:
+            claim.status = "ready"
+            claim.submitted_at = None
+        db.commit()
+        return [claim.id for claim in claims]
+
+
 def parse_sse(body: str) -> list[dict[str, object]]:
     events = []
     for line in body.splitlines():
@@ -166,6 +183,53 @@ def test_approved_resume_mutates_and_writes_audit_row(tmp_path: Path) -> None:
     assert audits[0].before["status"] == "ready"
     assert audits[0].after is not None
     assert audits[0].after["status"] == "submitted"
+
+
+def test_claim_batch_post_pauses_then_submits_three_claims(tmp_path: Path) -> None:
+    context = build_context(tmp_path)
+    claim_ids = ready_claim_ids(context)
+    start = context.client.post(
+        "/api/claims/batch/propose",
+        headers=auth_header(context),
+        json={"action": "post", "claim_ids": claim_ids},
+    )
+    assert start.status_code == 200
+    body = start.json()
+    assert body["status"] == "interrupted"
+    assert body["approval"]["action"] == "claim_batch_post"
+    assert body["approval"]["idempotency_key"] == f"claims:post:{','.join(claim_ids)}"
+    assert body["approval"]["tool_trace"] == ["claim_list", "claim_batch_action"]
+    assert len(body["approval"]["before"]["claims"]) == 3
+    with context.session_factory() as db:
+        claims = db.scalars(select(Claim).where(Claim.id.in_(claim_ids))).all()
+        pending = db.get(AgentInterrupt, body["interrupt_id"])
+        audits = db.scalars(
+            select(AuditLog).where(AuditLog.action == "claim_batch_post")
+        ).all()
+    assert {claim.status for claim in claims} == {"ready"}
+    assert pending is not None
+    assert pending.status == "pending"
+    assert audits == []
+
+    response = context.client.post(
+        f"/api/agent/interrupts/{body['interrupt_id']}/resume",
+        headers=auth_header(context),
+        json={"decision": "approved"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "approved"
+    with context.session_factory() as db:
+        claims = db.scalars(select(Claim).where(Claim.id.in_(claim_ids))).all()
+        audits = db.scalars(
+            select(AuditLog).where(AuditLog.action == "claim_batch_post")
+        ).all()
+    assert {claim.status for claim in claims} == {"submitted"}
+    assert all(claim.submitted_at is not None for claim in claims)
+    assert len(audits) == 1
+    assert audits[0].after is not None
+    assert len(audits[0].after["claims"]) == 3
+    assert audits[0].after["status"] == "submitted"
+    assert audits[0].external_request_id == f"claims:post:{','.join(claim_ids)}"
 
 
 def test_rejected_resume_leaves_claim_unchanged(tmp_path: Path) -> None:

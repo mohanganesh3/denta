@@ -6,7 +6,7 @@ import { Button } from "@denta/ui";
 
 import styles from "./PracticeCopilot.module.css";
 
-type CopilotMode = "approval" | "read" | "scheduling";
+type CopilotMode = "approval" | "claimBatchAppeal" | "claimBatchPost" | "read" | "scheduling";
 
 type AgentEvent = {
   name: string;
@@ -45,6 +45,7 @@ type CopilotCommand = {
 };
 
 type CopilotCommandEvent = {
+  claimIds?: string[];
   message: string;
   mode: CopilotMode;
   resourceId?: string | null;
@@ -107,7 +108,12 @@ export function PracticeCopilot({
   useEffect(() => {
     function onCommand(event: CustomEvent<CopilotCommandEvent>) {
       setInput(event.detail.message);
-      void runCommand(event.detail.message, event.detail.mode, event.detail.resourceId);
+      void runCommand(
+        event.detail.message,
+        event.detail.mode,
+        event.detail.resourceId,
+        event.detail.claimIds
+      );
     }
     window.addEventListener("denta-copilot-command", onCommand);
     return () => window.removeEventListener("denta-copilot-command", onCommand);
@@ -136,7 +142,8 @@ export function PracticeCopilot({
   async function runCommand(
     message: string,
     mode: CopilotMode,
-    resourceIdOverride?: string | null
+    resourceIdOverride?: string | null,
+    claimIds?: string[]
   ) {
     if (!message.trim()) {
       return;
@@ -147,6 +154,10 @@ export function PracticeCopilot({
     }
     if (mode === "scheduling") {
       await startSchedulingProposal(resourceIdOverride);
+      return;
+    }
+    if (mode === "claimBatchPost" || mode === "claimBatchAppeal") {
+      await startClaimBatch(mode === "claimBatchPost" ? "post" : "appeal", claimIds ?? []);
       return;
     }
     await streamAnswer(message);
@@ -242,6 +253,47 @@ export function PracticeCopilot({
       );
     }
     setAnswer("SchedulingAgent found a slot and recall patient. Booking is paused for approval.");
+    setStatus("Waiting for approval");
+  }
+
+  async function startClaimBatch(action: "appeal" | "post", claimIds: string[]) {
+    if (claimIds.length === 0) {
+      setStatus("Select at least one claim first");
+      return;
+    }
+    setApproval(null);
+    setApprovalResult("");
+    setEditOpen(false);
+    setEditNote("");
+    setStatus(action === "post" ? "Creating claims post interrupt" : "Drafting appeal interrupt");
+    const response = await fetch("/api/claims/batch/propose", {
+      body: JSON.stringify({ action, claim_ids: claimIds, thread_id: threadId }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { detail?: string };
+      setStatus(body.detail ?? "Claims proposal could not be created");
+      return;
+    }
+    const body = (await response.json()) as ApprovalState;
+    setApproval(body);
+    storeThread(body.thread_id ?? threadId);
+    const trace = body.approval.tool_trace;
+    if (Array.isArray(trace)) {
+      setEvents(
+        trace.map((name) => ({
+          name: String(name),
+          payload: { source: "ClaimsAgent", total_claims: claimIds.length },
+          type: "on_tool_end"
+        }))
+      );
+    }
+    setAnswer(
+      action === "post"
+        ? `${claimIds.length} claims are ready to post. The batch is paused for approval.`
+        : `${claimIds.length} appeal drafts are ready. The batch is paused for approval.`
+    );
     setStatus("Waiting for approval");
   }
 

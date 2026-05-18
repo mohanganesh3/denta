@@ -519,6 +519,46 @@ def execute_claim_appeal(
     return before, claim_snapshot(claim)
 
 
+def execute_claim_batch_post(
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
+    claim_ids = [str(value) for value in proposal.get("claim_ids", [])]
+    before_rows: list[dict[str, Any]] = []
+    after_rows: list[dict[str, Any]] = []
+    reused = 0
+    for claim_id in claim_ids:
+        claim = tenant_claim(db, user, claim_id)
+        before = claim_snapshot(claim)
+        before_rows.append(before)
+        if claim.status == "submitted":
+            reused += 1
+        else:
+            claim.status = "submitted"
+            claim.submitted_at = utc_now()
+        after_rows.append(claim_snapshot(claim))
+    return {"claims": before_rows}, {
+        "claims": after_rows,
+        "idempotent_count": reused,
+        "status": "submitted",
+    }
+
+
+def execute_claim_batch_appeal(
+    db: Session, user: User, proposal: dict[str, Any], settings: Settings
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    del settings
+    claim_ids = [str(value) for value in proposal.get("claim_ids", [])]
+    before_rows: list[dict[str, Any]] = []
+    after_rows: list[dict[str, Any]] = []
+    for claim_id in claim_ids:
+        claim = tenant_claim(db, user, claim_id)
+        before_rows.append(claim_snapshot(claim))
+        claim.status = "appealed"
+        after_rows.append(claim_snapshot(claim))
+    return {"claims": before_rows}, {"claims": after_rows, "status": "appealed"}
+
+
 def execute_reschedule(
     db: Session, user: User, proposal: dict[str, Any], settings: Settings
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -683,6 +723,8 @@ def parse_datetime(value: str) -> datetime:
 ACTION_EXECUTORS = {
     "assign_recall": execute_assign_recall,
     "appointment_book": execute_appointment_book,
+    "claim_batch_appeal": execute_claim_batch_appeal,
+    "claim_batch_post": execute_claim_batch_post,
     "draft_patient_sms": execute_patient_sms,
     "mark_claim_appealed": execute_claim_appeal,
     "post_claim": execute_post_claim,

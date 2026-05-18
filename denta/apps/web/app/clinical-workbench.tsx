@@ -333,6 +333,7 @@ function ClaimsSurface() {
     [claims.data?.claims, direction, sortKey]
   );
   const firstSelectedClaim = rows.find((claim) => selectedIds.has(claim.id)) ?? null;
+  const selectedClaimIds = Array.from(selectedIds);
 
   useEffect(() => {
     function onMutated(event: Event) {
@@ -395,10 +396,11 @@ function ClaimsSurface() {
           <div className={styles.actions}>
             <Button
               onClick={() => {
-                if (firstSelectedClaim) {
+                if (selectedClaimIds.length > 0) {
                   sendCopilotCommand({
-                    message: `post claim ${firstSelectedClaim.id}`,
-                    mode: "approval"
+                    claimIds: selectedClaimIds,
+                    message: `post ${selectedClaimIds.length} selected claims`,
+                    mode: "claimBatchPost"
                   });
                 }
               }}
@@ -409,10 +411,11 @@ function ClaimsSurface() {
             <Button
               intent="secondary"
               onClick={() => {
-                if (firstSelectedClaim) {
+                if (selectedClaimIds.length > 0) {
                   sendCopilotCommand({
-                    message: `appeal claim ${firstSelectedClaim.id}`,
-                    mode: "approval"
+                    claimIds: selectedClaimIds,
+                    message: `draft appeals for ${selectedClaimIds.length} selected claims`,
+                    mode: "claimBatchAppeal"
                   });
                 }
               }}
