@@ -34,6 +34,8 @@ p, front_desk, recall, assign
 p, front_desk, communications, read
 p, front_desk, communications, draft
 p, treatment_coordinator, claims, read
+p, treatment_coordinator, appointments, read
+p, treatment_coordinator, appointments, book
 p, treatment_coordinator, recall, read
 p, treatment_coordinator, recall, assign
 p, treatment_coordinator, communications, read

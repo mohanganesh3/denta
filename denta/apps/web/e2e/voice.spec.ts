@@ -1,70 +1,167 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-const voiceAnswer = [
-  event("on_tool_start", "sql_executor", {
-    sql: "select claims.id from claims join providers on providers.tenant_id = claims.tenant_id"
-  }),
-  event("on_tool_end", "sql_executor", {
-    row_count: 2,
-    rows: [
-      { claim_id: "claim-61", provider: "Dr. Maya Patel", status: "submitted" },
-      { claim_id: "claim-78", provider: "Dr. Maya Patel", status: "submitted" }
-    ]
-  }),
-  event("on_chat_model_stream", "summarizer", {
-    content: "Dr. Patel has two unpaid claims older than 60 days."
-  }),
-  event("on_chain_end", "summarizer", {
-    citations: [{ label: "claim-61", pk: "claim-61", table: "claims" }]
-  })
-].join("");
+const callId = "call-e2e";
+const patientId = "patient-e2e";
 
-test("voice route streams transcript, answer audio timing, barge-in, and reconnect banner", async ({
+test("outbound voice handles takeover, date change, hand-back, and HITL booking", async ({
   page
 }) => {
-  await page.addInitScript(() => {
-    (window as Window & { __DENTA_VOICE_TEST__?: boolean }).__DENTA_VOICE_TEST__ = true;
-  });
-  await page.route("**/api/agent/stream", (route) =>
+  await page.route("**/api/voice/outbound/start", (route) =>
     route.fulfill({
-      body: voiceAnswer,
-      contentType: "text/event-stream",
+      body: JSON.stringify(voiceResponse("live", ["recall_score_batch", "call_start"], null)),
+      contentType: "application/json",
       status: 200
     })
   );
+  await page.route(`**/api/voice/outbound/${callId}/takeover`, (route) =>
+    route.fulfill({
+      body: JSON.stringify(
+        voiceResponse("takeover", ["recall_score_batch", "call_start", "call_takeover"], null)
+      ),
+      contentType: "application/json",
+      status: 200
+    })
+  );
+  await page.route(`**/api/voice/outbound/${callId}/context-switch`, (route) =>
+    route.fulfill({
+      body: JSON.stringify(
+        voiceResponse(
+          "date_objection",
+          ["recall_score_batch", "call_start", "call_takeover", "call_transcript_get"],
+          null
+        )
+      ),
+      contentType: "application/json",
+      status: 200
+    })
+  );
+  await page.route(`**/api/voice/outbound/${callId}/handback`, (route) =>
+    route.fulfill({
+      body: JSON.stringify(
+        voiceResponse(
+          "interrupted",
+          [
+            "recall_score_batch",
+            "call_start",
+            "call_takeover",
+            "call_transcript_get",
+            "schedule_book"
+          ],
+          approval()
+        )
+      ),
+      contentType: "application/json",
+      status: 200
+    })
+  );
+  await page.route("**/api/agent/interrupts/interrupt-e2e/resume", (route) =>
+    route.fulfill({
+      body: JSON.stringify({ status: "approved" }),
+      contentType: "application/json",
+      status: 200
+    })
+  );
+
   await page.goto("/voice");
-  await page.getByRole("button", { name: "Run recorded call" }).click();
-  await expect(
-    page.getByText("show me unpaid claims older than 60 days for Dr. Patel")
-  ).toBeVisible();
-  await expect(page.getByText("Dr. Patel has two unpaid claims older than 60 days.")).toBeVisible();
+  await page.getByRole("button", { name: "Run Outbound Block" }).click();
+  await expect(page.getByText("recall_score_batch")).toBeVisible();
   await expect(page.getByText("First audio arrived inside the two-second budget.")).toBeVisible();
-  const firstAudio = await metric(page, "First audio");
-  expect(Number.parseInt(firstAudio)).toBeLessThanOrEqual(2000);
 
-  await page.getByRole("button", { name: "Barge in" }).click();
-  await expect(page.getByText("Playback cancelled inside the barge-in budget.")).toBeVisible();
-  const bargeIn = await metric(page, "Barge-in");
-  expect(Number.parseInt(bargeIn)).toBeLessThanOrEqual(200);
+  await page.getByRole("button", { name: "Take over" }).click();
+  await expect(page.getByText("Recommended takeover accepted. Operator mic is live.")).toBeVisible();
+  await expect(page.getByText("call_takeover")).toBeVisible();
 
-  await page.getByRole("button", { name: "Network flap" }).click();
-  await expect(
-    page.getByText("Voice socket reconnected after a short network interruption.")
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Patient changes date" }).click();
+  await expect(page.getByText("Context switch persisted; no booking tool fired.")).toBeVisible();
+  await expect(page.getByText("schedule_book")).toHaveCount(0);
 
-  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-10");
+  await page.getByRole("button", { name: "Hand back" }).click();
+  await expect(page.getByLabel("VoiceConfirm approval card")).toBeVisible();
+  await expect(page.getByText("schedule_book")).toBeVisible();
+
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Open Dental cache booked with HITL")).toBeVisible();
+
+  const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/v2-goal-11");
   mkdirSync(evidenceDir, { recursive: true });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-  await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "voice.png") });
+  await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "voice-outbound.png") });
 });
 
-async function metric(page: Page, label: string) {
-  return page.locator(".voice-metrics div").filter({ hasText: label }).locator("dd").innerText();
+function voiceResponse(state: string, trace: string[], approvalBody: ReturnType<typeof approval> | null) {
+  return {
+    approval: approvalBody,
+    call_id: callId,
+    interrupt_id: approvalBody ? "interrupt-e2e" : null,
+    patient_id: patientId,
+    patient_name: "Henry P.",
+    run_id: approvalBody ? "run-e2e" : null,
+    state,
+    status: state,
+    tool_trace: trace,
+    transcript: transcriptFor(state)
+  };
 }
 
-function event(type: string, name: string, payload: Record<string, unknown>) {
-  return `data: ${JSON.stringify({ name, payload, type })}\n\n`;
+function transcriptFor(state: string) {
+  if (state === "live") {
+    return [
+      {
+        speaker: "agent",
+        stt_conf: 0.99,
+        t_start_ms: 0,
+        text: "Hi Henry P. This is Denta calling for North Park Dental."
+      },
+      {
+        speaker: "patient",
+        stt_conf: 0.94,
+        t_start_ms: 2180,
+        text: "I can talk, but I need to ask about insurance before I pick a time."
+      }
+    ];
+  }
+  if (state === "takeover") {
+    return [
+      {
+        speaker: "patient",
+        stt_conf: 0.91,
+        t_start_ms: 6020,
+        text: "Will my new BCBS PPO cover the crown if I switch in June?"
+      }
+    ];
+  }
+  return [
+    {
+      speaker: "operator",
+      stt_conf: 0.99,
+      t_start_ms: 14300,
+      text: "Book the recall visit for June 12 morning after the insurance note."
+    }
+  ];
+}
+
+function approval() {
+  return {
+    action: "appointment_book",
+    after: {
+      appointment_type: "recall",
+      patient_id: patientId,
+      patient_name: "Henry P.",
+      scheduled_start: "2026-06-12T09:30:00+00:00",
+      status: "scheduled"
+    },
+    approval_card_type: "VoiceConfirm",
+    before: { status: "empty_slot" },
+    tool_trace: [
+      "recall_score_batch",
+      "call_start",
+      "call_takeover",
+      "call_transcript_get",
+      "schedule_book"
+    ],
+    transcript_snippet: "Book the recall visit for June 12 morning after the insurance note."
+  };
 }

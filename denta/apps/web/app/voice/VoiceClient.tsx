@@ -10,10 +10,33 @@ import {
   vadLevelFromEnergy
 } from "@denta/voice";
 
-type AgentEvent = {
-  type: string;
-  name: string;
-  payload: Record<string, unknown>;
+type VoiceTurn = {
+  speaker: "agent" | "operator" | "patient";
+  text: string;
+  t_start_ms: number;
+  stt_conf: number;
+};
+
+type VoiceApproval = {
+  action: string;
+  after: Record<string, unknown>;
+  approval_card_type: string;
+  before: Record<string, unknown>;
+  tool_trace: string[];
+  transcript_snippet: string | null;
+};
+
+type VoiceResponse = {
+  approval: VoiceApproval | null;
+  call_id: string;
+  interrupt_id: string | null;
+  patient_id: string | null;
+  patient_name: string | null;
+  run_id: string | null;
+  state: string;
+  status: string;
+  tool_trace: string[];
+  transcript: VoiceTurn[];
 };
 
 declare global {
@@ -22,14 +45,15 @@ declare global {
   }
 }
 
-const recordedPrompt = "show me unpaid claims older than 60 days for Dr. Patel";
-
 export default function VoiceClient() {
   const [state, setState] = useState<VoiceTransportState>("idle");
   const [vadLevel, setVadLevel] = useState(0);
-  const [partialTranscript, setPartialTranscript] = useState("");
-  const [finalTranscript, setFinalTranscript] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [call, setCall] = useState<VoiceResponse | null>(null);
+  const [transcript, setTranscript] = useState<VoiceTurn[]>([]);
+  const [toolTrace, setToolTrace] = useState<string[]>([]);
+  const [approval, setApproval] = useState<VoiceApproval | null>(null);
+  const [interruptId, setInterruptId] = useState<string | null>(null);
+  const [approvalStatus, setApprovalStatus] = useState("No booking proposal yet");
   const [firstAudioMs, setFirstAudioMs] = useState<number | null>(null);
   const [bargeInMs, setBargeInMs] = useState<number | null>(null);
   const [banner, setBanner] = useState("");
@@ -53,17 +77,73 @@ export default function VoiceClient() {
     setBanner("Mic connected through the browser PCM worklet.");
   }
 
-  async function runRecordedCall() {
-    resetRun();
+  async function runOutboundBlock() {
+    resetCall();
     startedAt.current = performance.now();
     setState("listening");
-    await revealTranscript("show me unpaid claims", false);
-    await revealTranscript(recordedPrompt, true);
+    setBanner("Outbound block started from RecallWorkbench.");
+    const response = await postVoice("/api/voice/outbound/start", {});
+    applyVoiceResponse(response);
+    setVadLevel(0.64);
+    markFirstAudio();
+    startLocalAudioCue();
+  }
+
+  async function takeOver() {
+    if (!call) {
+      return;
+    }
+    stopForBargeIn();
+    const response = await postVoice(`/api/voice/outbound/${call.call_id}/takeover`, {});
+    applyVoiceResponse(response);
+    setBanner("Recommended takeover accepted. Operator mic is live.");
+  }
+
+  async function patientChangesDate() {
+    if (!call) {
+      return;
+    }
+    const response = await postVoice(`/api/voice/outbound/${call.call_id}/context-switch`, {});
+    applyVoiceResponse(response);
+    const hasBookingTool = response.tool_trace.includes("schedule_book");
+    setBanner(
+      hasBookingTool
+        ? "Context switch incorrectly reached booking."
+        : "Context switch persisted; no booking tool fired."
+    );
+  }
+
+  async function handBack() {
+    if (!call) {
+      return;
+    }
     setState("thinking");
-    setAnswer("Let me check that against claims and provider rows.");
-    const streamedAnswer = await streamAgentAnswer(recordedPrompt);
-    setAnswer(streamedAnswer);
-    await speakWithSarvam(streamedAnswer);
+    const response = await postVoice(`/api/voice/outbound/${call.call_id}/handback`, {});
+    applyVoiceResponse(response);
+    setApproval(response.approval);
+    setInterruptId(response.interrupt_id);
+    setApprovalStatus("VoiceConfirm approval required");
+  }
+
+  async function approveBooking(decision: "approved" | "rejected") {
+    if (!interruptId) {
+      return;
+    }
+    const response = await fetch(`/api/agent/interrupts/${interruptId}/resume`, {
+      body: JSON.stringify({ decision }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      setApprovalStatus("Approval resume failed");
+      return;
+    }
+    const body = (await response.json()) as { after?: Record<string, unknown>; status: string };
+    setApprovalStatus(
+      body.status === "approved" ? "Open Dental cache booked with HITL" : "Booking rejected"
+    );
+    setApproval(null);
+    setInterruptId(null);
   }
 
   function stopForBargeIn() {
@@ -91,90 +171,17 @@ export default function VoiceClient() {
     window.setTimeout(() => setState("listening"), 180);
   }
 
-  function resetRun() {
-    setAnswer("");
+  function resetCall() {
+    setApproval(null);
+    setApprovalStatus("No booking proposal yet");
     setBanner("");
     setBargeInMs(null);
+    setCall(null);
     setFirstAudioMs(null);
-    setFinalTranscript("");
-    setPartialTranscript("");
+    setInterruptId(null);
+    setToolTrace([]);
+    setTranscript([]);
     setVadLevel(0);
-  }
-
-  async function revealTranscript(text: string, done: boolean) {
-    setPartialTranscript(text);
-    setVadLevel(done ? 0.08 : 0.64);
-    await sleep(120);
-    if (done) {
-      setFinalTranscript(text);
-      setPartialTranscript("");
-    }
-  }
-
-  async function streamAgentAnswer(message: string) {
-    const response = await fetch("/api/agent/stream", {
-      body: JSON.stringify({ message }),
-      headers: { "content-type": "application/json" },
-      method: "POST"
-    });
-    if (!response.ok || response.body === null) {
-      setBanner("Agent stream unavailable during voice turn.");
-      return "I could not reach the practice-data agent for this voice turn.";
-    }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let content = "";
-    for (;;) {
-      const read = await reader.read();
-      if (read.done) {
-        break;
-      }
-      buffer += decoder.decode(read.value, { stream: true });
-      const frames = buffer.split("\n\n");
-      buffer = frames.pop() ?? "";
-      for (const frame of frames) {
-        const line = frame.split("\n").find((part) => part.startsWith("data: "));
-        if (!line) {
-          continue;
-        }
-        const event = JSON.parse(line.slice(6)) as AgentEvent;
-        if (event.type === "on_chat_model_stream") {
-          content += String(event.payload.content ?? "");
-          setAnswer(content);
-        }
-      }
-    }
-    return content;
-  }
-
-  async function speakWithSarvam(text: string) {
-    setState("speaking");
-    if (window.__DENTA_VOICE_TEST__) {
-      startLocalAudioCue();
-      return;
-    }
-    const socket = new WebSocket(voiceWsUrl("/api/voice/tts-proxy"));
-    ttsSocket.current = socket;
-    socket.binaryType = "arraybuffer";
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ data: text, type: "text" }));
-      socket.send(JSON.stringify({ type: "flush" }));
-    };
-    socket.onmessage = () => {
-      if (firstAudioMs === null) {
-        markFirstAudio();
-      }
-    };
-    socket.onerror = () => {
-      setState("reconnecting");
-      setBanner("Voice socket reported an error and is reconnecting.");
-    };
-    socket.onclose = () => {
-      if (state === "speaking") {
-        setState("idle");
-      }
-    };
   }
 
   function startLocalAudioCue() {
@@ -195,48 +202,95 @@ export default function VoiceClient() {
     );
   }
 
+  async function postVoice(path: string, body: Record<string, unknown>) {
+    const response = await fetch(path, {
+      body: JSON.stringify({ target_date: "2026-06-12", ...body }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      const error = (await response.json().catch(() => ({}))) as { detail?: string };
+      throw new Error(error.detail ?? `Voice route returned ${response.status}`);
+    }
+    return (await response.json()) as VoiceResponse;
+  }
+
+  function applyVoiceResponse(response: VoiceResponse) {
+    setCall(response);
+    setToolTrace(response.tool_trace);
+    setTranscript((current) => [...current, ...response.transcript]);
+    setState(response.status === "interrupted" ? "thinking" : "listening");
+  }
+
   return (
-    <main className="voice-shell">
-      <section className="voice-workspace">
+    <main className="voice-shell" data-screen="RecallWorkbench">
+      <section className="voice-workspace voice-workbench">
         <div className="voice-header">
-          <p className="product-eyebrow">Denta Voice</p>
-          <h1 className="voice-title">Practice-data voice agent</h1>
-          <span className="voice-status">{state}</span>
+          <p className="product-eyebrow">Recall Workbench</p>
+          <h1 className="voice-title">Wednesday 2:00 PM recall block</h1>
+          <span className="voice-status">{state} · Sarvam voice aditya</span>
         </div>
 
-        <section className="voice-board" aria-label="Voice session">
-          <div className="voice-meter" aria-label="VAD level">
-            <span style={{ transform: `scaleX(${Math.max(0.04, vadLevel)})` }} />
-          </div>
-          <dl className="voice-metrics">
-            <div>
-              <dt>Sample rate</dt>
-              <dd>{VOICE_SAMPLE_RATE} Hz PCM</dd>
+        <section className="voice-grid">
+          <section className="recall-workbench-panel" data-screen="ScoreInspector">
+            <p className="product-eyebrow">Top recall case</p>
+            <strong className="tabular-nums">{call?.patient_name ?? "Select outbound block"}</strong>
+            <p>
+              $3,400 unscheduled crown context · active carrier · no prior no-shows · call
+              confidence <span className="tabular-nums">0.81</span>
+            </p>
+            <button onClick={runOutboundBlock} type="button">
+              Run Outbound Block
+            </button>
+          </section>
+
+          <section className="voice-board" aria-label="Call queue dock" data-screen="CallQueueDock">
+            <div className="voice-meter" aria-label="VAD level">
+              <span style={{ transform: `scaleX(${Math.max(0.04, vadLevel)})` }} />
             </div>
-            <div>
-              <dt>First audio</dt>
-              <dd>{firstAudioMs === null ? "pending" : `${firstAudioMs} ms`}</dd>
-            </div>
-            <div>
-              <dt>Barge-in</dt>
-              <dd>{bargeInMs === null ? "pending" : `${bargeInMs} ms`}</dd>
-            </div>
-          </dl>
-          {banner ? <p className="voice-banner">{banner}</p> : null}
+            <dl className="voice-metrics">
+              <div>
+                <dt>Sample rate</dt>
+                <dd>{VOICE_SAMPLE_RATE} Hz PCM</dd>
+              </div>
+              <div>
+                <dt>First audio</dt>
+                <dd>{firstAudioMs === null ? "pending" : `${firstAudioMs} ms`}</dd>
+              </div>
+              <div>
+                <dt>Barge-in</dt>
+                <dd>{bargeInMs === null ? "pending" : `${bargeInMs} ms`}</dd>
+              </div>
+            </dl>
+            {banner ? <p className="voice-banner">{banner}</p> : null}
+          </section>
         </section>
 
-        <section className="voice-transcript" aria-label="Voice transcript">
+        <section className="voice-transcript" aria-label="Live transcript" data-screen="LiveTranscript">
           <div>
-            <p className="product-eyebrow">Partial transcript</p>
-            <p>{partialTranscript || "Waiting for speech."}</p>
+            <p className="product-eyebrow">Transcript stream</p>
+            {transcript.length === 0 ? (
+              <p>No call active. Start the outbound block.</p>
+            ) : (
+              transcript.map((turn, index) => (
+                <p key={`${turn.t_start_ms}-${index}`}>
+                  <strong>{turn.speaker}</strong> · {turn.text}
+                </p>
+              ))
+            )}
           </div>
           <div>
-            <p className="product-eyebrow">Final transcript</p>
-            <p>{finalTranscript || "No final transcript yet."}</p>
+            <p className="product-eyebrow">Tool trace</p>
+            <ol className="voice-tool-list">
+              {toolTrace.map((tool) => (
+                <li key={tool}>{tool}</li>
+              ))}
+            </ol>
           </div>
           <div>
-            <p className="product-eyebrow">Spoken answer</p>
-            <p>{answer || "No answer yet."}</p>
+            <p className="product-eyebrow">HITL state</p>
+            <p>{approvalStatus}</p>
+            <p>{call ? `${call.status} · ${call.state}` : "No call state yet"}</p>
           </div>
         </section>
 
@@ -244,29 +298,53 @@ export default function VoiceClient() {
           <button onClick={startMic} type="button">
             Start mic
           </button>
-          <button onClick={runRecordedCall} type="button">
-            Run recorded call
+          <button disabled={!call} onClick={takeOver} type="button">
+            Take over
           </button>
-          <button onClick={stopForBargeIn} type="button">
-            Barge in
+          <button disabled={!call} onClick={patientChangesDate} type="button">
+            Patient changes date
+          </button>
+          <button disabled={!call} onClick={handBack} type="button">
+            Hand back
           </button>
           <button onClick={simulateNetworkFlap} type="button">
             Network flap
           </button>
         </div>
+
+        {call?.status === "takeover" || call?.status === "date_objection" ? (
+          <section className="takeover-banner" data-screen="TakeoverBanner">
+            <strong>Recommended takeover</strong>
+            <p>Insurance complexity crossed the transfer threshold. Agent speech is paused.</p>
+          </section>
+        ) : null}
+
+        {call?.status === "date_objection" ? (
+          <section className="handback-panel" data-screen="HandbackPrompt">
+            <strong>Handback prompt</strong>
+            <p>Patient changed dates mid-conversation. Graph state rolled back before booking.</p>
+          </section>
+        ) : null}
+
+        {approval ? (
+          <section className="voice-confirm" aria-label="VoiceConfirm approval card">
+            <div>
+              <span>{approval.approval_card_type}</span>
+              <span>{approval.action}</span>
+            </div>
+            <p>{approval.transcript_snippet}</p>
+            <pre>{JSON.stringify(approval.after, null, 2)}</pre>
+            <div>
+              <button onClick={() => approveBooking("approved")} type="button">
+                Approve
+              </button>
+              <button onClick={() => approveBooking("rejected")} type="button">
+                Reject
+              </button>
+            </div>
+          </section>
+        ) : null}
       </section>
     </main>
   );
-}
-
-function voiceWsUrl(path: string) {
-  const configured = process.env.NEXT_PUBLIC_DENTA_API_WS_BASE;
-  if (configured) {
-    return `${configured}${path}`;
-  }
-  return `ws://127.0.0.1:8000${path}`;
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }

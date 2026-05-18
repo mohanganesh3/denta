@@ -1,0 +1,13 @@
+{
+  "singleDominantColor": true,
+  "fontsVisible": true,
+  "focusAndHover": true,
+  "tabularNums": true,
+  "authoredState": true,
+  "iconCountOk": true,
+  "asymmetricLayout": true,
+  "substantiveHeading": true,
+  "grayscaleHierarchyLikely": true,
+  "dentistTrust": true,
+  "notes": "Dark Ops-style voice workbench; trace shows no schedule_book before handback and schedule_book after VoiceConfirm."
+}

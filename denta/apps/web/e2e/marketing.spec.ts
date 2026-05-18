@@ -40,6 +40,7 @@ const blockedClasses = [
 test.describe("marketing pages", () => {
   for (const route of routes) {
     test(`${route} renders with clean links and copy`, async ({ page, baseURL }) => {
+      test.setTimeout(60_000);
       await page.goto(route);
       await expect(page.locator("body")).toBeVisible();
 

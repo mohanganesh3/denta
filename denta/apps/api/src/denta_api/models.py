@@ -9,6 +9,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Float,
     Integer,
     String,
     Table,
@@ -429,6 +430,33 @@ class QuickBooksJournalEntryPost(Base):
     response_payload: Mapped[dict[str, object] | None] = mapped_column(JSON)
     error_detail: Mapped[str | None] = mapped_column(Text)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class VoiceCall(Base, TimestampMixin):
+    __tablename__ = "voice_calls"
+    __table_args__ = (UniqueConstraint("tenant_id", "call_key", name="uq_voice_calls_tenant_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    call_key: Mapped[str] = mapped_column(String(120), index=True)
+    patient_id: Mapped[str | None] = mapped_column(ForeignKey("patients.id"), index=True)
+    operator_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(40), index=True)
+    current_state: Mapped[dict[str, object]] = mapped_column(JSON)
+
+
+class VoiceTranscript(Base):
+    __tablename__ = "voice_transcripts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    call_id: Mapped[str] = mapped_column(ForeignKey("voice_calls.id"), index=True)
+    speaker: Mapped[str] = mapped_column(String(40), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    turn_idx: Mapped[int] = mapped_column(Integer, index=True)
+    t_start_ms: Mapped[int] = mapped_column(Integer)
+    stt_conf: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

@@ -21,6 +21,13 @@ const streamBody = [
 ].join("");
 
 test("chat streams answer chunks, tool cards, and citation row", async ({ page }) => {
+  await page.route("**/api/agent/actions/start", (route) =>
+    route.fulfill({
+      body: JSON.stringify({ detail: "read-only question" }),
+      contentType: "application/json",
+      status: 422
+    })
+  );
   await page.route("**/api/agent/stream", (route) =>
     route.fulfill({
       body: streamBody,

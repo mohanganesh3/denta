@@ -1,0 +1,31 @@
+{
+  "screenshotPath": "/Users/mohanganesh/trydenta/denta/docs/test-evidence/v2-goal-11/live-voice-outbound.png",
+  "traceBeforeHandback": [
+    "recall_score_batch",
+    "call_start",
+    "call_takeover",
+    "call_transcript_get"
+  ],
+  "traceAfterHandback": [
+    "recall_score_batch",
+    "call_start",
+    "call_takeover",
+    "call_transcript_get",
+    "schedule_book"
+  ],
+  "hasScheduleBeforeHandback": false,
+  "hasScheduleAfterHandback": true,
+  "lookTest": {
+    "singleDominantColor": true,
+    "fontsVisible": true,
+    "focusAndHover": true,
+    "tabularNums": true,
+    "authoredState": true,
+    "iconCountOk": true,
+    "asymmetricLayout": true,
+    "substantiveHeading": true,
+    "grayscaleHierarchyLikely": true,
+    "dentistTrust": true,
+    "notes": "Dark Ops-style voice workbench; trace shows no schedule_book before handback and schedule_book after VoiceConfirm."
+  }
+}

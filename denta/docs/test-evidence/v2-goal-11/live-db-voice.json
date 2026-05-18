@@ -1,0 +1,1 @@
+[{"call_id":"87a78975-f015-4b2a-8539-8ab4d33cb52e","call_status":"interrupted","tool_trace":"[\"recall_score_batch\",\"call_start\",\"call_takeover\",\"call_transcript_get\",\"schedule_book\"]","transcript_count":8,"takeover_audit_count":1,"interrupt_status":"approved","agent_booked_appointments":1,"appointment_book_audit_count":2}]
