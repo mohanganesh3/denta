@@ -399,3 +399,22 @@ V2 GOAL 7 — Marketing site + Huddle View + Ops Cockpit : DONE @ bd5bf00
 - notes: Added Open Dental sourced Huddle View, Ops Cockpit composing KPI and payroll preview APIs, dynamic payroll preview fetch, source refs in the DOM, and two marketing surface teasers. The UI renders connection states when live credentials are absent instead of authored practice numbers.
 
 STATUS: V2 GOAL 8 IN PROGRESS
+
+---
+
+V2 GOAL 8 — Agent v2 supervisor + InfoAgent : DONE @ 66505ad
+- code: packages/agent/src/denta_agent/{runtime.py,write_tools.py}; apps/api/src/denta_api/{routes/agent.py,settings.py}; apps/web/app/{chat,api/agent/actions/start}; apps/web/auth.ts
+- tests: packages/agent/tests/test_runtime.py; apps/api/tests/test_agent.py; scripts/stress_agent.py; apps/web/e2e/chat.spec.ts; live Playwright browser run against seeded FastAPI + Next
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 97 passed
+- pnpm e2e: 26 passed
+- pnpm build: green, 36 app routes generated
+- uv run alembic upgrade head: green
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-8/
+- notes: Replaced the old read router with a LangGraph supervisor and Pydantic AI InfoAgent, removed browser/server regex intent routing, added typed write-intent tool calls before HITL, and verified the Marcus collection-rate question with claim citations in a real browser trace.
+
+STATUS: V2 GOAL 9 IN PROGRESS
