@@ -1,0 +1,11 @@
+{
+  "errors": [],
+  "failed": [],
+  "metrics": {
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "hasScreenshot": true,
+    "hasAgentDemo": true,
+    "primaryCta": true
+  }
+}

@@ -1,0 +1,246 @@
+.home {
+  display: grid;
+  gap: 92px;
+  margin: 0 auto;
+  max-width: 1240px;
+  padding: 88px clamp(20px, 4vw, 72px);
+}
+
+.hero {
+  align-items: end;
+  display: grid;
+  gap: 44px;
+  grid-template-columns: minmax(420px, 0.92fr) minmax(0, 1.08fr);
+}
+
+.heroCopy {
+  display: grid;
+  gap: 24px;
+}
+
+.heroCopy h1,
+.sectionHeader h2,
+.demoStrip h2 {
+  font-family: var(--denta-font-display), Fraunces, ui-serif, Georgia, serif;
+  letter-spacing: 0;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.heroCopy h1 {
+  font-size: clamp(3.4rem, 6.4vw, 5.8rem);
+  line-height: 0.92;
+  max-width: 560px;
+}
+
+.heroCopy p,
+.demoStrip p {
+  color: var(--color-subtle);
+  font-size: 1.15rem;
+  line-height: 1.6;
+  margin: 0;
+  max-width: 620px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.screenshot {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  margin: 0;
+  overflow: hidden;
+}
+
+.screenshot img {
+  display: block;
+  height: auto;
+  width: 100%;
+}
+
+.screenshot figcaption {
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-family: var(--denta-font-mono), "Geist Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  padding: 12px 14px;
+}
+
+.connected {
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: 16px;
+  padding-top: 20px;
+}
+
+.connected > span {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 720;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.connected :global(.integration-strip) {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.demoStrip {
+  background: var(--color-fg);
+  border-radius: 8px;
+  color: var(--color-bg);
+  display: grid;
+  gap: 32px;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr);
+  padding: 28px;
+}
+
+.demoStrip :global(.eyebrow),
+.demoStrip p {
+  color: color-mix(in srgb, var(--color-bg) 72%, transparent);
+}
+
+.demoStrip h2 {
+  font-size: clamp(2.2rem, 4vw, 4.8rem);
+  line-height: 0.94;
+  margin-top: 14px;
+}
+
+.eventList {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.eventList li {
+  border: 1px solid rgba(250, 250, 248, 0.12);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.eventList span,
+.cardGrid span,
+.cardGrid strong {
+  font-family: var(--denta-font-mono), "Geist Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.eventList span {
+  color: color-mix(in srgb, var(--color-bg) 56%, transparent);
+}
+
+.eventList strong {
+  font-size: 0.98rem;
+  line-height: 1.35;
+}
+
+.automations {
+  display: grid;
+  gap: 28px;
+}
+
+.sectionHeader {
+  display: grid;
+  gap: 10px;
+  max-width: 780px;
+}
+
+.sectionHeader h2 {
+  font-size: clamp(2.4rem, 4.2vw, 5rem);
+  line-height: 0.94;
+}
+
+.cardGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cardGrid a {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 18px;
+  min-height: 184px;
+  padding: 22px;
+  transition:
+    background-color var(--duration-standard) var(--ease-standard),
+    border-color var(--duration-standard) var(--ease-standard);
+}
+
+.cardGrid a:hover,
+.cardGrid a:focus-visible {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent) 36%, var(--color-border));
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
+  outline-offset: 2px;
+}
+
+.cardGrid span {
+  color: var(--color-muted);
+  text-transform: uppercase;
+}
+
+.cardGrid p {
+  color: var(--color-subtle);
+  font-size: 1.05rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.cardGrid strong {
+  align-self: end;
+  color: var(--color-accent);
+}
+
+.pricingBand {
+  border-bottom: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 20px 0;
+}
+
+.pricingBand a {
+  border-radius: 6px;
+  color: var(--color-subtle);
+  font-weight: 720;
+  padding: 10px 0;
+}
+
+.pricingBand a:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .home {
+    gap: 64px;
+    padding: 56px 16px;
+  }
+
+  .hero,
+  .demoStrip,
+  .cardGrid,
+  .pricingBand {
+    grid-template-columns: 1fr;
+  }
+
+  .heroCopy h1 {
+    font-size: clamp(3.2rem, 16vw, 4.8rem);
+  }
+}

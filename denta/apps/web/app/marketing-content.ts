@@ -7,7 +7,7 @@ export const siteLinks = [
   { href: "/blog", label: "Blog" }
 ] as const;
 
-export const integrationMarks = ["Dentrix", "QuickBooks", "Gusto"] as const;
+export const integrationMarks = ["Open Dental", "QuickBooks", "Gusto"] as const;
 
 export type ProductSlug = "analytics" | "agent" | "voice";
 
