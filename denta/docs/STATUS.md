@@ -380,3 +380,22 @@ V2 GOAL 6 — Gusto demo client or preview : DONE @ 5805bbb
 - notes: Added a typed Gusto demo client, server-side payroll preview API, and `/payroll` gate screen. Local Gusto demo credentials are absent, so the screen renders the canonical honest payroll dialog and keeps payroll posting disabled; live demo reads turn on when `GUSTO_COMPANY_UUID` and `GUSTO_ACCESS_TOKEN` are configured.
 
 STATUS: V2 GOAL 7 IN PROGRESS
+
+---
+
+V2 GOAL 7 — Marketing site + Huddle View + Ops Cockpit : DONE @ bd5bf00
+- code: apps/api/src/denta_api/{routes/surfaces.py,services/surfaces.py,schemas.py}; apps/web/app/{huddle,ops,api/surfaces,api/payroll,page.tsx,payroll}; apps/web/e2e/surfaces.spec.ts
+- tests: apps/api/tests/test_surfaces.py; apps/web/e2e/surfaces.spec.ts; apps/web/e2e/marketing.spec.ts
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 95 passed
+- pnpm e2e: 26 passed
+- pnpm build: green, 36 app routes generated
+- uv run alembic upgrade head: green
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-7/
+- notes: Added Open Dental sourced Huddle View, Ops Cockpit composing KPI and payroll preview APIs, dynamic payroll preview fetch, source refs in the DOM, and two marketing surface teasers. The UI renders connection states when live credentials are absent instead of authored practice numbers.
+
+STATUS: V2 GOAL 8 IN PROGRESS
