@@ -546,3 +546,19 @@ UX REBUILD GOAL 2 - App Shell + Design Primitives : DONE @ 2a9d149
 - notes: Added the structural product shell with 200px nav, 360px fixed Copilot, mobile horizontal nav, status bar, Command K collapse, and primitive components for the rebuilt dashboard, tables, HITL, tool cards, citations, skeletons, empty states, command palette, and sheets. Product routes now use the structural shell with source-bound, non-authored content until their goal-specific data implementations land.
 
 STATUS: UX REBUILD GOAL 3 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 3 - Dashboard : DONE @ 7402090
+- code: apps/api/src/denta_api/{routes/kpis.py,schemas.py}; apps/web/app/api/kpis/dashboard/route.ts; apps/web/app/dashboard/{DashboardClient.tsx,DashboardClient.module.css,page.tsx}
+- tests: docs/test-evidence/goal-3/dashboard-browser-check.json; Playwright production-server screenshots at 1440x900 and 390x844; apps/api/tests/test_kpis.py
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_kpis.py 4 passed
+- pnpm --filter @denta/web build: green, 50 routes generated
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- scripts/audit.sh: green
+- evidence: docs/test-evidence/goal-3/dashboard-desktop.png; docs/test-evidence/goal-3/dashboard-mobile.png
+- notes: Rebuilt the dashboard to the wireframe with real KPI summary, provider scorecards, source-backed dashboard context, Recharts production trend, schedule gaps, AR aging, open claims, week pacing, persistent Copilot context, production screenshots, and a three-second visible production gap.
+
+STATUS: UX REBUILD GOAL 4 IN PROGRESS
