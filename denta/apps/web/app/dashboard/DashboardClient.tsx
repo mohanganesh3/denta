@@ -2,15 +2,26 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis
 } from "recharts";
-import { useState } from "react";
+import {
+  Button,
+  CopilotPanel,
+  EmptyState,
+  LoadingSkeleton,
+  ProductShell,
+  ToolCallCard
+} from "@denta/ui";
+import type { ConnectionStatus, NavItem } from "@denta/ui";
+import type { ReactNode } from "react";
+
+import styles from "./DashboardClient.module.css";
 
 type PrimitiveValue = number | string | Record<string, number>;
 
@@ -43,7 +54,62 @@ type ProviderResponse = {
   providers: ProviderScorecard[];
 };
 
+type DashboardTrendPoint = {
+  date: string;
+  production_cents: number;
+  target_cents: number;
+  source_query: string;
+};
+
+type DashboardScheduleGap = {
+  starts_at: string;
+  operatory: string;
+  duration_min: number;
+  kind: string;
+  source_query: string;
+};
+
+type DashboardWeekDay = {
+  date: string;
+  label: string;
+  production_cents: number;
+  target_cents: number;
+  source_query: string;
+};
+
+type DashboardContext = {
+  date: string;
+  patient_count: number;
+  new_patient_count: number;
+  no_show_count: number;
+  production_scheduled_cents: number;
+  production_goal_cents: number;
+  trend: DashboardTrendPoint[];
+  schedule_gaps: DashboardScheduleGap[];
+  week: DashboardWeekDay[];
+};
+
 const queryClient = new QueryClient();
+
+const navItems: NavItem[] = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/schedule", label: "Schedule" },
+  { href: "/patients", label: "Patients" },
+  { href: "/claims", label: "Claims" },
+  { href: "/recall", label: "Recall" },
+  { href: "/reports", label: "Reports" },
+  { href: "/inventory", label: "Inventory" },
+  { href: "/payroll", label: "Payroll" },
+  { href: "/voice", label: "Voice" },
+  { href: "/settings", label: "Settings" }
+];
+
+const statuses: ConnectionStatus[] = [
+  { label: "Open Dental", state: "review" },
+  { label: "QuickBooks", state: "review" },
+  { label: "Sarvam", state: "review" },
+  { label: "Agent", state: "ready" }
+];
 
 export default function DashboardClient() {
   return (
@@ -55,197 +121,312 @@ export default function DashboardClient() {
 
 function DashboardSurface() {
   const summary = useQuery({
-    queryKey: ["kpi-summary", "ytd"],
-    queryFn: () => fetchJson<SummaryResponse>("/api/kpis/summary?range=ytd"),
+    queryKey: ["kpi-summary", "mtd"],
+    queryFn: () => fetchJson<SummaryResponse>("/api/kpis/summary?range=mtd"),
     retry: false
   });
   const providers = useQuery({
-    queryKey: ["provider-scorecards", "ytd"],
-    queryFn: () => fetchJson<ProviderResponse>("/api/kpis/provider-scorecards?range=ytd"),
+    queryKey: ["provider-scorecards", "mtd"],
+    queryFn: () => fetchJson<ProviderResponse>("/api/kpis/provider-scorecards?range=mtd"),
     retry: false
   });
-  const [sortDirection, setSortDirection] = useState<"desc" | "asc">("desc");
+  const dashboard = useQuery({
+    queryKey: ["dashboard-context"],
+    queryFn: () => fetchJson<DashboardContext>("/api/kpis/dashboard"),
+    retry: false
+  });
 
-  if (summary.isLoading || providers.isLoading) {
-    return <DashboardState title="Loading practice metrics" detail="Reading KPI rows from the API." />;
-  }
+  const isLoading = summary.isLoading || providers.isLoading || dashboard.isLoading;
+  const isError = summary.isError || providers.isError || dashboard.isError;
 
-  if (summary.isError || providers.isError) {
+  if (isLoading) {
     return (
-      <DashboardState
-        title="KPI service is unavailable"
-        detail="The dashboard is waiting for the practice data API to return."
-      />
+      <DashboardFrame context="Loading dashboard context">
+        <LoadingSkeleton rows={8} />
+      </DashboardFrame>
     );
   }
 
-  const kpis = summary.data?.kpis ?? {};
-  const scorecards = providers.data?.providers ?? [];
-  if (Object.keys(kpis).length === 0 || scorecards.length === 0) {
+  if (isError || !summary.data || !providers.data || !dashboard.data) {
     return (
-      <DashboardState
-        title="No KPI rows returned"
-        detail="Seed the practice database, then refresh this workspace."
-      />
+      <DashboardFrame context="Dashboard data needs the KPI API">
+        <EmptyState
+          title="Dashboard metrics could not load"
+          detail="The shell is ready, but this page needs the authenticated KPI API and seeded practice database before it can render numbers."
+          action={<Button onClick={() => void Promise.all([summary.refetch(), providers.refetch(), dashboard.refetch()])}>Retry</Button>}
+        />
+      </DashboardFrame>
     );
   }
 
-  const arRows = arTableRows(kpis.ar_aging?.value);
-  const sortedArRows = [...arRows].sort((left, right) =>
-    sortDirection === "desc" ? right.value - left.value : left.value - right.value
-  );
-  const splitRows = splitChartRows(kpis.doctor_hygiene_split?.value);
+  const kpis = summary.data.kpis;
+  const context = dashboard.data;
+  const productionActual = context.production_scheduled_cents;
+  const productionGoal = context.production_goal_cents;
+  const productionProgress = progress(productionActual, productionGoal);
+  const collectionRate = numericValue(kpis.collection_rate?.value);
+  const openClaims = recordValue(kpis.open_claims_aging?.value);
+  const arAging = recordValue(kpis.ar_aging?.value);
+  const openClaimsTotal = Object.values(openClaims).reduce((total, amount) => total + amount, 0);
+  const overSixty = (openClaims["61-90"] ?? 0) + (openClaims["90+"] ?? 0);
+  const gap = productionActual - productionGoal;
 
   return (
-    <main className="dashboard-shell">
-      <header className="dashboard-topbar">
-        <div>
-          <p className="product-eyebrow">North Park Dental</p>
-          <h1 className="dashboard-title">Practice command center</h1>
-        </div>
-        <a className="chat-launch" href="/chat" aria-label="Open chat panel">
-          Cmd K
-        </a>
-      </header>
-
-      <section className="kpi-grid" aria-label="KPI summary">
-        <KpiStat title="Net production" datum={kpis.production_net} formatter={formatMoney} />
-        <KpiStat title="Collection rate" datum={kpis.collection_rate} formatter={formatPercent} />
-        <KpiStat title="Overhead" datum={kpis.overhead_percent} formatter={formatPercent} />
-        <KpiStat title="Case acceptance" datum={kpis.case_acceptance} formatter={formatPercent} />
-        <KpiStat title="New patients" datum={kpis.new_patients} formatter={formatInteger} />
-        <KpiStat
-          title="Active patients"
-          datum={kpis.active_patient_count}
-          formatter={formatInteger}
-        />
-      </section>
-
-      <section className="dashboard-grid">
-        <div className="dashboard-panel chart-panel">
-          <div className="panel-heading">
-            <p className="product-eyebrow">Production mix</p>
-            <h2>Doctor to hygiene split</h2>
+    <DashboardFrame
+      context={
+        gap < 0
+          ? `Production gap is ${formatMoney(Math.abs(gap))}. I can find recall patients for open slots.`
+          : `Production is ${formatMoney(gap)} ahead of target. I can explain what drove it.`
+      }
+    >
+      <section className={styles.dashboard} aria-label="Dashboard">
+        <header className={styles.header}>
+          <div>
+            <nav aria-label="Breadcrumb">Practice / Dashboard</nav>
+            <h1>Dashboard</h1>
+            <p>{formatLongDate(context.date)}</p>
           </div>
+          <Button href="#copilot" intent="secondary" size="sm">
+            Ask Copilot
+          </Button>
+        </header>
+
+        <section className={styles.kpiRow} aria-label="Today KPI summary">
+          <TopKpiCard
+            label="Production"
+            value={`${formatMoney(productionActual)} / ${formatMoney(productionGoal)}`}
+            detail={`Gap ${gap < 0 ? "-" : "+"}${formatMoney(Math.abs(gap))}`}
+            source="appointments plus procedures"
+            tone={gap < 0 ? "warning" : "positive"}
+            progress={productionProgress}
+          />
+          <TopKpiCard
+            label="Collections"
+            value={formatPercent(collectionRate)}
+            detail={`Target ${kpis.collection_rate?.target ?? "98-103%"}`}
+            source={kpis.collection_rate?.source_query ?? "ledger payment rows"}
+            tone={collectionRate >= 0.98 ? "positive" : "warning"}
+          />
+          <TopKpiCard
+            label="Patients"
+            value={`${context.patient_count} today`}
+            detail={`${context.new_patient_count} new / ${context.no_show_count} no-show`}
+            source="appointments and patient first visits"
+            tone={context.no_show_count > 0 ? "warning" : "positive"}
+          />
+        </section>
+
+        <section className={`${styles.panel} ${styles.trendPanel}`}>
+          <PanelHeading kicker="Production trend" title="Last 30 days vs provider target" />
           <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={splitRows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="rgba(14,14,17,0.08)" />
-              <XAxis dataKey="name" tickLine={false} axisLine={false} />
+            <AreaChart data={trendRows(context.trend)} margin={{ bottom: 0, left: 0, right: 12, top: 12 }}>
+              <CartesianGrid stroke="rgba(0,0,0,0.06)" vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={18} />
               <YAxis
                 axisLine={false}
-                domain={[0, 100]}
-                tickFormatter={(value) => `${value}%`}
+                tickFormatter={(value) => formatShortMoney(Number(value) * 100)}
                 tickLine={false}
+                width={58}
               />
-              <Tooltip
-                cursor={{ fill: "rgba(15,107,92,0.08)" }}
-                formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Share"]}
-              />
-              <Bar
-                dataKey="value"
-                fill="#0F6B5C"
+              <Tooltip content={<TrendTooltip />} />
+              <Area
+                type="monotone"
+                dataKey="target"
+                stroke="rgba(75,77,82,0.55)"
+                fill="rgba(75,77,82,0.06)"
                 isAnimationActive={false}
-                radius={[4, 4, 0, 0]}
               />
-            </BarChart>
+              <Area
+                type="monotone"
+                dataKey="production"
+                stroke="#0d7c66"
+                fill="rgba(13,124,102,0.08)"
+                isAnimationActive={false}
+              />
+            </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </section>
 
-        <div className="dashboard-panel">
-          <div className="panel-heading">
-            <p className="product-eyebrow">Provider scorecards</p>
-            <h2>Production by provider</h2>
-          </div>
-          <div className="provider-list">
-            {scorecards.slice(0, 5).map((provider) => (
-              <article className="provider-row" key={provider.provider_id}>
-                <div>
-                  <strong>{provider.full_name}</strong>
-                  <span>{provider.provider_type}</span>
-                </div>
-                <div className="tabular-nums provider-metrics">
-                  <span>{formatMoney(provider.production_cents)}</span>
-                  <span>{formatMoney(provider.production_per_hour_cents)} / hr</span>
-                </div>
-              </article>
+        <section className={styles.grid}>
+          <section className={styles.panel}>
+            <PanelHeading kicker="Provider scorecards" title="Production by provider" />
+            <div className={styles.providerList}>
+              {providers.data.providers.slice(0, 5).map((provider) => (
+                <a className={styles.providerRow} href={`/providers/${provider.provider_id}`} key={provider.provider_id}>
+                  <span>
+                    <strong>{provider.full_name}</strong>
+                    <small>{provider.provider_type}</small>
+                  </span>
+                  <span className={styles.providerBar} aria-hidden="true">
+                    <span style={{ width: `${providerWidth(provider, providers.data.providers)}%` }} />
+                  </span>
+                  <span className={styles.num}>{formatMoney(provider.production_cents)}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+
+          <section className={styles.panel}>
+            <PanelHeading kicker="Schedule gaps today" title="Fillable chair time" />
+            <div className={styles.gapList}>
+              {context.schedule_gaps.length > 0 ? (
+                context.schedule_gaps.slice(0, 4).map((gapRow) => (
+                  <a className={styles.gapRow} href="/schedule" key={`${gapRow.operatory}-${gapRow.starts_at}`}>
+                    <span className={styles.num}>{formatTime(gapRow.starts_at)}</span>
+                    <span>{gapRow.operatory}</span>
+                    <span>{gapRow.duration_min}m</span>
+                    <span>{gapRow.kind}</span>
+                  </a>
+                ))
+              ) : (
+                <EmptyState
+                  title="No schedule gaps in today's source rows"
+                  detail="The appointment cache did not return an open interval of thirty minutes or more."
+                />
+              )}
+              <Button href="#copilot" size="sm">
+                Fill gaps with Copilot
+              </Button>
+            </div>
+          </section>
+        </section>
+
+        <section className={styles.grid}>
+          <section className={styles.panel}>
+            <PanelHeading kicker="AR aging" title="Open receivables by bucket" />
+            <BucketList buckets={arAging} mode="share" />
+          </section>
+          <section className={styles.panel}>
+            <PanelHeading kicker="Open claims" title="Claim dollars needing attention" />
+            <div className={styles.claimsSummary}>
+              <strong className={styles.num}>{formatMoney(openClaimsTotal)}</strong>
+              <span>{formatMoney(overSixty)} over 60 days</span>
+              <BucketList buckets={openClaims} mode="money" />
+              <Button href="/claims" intent="secondary" size="sm">
+                Review claims
+              </Button>
+            </div>
+          </section>
+        </section>
+
+        <section className={styles.panel}>
+          <PanelHeading kicker="This week" title="Production pace" />
+          <div className={styles.weekStrip}>
+            {context.week.map((day) => (
+              <a className={styles.weekDay} href={`/schedule?date=${day.date}`} key={day.date}>
+                <span>{day.label}</span>
+                <strong className={styles.num}>{formatShortMoney(day.production_cents)}</strong>
+                <small>target {formatShortMoney(day.target_cents)}</small>
+              </a>
             ))}
           </div>
-        </div>
+        </section>
       </section>
-
-      <section className="dashboard-panel">
-        <div className="panel-heading table-heading">
-          <div>
-            <p className="product-eyebrow">Revenue cycle</p>
-            <h2>AR aging</h2>
-          </div>
-          <button
-            className="sort-button"
-            onClick={() => setSortDirection(sortDirection === "desc" ? "asc" : "desc")}
-            type="button"
-          >
-            Sort {sortDirection === "desc" ? "high to low" : "low to high"}
-          </button>
-        </div>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Bucket</th>
-              <th>Share</th>
-              <th>Target</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sortedArRows.map((row) => (
-              <tr key={row.name}>
-                <td>{row.name}</td>
-                <td className="tabular-nums">{formatPercent(row.value / 100)}</td>
-                <td className="tabular-nums">{row.target}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </main>
+    </DashboardFrame>
   );
 }
 
-function KpiStat({
-  datum,
-  formatter,
-  title
-}: {
-  datum: KpiDatum | undefined;
-  formatter: (value: number) => string;
-  title: string;
-}) {
-  const value = numericValue(datum?.value);
-  const delta = datum?.delta_vs_prior_period ?? null;
+function DashboardFrame({ children, context }: { children: ReactNode; context: string }) {
   return (
-    <article className="kpi-card">
-      <span>{title}</span>
-      <strong className="tabular-nums">{formatter(value)}</strong>
-      <p>
-        Target {datum?.target ?? "not set"} ·{" "}
-        <span className={delta === null || delta < 0 ? "delta-muted" : "delta-positive"}>
-          {delta === null ? "new period" : formatSignedPercent(delta)}
-        </span>
-      </p>
+    <ProductShell
+      currentPath="/dashboard"
+      navItems={navItems}
+      statuses={statuses}
+      copilot={
+        <CopilotPanel context="Dashboard">
+          <EmptyState title="Dashboard context" detail={context} />
+          <ToolCallCard
+            args="metric: production_gap, collection_rate, open_claims_aging"
+            duration="idle"
+            name="supervisor_plan"
+            status="complete"
+          />
+        </CopilotPanel>
+      }
+    >
+      {children}
+    </ProductShell>
+  );
+}
+
+function TopKpiCard({
+  detail,
+  label,
+  progress: progressValue,
+  source,
+  tone,
+  value
+}: {
+  detail: string;
+  label: string;
+  progress?: number;
+  source: string;
+  tone: "positive" | "warning";
+  value: string;
+}) {
+  return (
+    <article className={styles.topKpi} data-tone={tone}>
+      <span>{label}</span>
+      <strong className={styles.num}>{value}</strong>
+      {typeof progressValue === "number" ? (
+        <div className={styles.progress} aria-label={`${label} progress`}>
+          <span style={{ width: `${progressValue}%` }} />
+        </div>
+      ) : null}
+      <small>{detail}</small>
+      <small>{source}</small>
     </article>
   );
 }
 
-function DashboardState({ detail, title }: { detail: string; title: string }) {
+function PanelHeading({ kicker, title }: { kicker: string; title: string }) {
   return (
-    <main className="dashboard-shell">
-      <section className="dashboard-state">
-        <p className="product-eyebrow">Workspace</p>
-        <h1>{title}</h1>
-        <p>{detail}</p>
-      </section>
-    </main>
+    <header className={styles.panelHeading}>
+      <span>{kicker}</span>
+      <h2>{title}</h2>
+    </header>
   );
 }
+
+function BucketList({ buckets, mode }: { buckets: Record<string, number>; mode: "money" | "share" }) {
+  const maxValue = Math.max(...Object.values(buckets), 1);
+  return (
+    <div className={styles.bucketList}>
+      {Object.entries(buckets).map(([bucket, value]) => (
+        <a className={styles.bucketRow} href={`/claims?age=${encodeURIComponent(bucket)}`} key={bucket}>
+          <span>{bucket}</span>
+          <span className={styles.progress}>
+            <span style={{ width: `${Math.max(4, (value / maxValue) * 100)}%` }} />
+          </span>
+          <strong className={styles.num}>{mode === "money" ? formatMoney(value) : formatPercent(value)}</strong>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function TrendTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: TrendRow }> }) {
+  if (!active || !payload?.[0]) {
+    return null;
+  }
+  const row = payload[0].payload;
+  return (
+    <div className={styles.chartTooltip}>
+      <strong>{row.date}</strong>
+      <span>Production {formatMoney(row.production * 100)}</span>
+      <span>Target {formatMoney(row.target * 100)}</span>
+      <small>{row.source}</small>
+    </div>
+  );
+}
+
+type TrendRow = {
+  date: string;
+  label: string;
+  production: number;
+  source: string;
+  target: number;
+};
 
 async function fetchJson<T>(path: string): Promise<T> {
   const response = await fetch(path, { cache: "no-store" });
@@ -255,35 +436,37 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+function trendRows(points: DashboardTrendPoint[]): TrendRow[] {
+  return points.map((point) => ({
+    date: point.date,
+    label: point.date.slice(5),
+    production: Math.round(point.production_cents / 100),
+    source: point.source_query,
+    target: Math.round(point.target_cents / 100)
+  }));
+}
+
+function recordValue(value: PrimitiveValue | undefined): Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, Number(entry)]));
+}
+
 function numericValue(value: PrimitiveValue | undefined): number {
   return typeof value === "number" ? value : 0;
 }
 
-function splitChartRows(value: PrimitiveValue | undefined) {
-  if (typeof value !== "object" || value === null) {
-    return [];
+function progress(actual: number, target: number): number {
+  if (target <= 0) {
+    return 0;
   }
-  return Object.entries(value).map(([name, share]) => ({
-    name: name === "doctor" ? "Doctor" : "Hygiene",
-    value: Number((share * 100).toFixed(1))
-  }));
+  return Math.max(0, Math.min(100, Math.round((actual / target) * 100)));
 }
 
-function arTableRows(value: PrimitiveValue | undefined) {
-  const targets: Record<string, string> = {
-    "0-30": "55%",
-    "31-60": "22%",
-    "61-90": "12%",
-    "90+": "11%"
-  };
-  if (typeof value !== "object" || value === null) {
-    return [];
-  }
-  return Object.entries(value).map(([name, share]) => ({
-    name,
-    target: targets[name] ?? "watch",
-    value: Number((share * 100).toFixed(2))
-  }));
+function providerWidth(provider: ProviderScorecard, providers: ProviderScorecard[]): number {
+  const max = Math.max(...providers.map((item) => item.production_cents), 1);
+  return Math.max(4, Math.round((provider.production_cents / max) * 100));
 }
 
 function formatMoney(value: number) {
@@ -294,15 +477,31 @@ function formatMoney(value: number) {
   }).format(value / 100);
 }
 
-function formatInteger(value: number) {
-  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
+function formatShortMoney(value: number) {
+  return new Intl.NumberFormat("en-US", {
+    compactDisplay: "short",
+    maximumFractionDigits: 1,
+    notation: "compact",
+    style: "currency",
+    currency: "USD"
+  }).format(value / 100);
 }
 
 function formatPercent(value: number) {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-function formatSignedPercent(value: number) {
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${(value * 100).toFixed(1)}%`;
+function formatLongDate(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "full",
+    timeZone: "UTC"
+  }).format(new Date(`${value}T12:00:00Z`));
+}
+
+function formatTime(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC"
+  }).format(new Date(value));
 }

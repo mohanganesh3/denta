@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from typing import Annotated
 
@@ -24,7 +24,16 @@ from denta_api.models import (
     TreatmentPlan,
     User,
 )
-from denta_api.schemas import KpiDatum, KpiSummaryResponse, KpiValue, ProviderScorecardResponse
+from denta_api.schemas import (
+    DashboardContextResponse,
+    DashboardScheduleGap,
+    DashboardTrendPoint,
+    DashboardWeekDay,
+    KpiDatum,
+    KpiSummaryResponse,
+    KpiValue,
+    ProviderScorecardResponse,
+)
 
 router = APIRouter(prefix="/api/kpis", tags=["kpis"])
 
@@ -127,6 +136,109 @@ def provider_scorecards(
     )
 
 
+@router.get("/dashboard", response_model=DashboardContextResponse)
+def dashboard_context(
+    user: Annotated[User, Depends(tenant_scoped_user)],
+    db: Annotated[Session, Depends(get_db)],
+    location_id: str | None = None,
+) -> DashboardContextResponse:
+    anchor = db.scalar(
+        select(func.max(Appointment.scheduled_start))
+        .join(Procedure, Procedure.appointment_id == Appointment.id)
+        .where(Appointment.tenant_id == user.tenant_id)
+    )
+    if anchor is None:
+        anchor = db.scalar(
+            select(func.max(Appointment.scheduled_start)).where(
+                Appointment.tenant_id == user.tenant_id
+            )
+        )
+    if anchor is None:
+        anchor = datetime.now(UTC)
+    if anchor.tzinfo is None:
+        anchor = anchor.replace(tzinfo=UTC)
+
+    day = anchor.date()
+    day_start = datetime.combine(day, time.min, tzinfo=UTC)
+    day_end = day_start + timedelta(days=1)
+    trend_start = day_start - timedelta(days=29)
+    week_start = day_start - timedelta(days=day.weekday())
+    week_end = week_start + timedelta(days=5)
+
+    production_by_day = production_series(db, user, trend_start, day_end, location_id)
+    scheduled_by_day = scheduled_production_series(db, user, day_start, day_end, location_id)
+    target_by_day = target_series(db, user, trend_start, day_end, location_id)
+    week_production = production_series(db, user, week_start, week_end, location_id)
+    week_target = target_series(db, user, week_start, week_end, location_id)
+
+    trend = [
+        DashboardTrendPoint(
+            date=(trend_start + timedelta(days=offset)).date().isoformat(),
+            production_cents=production_by_day.get(
+                (trend_start + timedelta(days=offset)).date(), 0
+            ),
+            target_cents=target_by_day.get((trend_start + timedelta(days=offset)).date(), 0),
+            source_query="sum(procedures.fee_cents) by posted_at date plus provider target hours",
+        )
+        for offset in range(30)
+    ]
+    week = [
+        DashboardWeekDay(
+            date=(week_start + timedelta(days=offset)).date().isoformat(),
+            label=(week_start + timedelta(days=offset)).strftime("%a"),
+            production_cents=week_production.get((week_start + timedelta(days=offset)).date(), 0),
+            target_cents=week_target.get((week_start + timedelta(days=offset)).date(), 0),
+            source_query="procedures and appointments grouped by weekday",
+        )
+        for offset in range(5)
+    ]
+
+    patients_today = int(
+        db.scalar(
+            select(func.count(distinct(Appointment.patient_id))).where(
+                Appointment.tenant_id == user.tenant_id,
+                Appointment.scheduled_start >= day_start,
+                Appointment.scheduled_start < day_end,
+            )
+        )
+        or 0
+    )
+    new_patients_today = int(
+        db.scalar(
+            select(func.count(Patient.id)).where(
+                Patient.tenant_id == user.tenant_id,
+                Patient.first_visit_at >= day_start,
+                Patient.first_visit_at < day_end,
+            )
+        )
+        or 0
+    )
+    no_shows_today = int(
+        db.scalar(
+            select(func.count(Appointment.id)).where(
+                Appointment.tenant_id == user.tenant_id,
+                Appointment.scheduled_start >= day_start,
+                Appointment.scheduled_start < day_end,
+                Appointment.status.in_(("no_show", "same_day_cancel")),
+            )
+        )
+        or 0
+    )
+
+    today_key = day
+    return DashboardContextResponse(
+        date=day.isoformat(),
+        patient_count=patients_today,
+        new_patient_count=new_patients_today,
+        no_show_count=no_shows_today,
+        production_scheduled_cents=scheduled_by_day.get(today_key, 0),
+        production_goal_cents=target_by_day.get(today_key, 0),
+        trend=trend,
+        schedule_gaps=schedule_gaps(db, user, day_start, day_end, location_id),
+        week=week,
+    )
+
+
 @router.get("/{name}", response_model=KpiDatum)
 def single_metric(
     name: str,
@@ -141,6 +253,163 @@ def single_metric(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="unknown KPI")
     start, end, prior_start, prior_end = period_bounds(db, user, range_key)
     return builder(db, user, start, end, prior_start, prior_end, location_id, provider_id)
+
+
+def normalize_date(value: object) -> date:
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
+
+
+def production_series(
+    db: Session,
+    user: User,
+    start: datetime,
+    end: datetime,
+    location_id: str | None,
+) -> dict[date, int]:
+    day_expr = func.date(Procedure.posted_at)
+    stmt = (
+        select(day_expr, func.coalesce(func.sum(Procedure.fee_cents), 0))
+        .join(Provider, Procedure.provider_id == Provider.id)
+        .where(
+            Procedure.tenant_id == user.tenant_id,
+            Procedure.posted_at >= start,
+            Procedure.posted_at < end,
+        )
+        .group_by(day_expr)
+    )
+    if location_id is not None:
+        stmt = stmt.where(Provider.location_id == location_id)
+    return {normalize_date(day): int(total or 0) for day, total in db.execute(stmt).all()}
+
+
+def target_series(
+    db: Session,
+    user: User,
+    start: datetime,
+    end: datetime,
+    location_id: str | None,
+) -> dict[date, int]:
+    day_expr = func.date(Appointment.scheduled_start)
+    hours = duration_hours(db)
+    stmt = (
+        select(
+            day_expr,
+            func.coalesce(func.sum(hours * Provider.hourly_target_production_cents), 0),
+        )
+        .join(Provider, Appointment.provider_id == Provider.id)
+        .where(
+            Appointment.tenant_id == user.tenant_id,
+            Appointment.scheduled_start >= start,
+            Appointment.scheduled_start < end,
+            Appointment.status.in_(("scheduled", "confirmed", "arrived", "completed")),
+        )
+        .group_by(day_expr)
+    )
+    if location_id is not None:
+        stmt = stmt.where(Provider.location_id == location_id)
+    return {normalize_date(day): int(total or 0) for day, total in db.execute(stmt).all()}
+
+
+def scheduled_production_series(
+    db: Session,
+    user: User,
+    start: datetime,
+    end: datetime,
+    location_id: str | None,
+) -> dict[date, int]:
+    day_expr = func.date(Appointment.scheduled_start)
+    stmt = (
+        select(day_expr, func.coalesce(func.sum(Procedure.fee_cents), 0))
+        .select_from(Appointment)
+        .join(Procedure, Procedure.appointment_id == Appointment.id)
+        .join(Provider, Appointment.provider_id == Provider.id)
+        .where(
+            Appointment.tenant_id == user.tenant_id,
+            Appointment.scheduled_start >= start,
+            Appointment.scheduled_start < end,
+            Appointment.status.in_(("scheduled", "confirmed", "arrived", "completed")),
+        )
+        .group_by(day_expr)
+    )
+    if location_id is not None:
+        stmt = stmt.where(Provider.location_id == location_id)
+    return {normalize_date(day): int(total or 0) for day, total in db.execute(stmt).all()}
+
+
+def schedule_gaps(
+    db: Session,
+    user: User,
+    start: datetime,
+    end: datetime,
+    location_id: str | None,
+) -> list[DashboardScheduleGap]:
+    operatory_stmt = select(Operatory.id, Operatory.name).where(Operatory.tenant_id == user.tenant_id)
+    if location_id is not None:
+        operatory_stmt = operatory_stmt.where(Operatory.location_id == location_id)
+    operatories = db.execute(operatory_stmt.order_by(Operatory.name)).all()
+
+    appt_stmt = (
+        select(
+            Appointment.operatory_id,
+            Appointment.scheduled_start,
+            Appointment.scheduled_end,
+            Provider.type,
+        )
+        .join(Provider, Appointment.provider_id == Provider.id)
+        .where(
+            Appointment.tenant_id == user.tenant_id,
+            Appointment.scheduled_start >= start,
+            Appointment.scheduled_start < end,
+            Appointment.status.in_(("scheduled", "confirmed", "arrived", "completed")),
+        )
+        .order_by(Appointment.scheduled_start)
+    )
+    if location_id is not None:
+        appt_stmt = appt_stmt.where(Provider.location_id == location_id)
+    rows_by_op: dict[str, list[tuple[datetime, datetime, str]]] = {}
+    for op_id, scheduled_start, scheduled_end, provider_type in db.execute(appt_stmt).all():
+        rows_by_op.setdefault(op_id, []).append((scheduled_start, scheduled_end, provider_type))
+
+    results: list[DashboardScheduleGap] = []
+    business_start = datetime.combine(start.date(), time(hour=8), tzinfo=UTC)
+    business_end = datetime.combine(start.date(), time(hour=17), tzinfo=UTC)
+    for op_id, op_name in operatories:
+        cursor = business_start
+        provider_kind = "restorative"
+        for appt_start, appt_end, provider_type in rows_by_op.get(op_id, []):
+            if appt_start.tzinfo is None:
+                appt_start = appt_start.replace(tzinfo=UTC)
+            if appt_end.tzinfo is None:
+                appt_end = appt_end.replace(tzinfo=UTC)
+            gap_min = int((appt_start - cursor).total_seconds() // 60)
+            if gap_min >= 30:
+                results.append(
+                    DashboardScheduleGap(
+                        starts_at=cursor.isoformat(),
+                        operatory=op_name,
+                        duration_min=gap_min,
+                        kind=provider_kind,
+                        source_query="appointment intervals minus operatory business hours",
+                    )
+                )
+            cursor = max(cursor, appt_end)
+            provider_kind = "hygiene" if provider_type == "hygienist" else "restorative"
+        tail_gap = int((business_end - cursor).total_seconds() // 60)
+        if tail_gap >= 30:
+            results.append(
+                DashboardScheduleGap(
+                    starts_at=cursor.isoformat(),
+                    operatory=op_name,
+                    duration_min=tail_gap,
+                    kind=provider_kind,
+                    source_query="appointment intervals minus operatory business hours",
+                )
+            )
+        if len(results) >= 6:
+            break
+    return results[:6]
 
 
 def period_bounds(

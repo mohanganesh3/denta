@@ -54,6 +54,41 @@ class ProviderScorecardResponse(BaseModel):
     providers: list[ProviderScorecard]
 
 
+class DashboardTrendPoint(BaseModel):
+    date: str
+    production_cents: int
+    target_cents: int
+    source_query: str
+
+
+class DashboardScheduleGap(BaseModel):
+    starts_at: str
+    operatory: str
+    duration_min: int
+    kind: str
+    source_query: str
+
+
+class DashboardWeekDay(BaseModel):
+    date: str
+    label: str
+    production_cents: int
+    target_cents: int
+    source_query: str
+
+
+class DashboardContextResponse(BaseModel):
+    date: str
+    patient_count: int
+    new_patient_count: int
+    no_show_count: int
+    production_scheduled_cents: int
+    production_goal_cents: int
+    trend: list[DashboardTrendPoint]
+    schedule_gaps: list[DashboardScheduleGap]
+    week: list[DashboardWeekDay]
+
+
 class OpenDentalAppointmentsResponse(BaseModel):
     practice_id: str
     date: str

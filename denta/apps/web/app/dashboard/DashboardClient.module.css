@@ -1,0 +1,236 @@
+.dashboard {
+  display: grid;
+  gap: 16px;
+}
+
+.header {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.header nav,
+.panelHeading span,
+.topKpi span,
+.topKpi small,
+.weekDay small {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.dashboard h1,
+.dashboard h2 {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+}
+
+.dashboard h1 {
+  font-size: 32px;
+  line-height: 36px;
+  margin: 8px 0 0;
+}
+
+.dashboard h2 {
+  font-size: 18px;
+  line-height: 22px;
+  margin: 0;
+}
+
+.header p {
+  color: var(--fg-1);
+  margin: 8px 0 0;
+}
+
+.kpiRow {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.topKpi,
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.topKpi {
+  border-left: 2px solid var(--accent);
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  gap: 9px;
+  min-height: 142px;
+  padding: 16px;
+}
+
+.topKpi[data-tone="warning"] {
+  border-left-color: var(--warning);
+}
+
+.topKpi[data-tone="positive"] {
+  border-left-color: var(--positive);
+}
+
+.topKpi strong {
+  font-size: clamp(1.45rem, 2.2vw, 2.05rem);
+  line-height: 1;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  background: var(--bg-1);
+  border-radius: var(--radius-sm);
+  display: block;
+  height: 8px;
+  overflow: hidden;
+}
+
+.progress > span {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+}
+
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.trendPanel {
+  min-height: 334px;
+}
+
+.panelHeading {
+  display: grid;
+  gap: 4px;
+}
+
+.grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.82fr);
+}
+
+.providerList,
+.gapList,
+.bucketList,
+.claimsSummary {
+  display: grid;
+  gap: 8px;
+}
+
+.providerRow,
+.gapRow,
+.bucketRow,
+.weekDay {
+  align-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--fg-0);
+  display: grid;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.providerRow {
+  gap: 10px;
+  grid-template-columns: minmax(150px, 1fr) minmax(88px, 0.7fr) auto;
+}
+
+.providerRow:hover,
+.gapRow:hover,
+.bucketRow:hover,
+.weekDay:hover {
+  background: var(--bg-1);
+}
+
+.providerRow small {
+  color: var(--fg-1);
+  display: block;
+}
+
+.providerBar {
+  background: var(--bg-1);
+  border-radius: var(--radius-sm);
+  height: 8px;
+  overflow: hidden;
+}
+
+.providerBar span {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+}
+
+.gapRow {
+  gap: 8px;
+  grid-template-columns: 72px minmax(0, 1fr) 52px 88px;
+}
+
+.bucketRow {
+  gap: 10px;
+  grid-template-columns: 52px minmax(80px, 1fr) 88px;
+}
+
+.claimsSummary > strong {
+  font-size: 28px;
+}
+
+.claimsSummary {
+  font-variant-numeric: tabular-nums;
+}
+
+.weekStrip {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.weekDay {
+  align-items: start;
+  border: 1px solid var(--line-1);
+  gap: 4px;
+  justify-items: start;
+  min-height: 76px;
+  padding: 10px;
+}
+
+.chartTooltip {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+}
+
+.chartTooltip span,
+.chartTooltip small {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.dashboard a:focus-visible,
+.dashboard button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 980px) {
+  .kpiRow,
+  .grid,
+  .weekStrip {
+    grid-template-columns: 1fr;
+  }
+
+  .header {
+    display: grid;
+  }
+}
