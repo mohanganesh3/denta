@@ -323,3 +323,22 @@ V2 GOAL 3 — Auth + RBAC + tenant skeleton : DONE @ 1e0e940
 - notes: Kept the tested FastAPI auth skeleton, added Auth.js v5 credential sessions with tenant/role/access-token binding, moved Casbin policy to checked-in files with exact action matching, rejected tenant-claim drift, and recorded the 55124fb survival audit. Blocking follow-up for Goal 8: replace the old v1 deterministic agent router with the v2 LangGraph supervisor and Pydantic AI subagents before agent acceptance.
 
 STATUS: V2 GOAL 4 IN PROGRESS
+
+---
+
+V2 GOAL 4 — Open Dental client + cache : DONE @ 19d4040
+- code: packages/opendental_client/; apps/api/src/denta_api/{routes/opendental.py,services/od_cache.py,models.py,schemas.py,settings.py}; apps/api/migrations/versions/0003_goal_4_open_dental_cache.py
+- tests: packages/opendental_client/tests/test_client.py; apps/api/tests/test_opendental_cache.py
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 88 passed
+- pnpm e2e: 23 passed
+- pnpm build: green, 31 app routes generated
+- uv run alembic upgrade head: green, ran 0003_goal_4
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-4/cache-contract.json
+- notes: Added a typed ODFHIR Open Dental client, server-side credential settings, appointment cache tables, warm-cache appointment route, webhook invalidation, throttle-aware pagination tests, and an ADR citing the current Open Dental docs. No user-facing UI changed; the latest login screenshot was re-inspected for the look-test baseline.
+
+STATUS: V2 GOAL 5 IN PROGRESS
