@@ -16,7 +16,7 @@ dev = [
 ]
 
 [tool.uv.workspace]
-members = ["apps/api", "packages/agent"]
+members = ["apps/api", "packages/agent", "packages/opendental_client"]
 
 [tool.black]
 line-length = 100

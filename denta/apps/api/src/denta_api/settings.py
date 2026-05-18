@@ -10,6 +10,13 @@ class Settings(BaseSettings):
     sarvam_api_key: str | None = None
     sarvam_stt_ws_url: str = "wss://api.sarvam.ai/v1/stt/stream"
     sarvam_tts_ws_url: str = "wss://api.sarvam.ai/v1/tts/stream"
+    opendental_base_url: str = "https://api.opendental.com/api/v1"
+    opendental_developer_key: str | None = None
+    opendental_customer_key: str | None = None
+    opendental_min_interval_seconds: float = 5.0
+    opendental_appointment_ttl_seconds: int = 60
+    opendental_patient_ttl_seconds: int = 86400
+    opendental_claim_ttl_seconds: int = 300
     access_token_minutes: int = 15
     refresh_token_days: int = 14
 

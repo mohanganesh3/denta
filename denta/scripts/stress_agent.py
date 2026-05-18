@@ -12,8 +12,13 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+PATHS = [
+    ROOT,
+    ROOT / "packages" / "opendental_client" / "src",
+]
+for path in PATHS:
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
 
 from denta_agent import run_readonly_agent
 from denta_api import create_app

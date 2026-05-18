@@ -1,0 +1,29 @@
+{
+  "goal": "v2-goal-4",
+  "checked_at": "2026-05-18",
+  "contract": {
+    "route": "/api/practices/{practice_id}/appointments?date=YYYY-MM-DD",
+    "live_and_warm_cache_json_identical": true,
+    "webhook_invalidates_appointment_rows": true,
+    "cross_tenant_practice_identifier_rejected": true,
+    "client_paginates_limit_offset": true,
+    "odfh_auth_header_server_side_only": true
+  },
+  "test_results": {
+    "focused_goal_4": "5 passed",
+    "uv_run_pytest": "88 passed",
+    "pnpm_test": "5 workspace suites passed; apps/web 6 tests passed",
+    "pnpm_e2e": "23 passed",
+    "pnpm_build": "green; 31 app routes generated",
+    "uv_run_alembic_upgrade_head": "green; ran 0003_goal_4",
+    "make_eval": "green; 13 suites passed",
+    "scripts_audit_sh": "green",
+    "pnpm_antislop": "green",
+    "pnpm_scan_secrets": "green"
+  },
+  "look_test": {
+    "ui_changed": false,
+    "reference_screenshot_reviewed": "docs/test-evidence/v2-goal-3/login.png",
+    "result": "unchanged login surface still passes the v2 rubric"
+  }
+}

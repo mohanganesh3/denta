@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import JSON
@@ -291,6 +292,124 @@ class Document(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(240))
     body: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float] | None] = mapped_column(JSON)
+
+
+class OpenDentalPatient(Base):
+    __tablename__ = "od_patients"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "customer_key", "pat_num", name="uq_od_patients_tenant_pat"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    customer_key: Mapped[str] = mapped_column(String(120), index=True)
+    pat_num: Mapped[int] = mapped_column(Integer, index=True)
+    clinic_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    etag_hash: Mapped[str] = mapped_column(String(64), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OpenDentalAppointment(Base):
+    __tablename__ = "od_appointments"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "customer_key", "apt_num", name="uq_od_appts_tenant_apt"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    customer_key: Mapped[str] = mapped_column(String(120), index=True)
+    apt_num: Mapped[int] = mapped_column(Integer, index=True)
+    pat_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    prov_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    op_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    apt_status: Mapped[str | None] = mapped_column(String(80), index=True)
+    apt_date_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    etag_hash: Mapped[str] = mapped_column(String(64), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OpenDentalProcedureLog(Base):
+    __tablename__ = "od_procedurelogs"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "customer_key", "proc_num", name="uq_od_procs_tenant_proc"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    customer_key: Mapped[str] = mapped_column(String(120), index=True)
+    proc_num: Mapped[int] = mapped_column(Integer, index=True)
+    pat_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    apt_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    prov_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    proc_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    etag_hash: Mapped[str] = mapped_column(String(64), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OpenDentalClaim(Base):
+    __tablename__ = "od_claims"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "customer_key", "claim_num", name="uq_od_claims_tenant"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    customer_key: Mapped[str] = mapped_column(String(120), index=True)
+    claim_num: Mapped[int] = mapped_column(Integer, index=True)
+    pat_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    claim_status: Mapped[str | None] = mapped_column(String(80), index=True)
+    date_service: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    etag_hash: Mapped[str] = mapped_column(String(64), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OpenDentalClaimProc(Base):
+    __tablename__ = "od_claimprocs"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "customer_key",
+            "claim_proc_num",
+            name="uq_od_claimprocs_tenant",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    customer_key: Mapped[str] = mapped_column(String(120), index=True)
+    claim_proc_num: Mapped[int] = mapped_column(Integer, index=True)
+    claim_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    pat_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    proc_num: Mapped[int | None] = mapped_column(Integer, index=True)
+    status: Mapped[str | None] = mapped_column(String(80), index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    etag_hash: Mapped[str] = mapped_column(String(64), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OpenDentalWebhookEvent(Base):
+    __tablename__ = "od_webhook_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    customer_key: Mapped[str] = mapped_column(String(120), index=True)
+    watch_table: Mapped[str] = mapped_column(String(120), index=True)
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class AgentThread(Base, TimestampMixin):

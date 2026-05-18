@@ -54,6 +54,20 @@ class ProviderScorecardResponse(BaseModel):
     providers: list[ProviderScorecard]
 
 
+class OpenDentalAppointmentsResponse(BaseModel):
+    practice_id: str
+    date: str
+    source_system: str = "opendental"
+    fetched_at: str
+    connection_banner: str | None = None
+    appointments: list[dict[str, object]]
+
+
+class OpenDentalWebhookRequest(BaseModel):
+    watch_table: str
+    payload: dict[str, object]
+
+
 class AgentStreamRequest(BaseModel):
     message: str
     thread_id: str | None = None
