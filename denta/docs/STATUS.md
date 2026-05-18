@@ -638,3 +638,23 @@ UX REBUILD GOAL 7 - Claims Agent + Insurance Posting : DONE @ e1d394e
 - notes: Added tenant-scoped ClaimsAgent batch proposals for post and appeal flows, clean typed tool traces, HITL interrupts, stable claim-batch idempotency keys, batch executors, audit rows, and right-side Copilot actions from selected claim rows. Live browser proof selected three real tenant claims, rendered claim_batch_post HITL, approved it, wrote one audit row with three claims, submitted all three rows, had zero console/request failures, and mobile document width stayed 390px.
 
 STATUS: UX REBUILD GOAL 8 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 8 - Reports Agent + QuickBooks Integration : DONE @ 0c6d1ff
+- code: apps/api/src/denta_api/routes/reports.py; apps/api/tests/test_reports.py; apps/web/app/reports; apps/web/app/api/reports; apps/web/e2e/reports.spec.ts
+- tests: apps/web/e2e/reports.spec.ts; apps/api/tests/test_reports.py; live Playwright reports workflow; SQLite QBO credential gate proof
+- pnpm test: apps/web 6 passed
+- uv run pytest: apps/api tests/test_reports.py tests/test_agent.py tests/test_kpis.py 15 passed
+- pnpm e2e: targeted reports 1 passed; full suite remains blocked by unrepaired future-goal voice/inventory/payroll and stale dashboard/chat specs noted in Goal 5
+- pnpm --filter @denta/web build: green, 57 routes generated
+- pnpm --filter @denta/web lint: green
+- pnpm --filter @denta/ui lint: green
+- make eval: green, 14 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-8/reports-approval.png; docs/test-evidence/goal-8/live-reports-qbo-gate.png; docs/test-evidence/goal-8/live-reports-mobile.png
+- notes: Reports now render source-backed daysheet and month-close totals from ledger rows, open a real PDF packet, create a FinancialPost HITL approval, and block QBO posting honestly when sandbox credentials are absent. Live browser proof had zero console or request failures, kept QBO post rows at 0, left qbo_journalentry_create interrupts pending, and mobile document width stayed 390px.
+
+STATUS: UX REBUILD GOAL 9 IN PROGRESS
