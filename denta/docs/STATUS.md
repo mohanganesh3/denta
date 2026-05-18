@@ -718,3 +718,21 @@ UX REBUILD GOAL 11 - Honest Preview Features : DONE @ d3250ca
 - notes: Inventory, Inbound Voice, and Payroll now render as honest preview product surfaces inside the structural shell with persistent Copilot, source-state panels, typed PreviewAgent traces, desktop and mobile screenshot proof, no live inventory count claim, no production inbound telephony claim, and no payroll-posting claim.
 
 STATUS: UX REBUILD GOAL 12 IN PROGRESS
+
+---
+
+UX REBUILD GOAL 12 - Agent Stress Test + Eval : DONE @ 0b9d54a
+- code: scripts/stress_agent.py; packages/eval/suites/; packages/eval/src/index.ts
+- tests: make eval; root Python suite; full apps/web Playwright suite; web/package unit suites
+- pnpm test: 5 workspace suites passed; apps/web 6 passed
+- uv run pytest: 113 passed
+- pnpm e2e: apps/web 35 passed
+- pnpm --filter @denta/web build: green, 57 routes generated
+- make eval: green, 14 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/goal-11/eval-results.json
+- notes: The eval harness covers correctness_30, grounding_probe, counterfactual, multi_hop, typos_and_paraphrase, prompt_injection, tool_appropriateness, hitl_correctness, refusal, streaming_real, tool_calling_real, latency_voice, thinking_probe, and semantic_50. Current scores meet or exceed every threshold.
+
+STATUS: UX REBUILD GOAL 13 IN PROGRESS
