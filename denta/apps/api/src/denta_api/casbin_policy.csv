@@ -2,6 +2,7 @@ p, owner, claims, read
 p, owner, claims, post
 p, owner, claims, appeal
 p, owner, appointments, read
+p, owner, appointments, book
 p, owner, appointments, reschedule
 p, owner, recall, read
 p, owner, recall, assign
@@ -11,6 +12,7 @@ p, office_manager, claims, read
 p, office_manager, claims, post
 p, office_manager, claims, appeal
 p, office_manager, appointments, read
+p, office_manager, appointments, book
 p, office_manager, appointments, reschedule
 p, office_manager, recall, read
 p, office_manager, recall, assign
@@ -23,6 +25,7 @@ p, dentist, claims, read
 p, hygienist, claims, read
 p, front_desk, claims, read
 p, front_desk, appointments, read
+p, front_desk, appointments, book
 p, front_desk, appointments, reschedule
 p, front_desk, recall, read
 p, front_desk, recall, assign

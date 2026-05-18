@@ -1,0 +1,6 @@
+{
+  "approvalText": "appointment_bookinterruptedod_appointment_slots_find -> od_recall_score_batch -> od_appointment_create{\n  \"appointment_type\": \"hygiene\",\n  \"idempotency_key\": \"6bbb540cd0477ddab59a53cf1d56b2d6\",\n  \"operatory_id\": \"ab4d9a5c-cc8c-5744-b946-3302a7a5af64\",\n  \"patient_id\": \"500b3b3a-0312-52be-ae0e-2f9c7647bd3b\",\n  \"patient_name\": \"Emily W.\",\n  \"provider_id\": \"fef6ec13-8c30-5650-aaba-60756e62fb7c\",\n  \"provider_name\": \"Avery Stone RDH\",\n  \"scheduled_end\": \"2026-05-19T15:15:00+00:00\",\n  \"scheduled_start\": \"2026-05-19T14:15:00+00:00\",\n  \"status\": \"scheduled\"\n}ApproveReject",
+  "consoleMessages": [],
+  "status": "approved",
+  "trace": "live-huddle-scheduling-trace.zip"
+}

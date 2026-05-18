@@ -46,8 +46,21 @@ type LoadState =
   | { detail: string; kind: "error" }
   | { data: HuddleSurface; kind: "ready" };
 
+type SchedulingApproval = {
+  approval: {
+    action: string;
+    after: Record<string, unknown>;
+    before: Record<string, unknown>;
+    tool_trace: string[];
+  };
+  interrupt_id: string;
+  status: string;
+};
+
 export default function HuddleClient() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
+  const [approval, setApproval] = useState<SchedulingApproval | null>(null);
+  const [bookingStatus, setBookingStatus] = useState("Agent is listening");
   const date = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   useEffect(() => {
@@ -77,6 +90,41 @@ export default function HuddleClient() {
       active = false;
     };
   }, [date]);
+
+  async function proposeBooking() {
+    setBookingStatus("Finding a recall slot");
+    const response = await fetch("/api/scheduling/propose", {
+      body: JSON.stringify({ target_date: "2026-05-19" }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      setBookingStatus("Scheduling agent unavailable");
+      return;
+    }
+    const body = (await response.json()) as SchedulingApproval;
+    setApproval(body);
+    setBookingStatus("Approval required");
+  }
+
+  async function resumeBooking(decision: "approved" | "rejected") {
+    if (!approval) {
+      return;
+    }
+    setBookingStatus(decision === "approved" ? "Booking approved slot" : "Rejecting booking");
+    const response = await fetch(`/api/agent/interrupts/${approval.interrupt_id}/resume`, {
+      body: JSON.stringify({ decision }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    if (!response.ok) {
+      setBookingStatus("Approval could not be resumed");
+      return;
+    }
+    const body = (await response.json()) as { status: string };
+    setBookingStatus(body.status === "approved" ? "Booked in Open Dental cache" : "Rejected");
+    setApproval(null);
+  }
 
   if (state.kind === "loading") {
     return <HuddleState title="Preparing the huddle" detail="Reading Open Dental cache rows." />;
@@ -142,8 +190,29 @@ export default function HuddleClient() {
           ))}
         </div>
         <a className="surface-chat" href="/chat">
-          Agent is listening
+          {bookingStatus}
         </a>
+        <button className="surface-action" onClick={proposeBooking} type="button">
+          Fill 2:15
+        </button>
+        {approval ? (
+          <section className="huddle-approval" aria-label="HITL approval card">
+            <div>
+              <span>{approval.approval.action}</span>
+              <span>{approval.status}</span>
+            </div>
+            <p>{approval.approval.tool_trace.join(" -> ")}</p>
+            <pre>{JSON.stringify(approval.approval.after, null, 2)}</pre>
+            <div>
+              <button onClick={() => resumeBooking("approved")} type="button">
+                Approve
+              </button>
+              <button onClick={() => resumeBooking("rejected")} type="button">
+                Reject
+              </button>
+            </div>
+          </section>
+        ) : null}
       </aside>
     </main>
   );

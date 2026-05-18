@@ -46,9 +46,9 @@ test("approval card renders before and after diff for resume decisions", async (
   await page.route("**/api/agent/actions/start", (route) => {
     startCount += 1;
     const requestBody = JSON.parse(route.request().postData() ?? "{}") as { message: string };
-    const claimId =
-      requestBody.message.match(/[0-9a-f-]{36}/)?.[0] ??
-      "11111111-1111-1111-1111-111111111111";
+    const claimId = requestBody.message.includes("22222222")
+      ? "22222222-2222-2222-2222-222222222222"
+      : "11111111-1111-1111-1111-111111111111";
     route.fulfill({
       body: JSON.stringify({
         approval: {

@@ -20,6 +20,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 WriteActionName = Literal[
     "assign_recall",
+    "appointment_book",
     "draft_patient_sms",
     "mark_claim_appealed",
     "post_claim",
@@ -70,6 +71,7 @@ class WriteToolResult(BaseModel):
 WRITE_TOOL_ACTIONS = frozenset(
     {
         "assign_recall",
+        "appointment_book",
         "draft_patient_sms",
         "mark_claim_appealed",
         "post_claim",

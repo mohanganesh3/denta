@@ -1,0 +1,39 @@
+{
+  "goal": "v2-goal-9",
+  "route": "/huddle",
+  "screenshots": {
+    "approval": "docs/test-evidence/v2-goal-9/live-huddle-approval.png",
+    "approved": "docs/test-evidence/v2-goal-9/live-huddle-approved.png"
+  },
+  "browser_trace": "docs/test-evidence/v2-goal-9/live-huddle-scheduling-trace.zip",
+  "db_evidence": "docs/test-evidence/v2-goal-9/live-db-idempotency.json",
+  "tool_trace": [
+    "od_appointment_slots_find",
+    "od_recall_score_batch",
+    "od_appointment_create"
+  ],
+  "look_test": {
+    "single_dominant_color": true,
+    "uses_v2_type_system": true,
+    "focus_ring_present": true,
+    "numbers_tabular": true,
+    "authored_empty_state": true,
+    "icons_load_bearing": true,
+    "layout_not_three_card_grid": true,
+    "headings_specific": true,
+    "hierarchy_survives_without_color": true,
+    "dentist_trust_signal": true
+  },
+  "gates": {
+    "uv_run_pytest": "98 passed",
+    "pnpm_test": "5 workspace suites passed; apps/web 6 tests passed",
+    "pnpm_e2e": "27 passed",
+    "pnpm_build": "green, 37 app routes generated",
+    "make_eval": "green, 13 suites passed",
+    "scripts_audit": "green",
+    "pnpm_antislop": "green",
+    "pnpm_scan_secrets": "green",
+    "alembic_upgrade_head": "green"
+  },
+  "notes": "Live Huddle run used Open Dental test credentials for the surface, the seeded local appointment mirror for the write, and verified idempotent replay through SQLite."
+}

@@ -1,0 +1,51 @@
+{
+  "before_count": 1,
+  "after_count": 1,
+  "count_unchanged": true,
+  "proposal_idempotency_key": "6bbb540cd0477ddab59a53cf1d56b2d6",
+  "resume_after": {
+    "appointment_id": "cc6a35a2-dfcf-4232-a509-b3420f687706",
+    "scheduled_end": "2026-05-19T15:15:00",
+    "scheduled_start": "2026-05-19T14:15:00",
+    "status": "scheduled",
+    "idempotent": true
+  },
+  "agent_appointments": [
+    {
+      "id": "cc6a35a2-dfcf-4232-a509-b3420f687706",
+      "patient_id": "500b3b3a-0312-52be-ae0e-2f9c7647bd3b",
+      "provider_id": "fef6ec13-8c30-5650-aaba-60756e62fb7c",
+      "operatory_id": "ab4d9a5c-cc8c-5744-b946-3302a7a5af64",
+      "scheduled_start": "2026-05-19 14:15:00.000000",
+      "scheduled_end": "2026-05-19 15:15:00.000000",
+      "status": "scheduled",
+      "confirmation_method": "agent:6bbb540cd0477ddab59a53cf1d56b2d6"
+    }
+  ],
+  "appointment_book_audits": [
+    {
+      "action": "appointment_book",
+      "resource_type": "appointments",
+      "resource_id": "6bbb540cd0477ddab59a53cf1d56b2d6",
+      "idempotent": 0
+    },
+    {
+      "action": "appointment_book",
+      "resource_type": "appointments",
+      "resource_id": "6bbb540cd0477ddab59a53cf1d56b2d6",
+      "idempotent": 1
+    },
+    {
+      "action": "appointment_book",
+      "resource_type": "appointments",
+      "resource_id": "6bbb540cd0477ddab59a53cf1d56b2d6",
+      "idempotent": 1
+    },
+    {
+      "action": "appointment_book",
+      "resource_type": "appointments",
+      "resource_id": "6bbb540cd0477ddab59a53cf1d56b2d6",
+      "idempotent": 1
+    }
+  ]
+}

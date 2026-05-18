@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -472,6 +472,41 @@ def execute_assign_recall(
     return before, recall_snapshot(recall) | {"assignee_user_id": user.id}
 
 
+def execute_appointment_book(
+    db: Session, user: User, proposal: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    after = dict(proposal["after"])
+    idempotency_key = str(after["idempotency_key"])
+    marker = f"agent:{idempotency_key}"
+    existing = db.scalar(
+        select(Appointment).where(
+            Appointment.tenant_id == user.tenant_id,
+            Appointment.confirmation_method == marker,
+        )
+    )
+    before = dict(proposal["before"])
+    if existing is not None:
+        return before, appointment_snapshot(existing) | {"idempotent": True}
+    appointment = Appointment(
+        id=new_id(),
+        tenant_id=user.tenant_id,
+        patient_id=str(after["patient_id"]),
+        provider_id=str(after["provider_id"]),
+        operatory_id=str(after["operatory_id"]),
+        scheduled_start=parse_datetime(str(after["scheduled_start"])),
+        scheduled_end=parse_datetime(str(after["scheduled_end"])),
+        status="scheduled",
+        confirmation_method=marker,
+        broken_at=None,
+        created_at=utc_now(),
+        updated_at=utc_now(),
+        deleted_at=None,
+    )
+    db.add(appointment)
+    db.flush()
+    return before, appointment_snapshot(appointment) | {"idempotent": False}
+
+
 def execute_patient_sms(
     db: Session, user: User, proposal: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -495,8 +530,14 @@ def execute_patient_sms(
     return before, after
 
 
+def parse_datetime(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed
+
+
 ACTION_EXECUTORS = {
     "assign_recall": execute_assign_recall,
+    "appointment_book": execute_appointment_book,
     "draft_patient_sms": execute_patient_sms,
     "mark_claim_appealed": execute_claim_appeal,
     "post_claim": execute_post_claim,
