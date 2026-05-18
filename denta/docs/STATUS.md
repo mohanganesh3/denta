@@ -361,3 +361,22 @@ V2 GOAL 5 — QuickBooks Sandbox client : BLOCKED @ b738a4c
 - notes: Implemented real QuickBooks OAuth, minorversion 75 Accounting API calls, dental daysheet JE mapping, and idempotent `requestid` posting ledger. Live sandbox acceptance is blocked because `.env` is missing QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN, and QBO_REALM_ID; I did not fabricate a QBO write.
 
 STATUS: V2 GOAL 6 IN PROGRESS
+
+---
+
+V2 GOAL 6 — Gusto demo client or preview : DONE @ 5805bbb
+- code: packages/gusto_client/; apps/api/src/denta_api/{routes/payroll.py,services/gusto_preview.py,schemas.py,settings.py}; apps/web/app/payroll; apps/web/e2e/payroll.spec.ts; scripts/{stress_agent.py,demo.py}
+- tests: packages/gusto_client/tests/test_gusto_client.py; apps/api/tests/test_payroll_preview.py; apps/web/e2e/payroll.spec.ts
+- pnpm test: 5 workspace suites passed; apps/web 6 tests passed
+- uv run pytest: 94 passed
+- pnpm e2e: 24 passed
+- pnpm build: green, 32 app routes generated
+- uv run alembic upgrade head: green
+- make eval: green, 13 suites passed
+- scripts/audit.sh: green
+- pnpm antislop: green
+- pnpm scan:secrets: green
+- evidence: docs/test-evidence/v2-goal-6/
+- notes: Added a typed Gusto demo client, server-side payroll preview API, and `/payroll` gate screen. Local Gusto demo credentials are absent, so the screen renders the canonical honest payroll dialog and keeps payroll posting disabled; live demo reads turn on when `GUSTO_COMPANY_UUID` and `GUSTO_ACCESS_TOKEN` are configured.
+
+STATUS: V2 GOAL 7 IN PROGRESS
