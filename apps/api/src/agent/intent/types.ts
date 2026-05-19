@@ -45,6 +45,7 @@ export const RequestedActionSchema = z.enum([
   'none',
   'queue_outreach',
   'draft_claim_appeal',
+  'review_and_post_claim',
   'stage_payroll',
   'draft_purchase_order',
   'draft_report_package',
@@ -79,7 +80,7 @@ export const DataNeedSchema = z.enum([
 ])
 
 export const EntitySchema = z.object({
-  type: z.enum(['provider', 'carrier', 'procedure_code', 'patient', 'metric', 'item', 'unknown']),
+  type: z.enum(['provider', 'carrier', 'procedure_code', 'patient', 'metric', 'item', 'claim_id', 'unknown']),
   value: z.string().min(1),
 })
 

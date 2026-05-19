@@ -75,6 +75,7 @@ function GlobalShortcuts() {
 }
 
 import { AuditDrawer } from './components/AuditDrawer'
+import { StatusBar } from './components/StatusBar'
 
 function AppInner() {
   const { voiceState, voiceError, notifications, setVoiceState, dismissNotification } = useStore()
@@ -104,6 +105,7 @@ function AppInner() {
         onDismiss={dismissNotification}
       />
       <GlobalShortcuts />
+      <StatusBar />
     </div>
   )
 }

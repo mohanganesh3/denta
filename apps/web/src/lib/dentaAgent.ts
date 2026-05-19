@@ -37,6 +37,7 @@ export interface RunDentaAgentArgs {
   workflow?: AskWorkflow
   context?: ChatContext
   sessionId?: string
+  currentPage?: string
   callbacks: DentaAgentCallbacks
   signal?: AbortSignal
   pushUserMessage?: boolean
@@ -67,6 +68,7 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
     workflow,
     context,
     sessionId,
+    currentPage,
     callbacks: {
       addMessage,
       updateMessage,
@@ -120,6 +122,7 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
       {
         userText,
         sessionId,
+        currentPage: currentPage || window.location.pathname,
       },
       signal,
     )
@@ -169,8 +172,7 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
           const text = payload.text as string | undefined
           if (text) {
             accumText = text
-            update({ text, streaming: false })
-            setStreaming?.(null)
+            update({ text, streaming: true })
           }
           break
         }
@@ -330,8 +332,7 @@ export async function resumeDentaAgent(args: {
           const text = payload.text as string | undefined
           if (text) {
             accumText = text
-            update({ text, streaming: false })
-            setStreaming?.(null)
+            update({ text, streaming: true })
           }
           break
         }

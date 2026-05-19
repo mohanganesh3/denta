@@ -12,6 +12,17 @@ import { AgentIntentSchema } from './types.ts'
 
 interface ClassifierInput {
   text: string
+  currentPage?: string
+}
+
+const PAGE_TO_DOMAIN: Record<string, AgentDomain> = {
+  overview: 'global',
+  claims: 'claims',
+  schedule: 'schedule',
+  phone: 'phone',
+  payroll: 'payroll',
+  inventory: 'inventory',
+  reports: 'reports',
 }
 
 interface DomainSignal {
@@ -129,7 +140,7 @@ const DOMAIN_SIGNALS: DomainSignal[] = [
   {
     domain: 'reports',
     weight: 4,
-    terms: ['report', 'reports', 'monthly close', 'close package', 'cpa', 'net collections', 'p and l'],
+    terms: ['report', 'reports', 'monthly close', 'close package', 'cpa', 'net collections', 'p and l', 'daysheet', 'day sheet', 'generate'],
     needs: ['monthly_close'],
   },
 ]
@@ -160,6 +171,14 @@ export function classifyIntent(input: ClassifierInput): AgentIntent {
     scores.set(signal.domain, (scores.get(signal.domain) ?? 0) + signal.weight + hits.length)
   }
 
+  // Boost domain score based on current page context
+  if (input.currentPage) {
+    const pageDomain = PAGE_TO_DOMAIN[input.currentPage.replace('/', '').toLowerCase()]
+    if (pageDomain && pageDomain !== 'global') {
+      scores.set(pageDomain, (scores.get(pageDomain) ?? 0) + 2)
+    }
+  }
+
   const domain = pickDomain(scores)
   for (const need of DOMAIN_DEFAULT_NEEDS[domain]) needs.add(need)
   for (const signal of DOMAIN_SIGNALS) {
@@ -182,6 +201,7 @@ export function classifyIntent(input: ClassifierInput): AgentIntent {
     needs.add('treatment_plans')
   }
   if (requestedAction === 'draft_claim_appeal') needs.add('stalled_claims')
+  if (requestedAction === 'review_and_post_claim') needs.add('claims_review')
   if (requestedAction === 'stage_payroll') needs.add('payroll')
   if (requestedAction === 'draft_purchase_order') needs.add('inventory')
   if (requestedAction === 'draft_report_package') needs.add('monthly_close')
@@ -276,12 +296,15 @@ function inferRequestedAction(lexical: { tokens: Set<string>; phrases: Set<strin
   if (domain === 'claims' && (wantsPrepare || lexical.tokens.has('appeal') || lexical.tokens.has('fixes'))) {
     return 'draft_claim_appeal'
   }
+  if (domain === 'claims-review' && (lexical.phrases.has('post claim') || lexical.tokens.has('post'))) {
+    return 'review_and_post_claim'
+  }
   if (domain === 'schedule' && (wantsPrepare || lexical.tokens.has('outreach') || lexical.tokens.has('message') || lexical.tokens.has('fill'))) {
     return 'queue_outreach'
   }
   if (domain === 'payroll' && (wantsPrepare || wantsDirect)) return 'stage_payroll'
   if (domain === 'inventory' && (wantsPrepare || wantsDirect || lexical.tokens.has('reorder'))) return 'draft_purchase_order'
-  if (domain === 'reports' && (wantsPrepare || wantsDirect || lexical.tokens.has('cpa'))) return 'draft_report_package'
+  if (domain === 'reports' && (wantsPrepare || wantsDirect || lexical.tokens.has('cpa') || lexical.tokens.has('daysheet') || lexical.tokens.has('generate'))) return 'draft_report_package'
 
   return 'none'
 }
@@ -313,6 +336,16 @@ function extractEntities(lexical: { tokens: Set<string>; phrases: Set<string> })
   if (lexical.tokens.has('torres')) add('provider', 'Mike Torres')
   if (lexical.tokens.has('kim')) add('provider', 'Sarah Kim')
 
+  // Extract patient names (common surnames after "patient")
+  const words = Array.from(lexical.tokens)
+  const patientIdx = words.indexOf('patient')
+  if (patientIdx >= 0 && words[patientIdx + 1]) {
+    const name = words[patientIdx + 1]
+    if (name.length > 2 && !/^\d+$/.test(name)) {
+      add('patient', name.charAt(0).toUpperCase() + name.slice(1))
+    }
+  }
+
   for (const code of ['d2740', 'd4341', 'd2391', 'd2750', 'd3330', 'd1110']) {
     if (lexical.tokens.has(code)) add('procedure_code', code.toUpperCase())
   }
@@ -321,6 +354,13 @@ function extractEntities(lexical: { tokens: Set<string>; phrases: Set<string> })
   if (lexical.tokens.has('overhead')) add('metric', 'Overhead')
   if (lexical.tokens.has('collections')) add('metric', 'Collections')
   if (lexical.tokens.has('production')) add('metric', 'Production')
+
+  // Extract claim IDs (3-5 digit numbers near "claim" keyword)
+  for (const token of lexical.tokens) {
+    if (/^\d{3,5}$/.test(token)) {
+      add('claim_id', token)
+    }
+  }
 
   return entities
 }

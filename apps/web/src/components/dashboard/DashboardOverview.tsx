@@ -108,18 +108,18 @@ function PlainEnglishGuide() {
   const steps = [
     {
       icon: Database,
-      label: '1. Denta watches the practice',
-      body: 'The dashboard is the morning view: money, claims, providers, schedule, payroll, supplies, and reports from the connected systems.',
+      label: '1. All your data, one place',
+      body: 'Production, collections, claims, schedule, payroll, and supplies — pulled automatically from your connected systems every hour.',
     },
     {
       icon: MessageSquare,
-      label: '2. Ask Denta investigates',
-      body: 'When you ask a question, the agent reads the relevant data and runs the matching dental workflow instead of giving a generic chat answer.',
+      label: '2. Ask anything',
+      body: 'Type a question in the copilot panel. Denta pulls the real numbers and gives you a specific answer — not a generic chatbot response.',
     },
     {
       icon: ShieldCheck,
-      label: '3. A person releases risky actions',
-      body: 'Patient messages, flagged claims, payroll, orders, and CPA reports go to human review first. Nothing leaves the app until approved.',
+      label: '3. You approve every action',
+      body: 'Claim appeals, patient outreach, payroll, and reports are staged for your review. Nothing is sent until you approve it.',
     },
   ]
 
@@ -128,14 +128,14 @@ function PlainEnglishGuide() {
       <div className="px-4 py-3 hairline-b bg-[var(--color-canvas)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
         <div>
           <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--color-ink-tertiary)] font-semibold">
-            How to read this demo
+            How it works
           </span>
           <p className="text-[13px] font-semibold text-[var(--color-ink)] mt-0.5">
-            It is a working workflow console, not just charts plus a chatbot.
+            Your practice command center — powered by real data, not guesswork.
           </p>
         </div>
         <span className="text-[10.5px] text-[var(--color-ink-tertiary)] sm:flex-shrink-0">
-          Try: Ask Denta → draft claim fixes → approve one
+          Try: "What should I focus on today?"
         </span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-hairline)]">
@@ -162,11 +162,21 @@ function PlainEnglishGuide() {
   )
 }
 
+function timeGreeting(): string {
+  const h = new Date().getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
 export function DashboardOverview() {
   const { data: practice } = useQuery({
     queryKey: ['practice'],
-    queryFn: () => api.get<{ name: string; reportingDate: string }>('/practice'),
+    queryFn: () => api.get<{ name: string; reportingDate: string; ops?: string }>('/practice'),
   })
+
+  const userName = 'Dr. Chen'
+  const todayStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
   return (
     <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-3">
@@ -174,10 +184,10 @@ export function DashboardOverview() {
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-2">
         <div>
           <h1 className="font-display font-semibold text-[22px] text-[var(--color-ink)] tracking-[-0.015em]">
-            Overview
+            {timeGreeting()}, {userName}
           </h1>
           <p className="text-[12.5px] text-[var(--color-ink-muted)] mt-0.5">
-            {practice?.reportingDate || 'Loading...'} · data synced from Dentrix, QuickBooks, Gusto
+            {todayStr} · data synced from Open Dental, QuickBooks, Gusto
           </p>
         </div>
       </div>

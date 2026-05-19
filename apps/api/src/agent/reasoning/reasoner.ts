@@ -188,6 +188,9 @@ function recommend(intent: AgentIntent, selected: EvidenceFact[], evidence: Evid
   if (intent.requestedAction === 'draft_claim_appeal') {
     return 'I staged claim appeal drafts for review; any claim with missing documents remains blocked and nothing is submitted.'
   }
+  if (intent.requestedAction === 'review_and_post_claim') {
+    return 'I staged the claim for posting review; approve to mark the claim as posted. Nothing is submitted to the carrier until you approve.'
+  }
   if (intent.requestedAction === 'queue_outreach') {
     return 'I staged patient outreach for review; the first accepted patient should receive the opening and the rest stay in follow-up.'
   }

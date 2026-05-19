@@ -120,7 +120,7 @@ export function PayrollPage() {
             </span>
           </div>
           <p className="text-[12.5px] text-[var(--color-ink-muted)] mt-0.5">
-            {period.label} · cross-sourced from Dentrix production, QuickBooks collections + AP, Gusto hours · due {period.dueDate}
+            {period.label} · Pay period due {period.dueDate}
           </p>
         </div>
         <div className="flex items-center gap-2">

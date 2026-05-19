@@ -25,6 +25,8 @@ export function planApprovalSteps(
   switch (intent.requestedAction) {
     case 'draft_claim_appeal':
       return claimAppealSteps(state)
+    case 'review_and_post_claim':
+      return claimPostSteps(state, intent)
     case 'queue_outreach':
       return scheduleOutreachSteps(evidence)
     case 'stage_payroll':
@@ -36,6 +38,28 @@ export function planApprovalSteps(
     case 'unsafe_direct_side_effect':
       return []
   }
+}
+
+function claimPostSteps(state: DentalPracticeState, intent: AgentIntent): ApprovalPlanStep[] {
+  // If the user specified a claim ID entity, post just that one
+  const entityClaimId = intent.entities.find(e => e.type === 'claim_id')?.value
+  if (entityClaimId) {
+    return [{
+      name: 'review_and_post_claim',
+      args: { claimId: entityClaimId },
+      executesOnApprove: 'post_claim',
+    }]
+  }
+  // Otherwise post all needs-review claims
+  return getCachedArray(state.readCache, 'get_claims_needs_review')
+    .map(claim => stringField(claim, 'id'))
+    .filter((claimId): claimId is string => Boolean(claimId))
+    .slice(0, 10)
+    .map(claimId => ({
+      name: 'review_and_post_claim',
+      args: { claimId },
+      executesOnApprove: 'post_claim',
+    }))
 }
 
 function claimAppealSteps(state: DentalPracticeState): ApprovalPlanStep[] {

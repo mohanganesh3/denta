@@ -386,12 +386,24 @@ export function StoreProvider({ children, onIdleExpire }: StoreProviderProps) {
 
     if (existingId) {
       dispatch({ type: 'set-session-id', id: existingId })
-      // Load persisted approvals
-      api.get<{ approvals: ApprovalItem[] }>(`/sessions/${encodeURIComponent(existingId)}`)
+      // Load persisted approvals and messages
+      api.get<{ approvals: ApprovalItem[]; messages: Array<{ id: string; ts: string; kind: string; payload: unknown }> }>(`/sessions/${encodeURIComponent(existingId)}`)
         .then(data => {
           const usableApprovals = (data.approvals ?? []).filter(isUsableApproval)
           if (usableApprovals.length) {
             dispatch({ type: 'replace-approvals', items: usableApprovals })
+          }
+          // Restore conversation messages from previous session
+          const persisted = (data.messages ?? [])
+            .map(m => {
+              const payload = m.payload as Record<string, unknown>
+              return { id: m.id, ts: new Date(m.ts).getTime(), kind: m.kind, ...payload } as Message
+            })
+            .filter(m => m.kind === 'user' || m.kind === 'agent-text')
+          if (persisted.length > 0) {
+            for (const msg of persisted) {
+              dispatch({ type: 'add-message', message: msg })
+            }
           }
         })
         .catch(() => {})

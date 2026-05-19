@@ -131,6 +131,7 @@ export const DentalPracticeStateSchema = z.object({
   interruptReason: z.string().optional(),
 
   errorMessage: z.string().optional(),
+  currentPage: z.string().optional(),
 })
 
 export type DentalPracticeState = z.infer<typeof DentalPracticeStateSchema>
@@ -142,6 +143,7 @@ export function createInitialState(args: {
   sessionId?: string
   userQuestion: string
   originalWorkflow?: AskWorkflow
+  currentPage?: string
 }): DentalPracticeState {
   return {
     threadId: args.threadId,
@@ -149,6 +151,7 @@ export function createInitialState(args: {
     sessionId: args.sessionId,
     userQuestion: args.userQuestion,
     originalWorkflow: args.originalWorkflow,
+    currentPage: args.currentPage,
     workflowId: 'global',
     workflowTitle: 'Practice command center',
     workflowSources: ['Dentrix', 'QuickBooks', 'Gusto'],
