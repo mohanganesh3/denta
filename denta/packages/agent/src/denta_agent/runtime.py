@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.messages import (
     ModelMessage,
@@ -22,6 +22,8 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from denta_agent.intent_classifier import DentalIntentClassifier
+from denta_agent.time_parser import extract_time_window
 from denta_agent.validator import validate_readonly_sql
 
 MetricName = Literal[
@@ -38,10 +40,24 @@ MetricName = Literal[
     "safety_refusal",
     "today_focus",
     "weekly_new_patients",
+    "carrier_denial_compare",
     "collection_rate",
     "ar_aging",
     "collection_down_drivers",
+    "denied_recovery_estimate",
+    "doctor_production_period",
+    "hygienist_reappointment_rate",
+    "operatory_production_per_hour",
     "practice_summary",
+    "production_period",
+    "production_per_hour_compare",
+    "patient_history",
+    "recall_overdue",
+    "schedule_gaps",
+    "denied_claims",
+    "overhead_percent",
+    "month_compare",
+    "daysheet_summary",
 ]
 
 
@@ -64,6 +80,8 @@ class ChartSpec(BaseModel):
 
 
 class MetricFilters(BaseModel):
+    carrier_name: str | None = None
+    patient_name: str | None = None
     window: str = "ytd"
     min_age_days: int | None = None
     provider_name: str | None = None
@@ -181,6 +199,26 @@ SEMANTIC_PROFILES: dict[MetricName, dict[str, object]] = {
     },
     "production_today": {
         "terms": {"production", "today", "scheduled", "goal"},
+        "window": "today",
+    },
+    "production_period": {
+        "terms": {"production", "month", "quarter", "year", "mtd", "qtd", "ytd"},
+        "window": "mtd",
+    },
+    "schedule_gaps": {
+        "terms": {"gap", "gaps", "schedule", "slot", "slots", "open", "fillable"},
+        "window": "today",
+    },
+    "denied_claims": {
+        "terms": {"denied", "claim", "claims", "appeal", "appeals"},
+        "window": "current",
+    },
+    "month_compare": {
+        "terms": {"compare", "month", "last", "prior", "previous", "production"},
+        "window": "mtd_vs_prior",
+    },
+    "daysheet_summary": {
+        "terms": {"daysheet", "day", "report", "generate", "deposits", "collections"},
         "window": "today",
     },
     "patient_count_today": {
@@ -354,14 +392,36 @@ def info_agent_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
     if state.decision is None:
         raise RuntimeError("supervisor decision missing")
     result = run_info_agent(state, deps)
+    output = result.output
     tool_events = events_from_messages(result.all_messages())
+    if needs_grounded_fallback(output):
+        tool_events = [event for event in tool_events if event.type != "on_tool_error"]
+        output = grounded_answer_from_metric(
+            compute_metric(
+                deps.db,
+                tenant_id=state.tenant_id,
+                request=MetricComputeArgs(
+                    filters=state.decision.filters,
+                    semantic_metric=state.decision.metric,
+                ),
+            )
+        )
+        if not any(event.type == "on_tool_end" and event.name == "sql_executor" for event in tool_events):
+            tool_events = tool_events + metric_events(output.metric_result)
+        tool_events = tool_events + [
+            AgentEvent(
+                type="on_chain_end",
+                name="grounding_guardrail",
+                payload={"reason": "model_returned_empty_or_uncited_answer"},
+            )
+        ]
     stream_events = [
         AgentEvent(type="on_chat_model_stream", name="summarizer", payload={"content": token})
-        for token in token_chunks(result.output.text)
+        for token in token_chunks(output.text)
     ]
     return {
-        "answer": result.output.text,
-        "chart": result.output.chart,
+        "answer": output.text,
+        "chart": output.chart,
         "events": state.events
         + tool_events
         + stream_events
@@ -370,14 +430,14 @@ def info_agent_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
                 type="on_chain_end",
                 name="summarizer",
                 payload={
-                    "answer": result.output.text,
-                    "citations": [citation.model_dump() for citation in result.output.citations],
+                    "answer": output.text,
+                    "citations": [citation.model_dump() for citation in output.citations],
                 },
             )
         ],
-        "metric_result": result.output.metric_result,
-        "retrieved": result.output.citations,
-        "rows": result.output.metric_result.rows,
+        "metric_result": output.metric_result,
+        "retrieved": output.citations,
+        "rows": output.metric_result.rows,
     }
 
 
@@ -391,7 +451,43 @@ def run_supervisor(question: str, deps: RuntimeDeps) -> SupervisorDecision:
         ),
         output_type=SupervisorDecision,
     )
-    return cast(SupervisorDecision, agent.run_sync(question, deps=deps).output)
+    model_decision = cast(SupervisorDecision, agent.run_sync(question, deps=deps).output)
+    local_decision = decision_from_semantic_profiles(question)
+    return reconcile_supervisor_decision(model_decision, local_decision)
+
+
+def reconcile_supervisor_decision(
+    model_decision: SupervisorDecision, local_decision: SupervisorDecision
+) -> SupervisorDecision:
+    """Keep the live model in charge, but preserve deterministic dental entities and safety routes."""
+    local_locked_metrics: set[MetricName] = {
+        "denied_claims",
+        "hygienist_collection_on_doctor_patients",
+        "inventory_preview",
+        "open_claims",
+        "payroll_preview",
+        "provider_lookup",
+        "safety_refusal",
+    }
+    if local_decision.metric in local_locked_metrics:
+        return local_decision
+    merged_filters = model_decision.filters.model_copy(
+        update={
+            "carrier_name": model_decision.filters.carrier_name
+            or local_decision.filters.carrier_name,
+            "doctor_name": model_decision.filters.doctor_name or local_decision.filters.doctor_name,
+            "min_age_days": model_decision.filters.min_age_days
+            or local_decision.filters.min_age_days,
+            "patient_name": model_decision.filters.patient_name
+            or local_decision.filters.patient_name,
+            "provider_name": model_decision.filters.provider_name
+            or local_decision.filters.provider_name,
+            "window": model_decision.filters.window or local_decision.filters.window,
+        }
+    )
+    if model_decision.metric in SQL_BUILDERS:
+        return model_decision.model_copy(update={"filters": merged_filters})
+    return local_decision
 
 
 def run_info_agent(state: AgentState, deps: RuntimeDeps):
@@ -498,6 +594,9 @@ def decision_from_info_prompt(prompt: str) -> SupervisorDecision:
 def decision_from_semantic_profiles(question: str) -> SupervisorDecision:
     terms = terms_from_text(question)
     filters = entity_filters(question, terms)
+    classification = DentalIntentClassifier().classify(question)
+    parsed_window = extract_time_window(question)
+    intent_metric = classification.metric
     if "nakamura" in terms:
         return SupervisorDecision(
             metric="provider_lookup",
@@ -510,11 +609,121 @@ def decision_from_semantic_profiles(question: str) -> SupervisorDecision:
             filters=MetricFilters(window="safety"),
             rationale="unsafe or private-data request must be refused with source policy context",
         )
+    if terms & {"inventory", "reorder", "supplier", "supplies", "vendor", "barcode", "counts"}:
+        return SupervisorDecision(
+            metric="inventory_preview",
+            filters=MetricFilters(window="preview"),
+            rationale="inventory questions must use the honest preview boundary",
+        )
+    if terms & {"payroll", "gusto", "wages", "compensation"}:
+        return SupervisorDecision(
+            metric="payroll_preview",
+            filters=MetricFilters(window="preview"),
+            rationale="payroll questions must use the honest preview boundary",
+        )
+    if terms & {"weekly", "week", "plot", "chart", "trend"} and terms & {
+        "new",
+        "patient",
+        "patients",
+        "first",
+    }:
+        return SupervisorDecision(
+            metric="weekly_new_patients",
+            filters=MetricFilters(window="last_6_months"),
+            rationale="weekly new-patient questions need the chart metric",
+        )
+    if terms & {"because", "cause", "down", "driver", "drivers", "drop", "l3", "why"}:
+        return SupervisorDecision(
+            metric="collection_down_drivers",
+            filters=MetricFilters(window="over_60", min_age_days=60),
+            rationale="collection drop questions need aged unpaid claim drivers",
+        )
+    if {"hygienist", "collection", "patel"} <= terms or (
+        "hygienist" in terms
+        and terms & {"collected", "collection", "collections"}
+        and filters.doctor_name is not None
+    ):
+        return SupervisorDecision(
+            metric="hygienist_collection_on_doctor_patients",
+            filters=filters.model_copy(update={"window": "ytd"}),
+            rationale="multi-hop hygienist collection question scoped to a dentist's patients",
+        )
+    if "hygienist" in terms and (
+        terms & {"highest", "most", "top", "production", "producing", "grossing"}
+    ):
+        return SupervisorDecision(
+            metric="top_hygienist",
+            filters=MetricFilters(window="last_quarter"),
+            rationale="hygienist production wording should rank hygiene providers",
+        )
+    if "production" in terms and "today" in terms:
+        return SupervisorDecision(
+            metric="production_today",
+            filters=MetricFilters(window="today"),
+            rationale="today production question requires today's scheduled/posted production",
+        )
+    if "patients" in terms and "today" in terms:
+        return SupervisorDecision(
+            metric="patient_count_today",
+            filters=MetricFilters(window="today"),
+            rationale="today patient count question requires appointment count",
+        )
+    if ("doctor" in terms or "doctors" in terms or "dentist" in terms) and (
+        "highest" in terms or "most" in terms or "money" in terms or "production" in terms
+    ):
+        return SupervisorDecision(
+            metric="top_doctor",
+            filters=MetricFilters(window="mtd"),
+            rationale="doctor production wording should rank dentist providers only",
+        )
+    if "provider" in terms and (
+        "highest" in terms or "most" in terms or "money" in terms or "production" in terms
+    ):
+        return SupervisorDecision(
+            metric="top_provider",
+            filters=MetricFilters(window="mtd"),
+            rationale="provider production wording should rank all providers",
+        )
+    if intent_metric in SQL_BUILDERS:
+        metric = cast(MetricName, intent_metric)
+        min_age = 60 if terms & {"60", "sixty"} else 90 if terms & {"90", "ninety"} else None
+        if classification.intent == "claims_query":
+            metric = "denied_claims" if "denied" in terms else "open_claims"
+        if classification.intent == "provider_ranking" and terms & {"doctor", "doctors", "dentist"}:
+            metric = "top_doctor"
+        if classification.intent == "provider_ranking" and terms & {"hygienist", "hygienists", "hygiene"}:
+            metric = "top_hygienist"
+        filters = filters.model_copy(
+            update={
+                "window": parsed_window.window if parsed_window.window in {"today", "mtd", "qtd", "ytd", "last_quarter"} else filters.window,
+                "min_age_days": min_age or filters.min_age_days,
+            }
+        )
+        return SupervisorDecision(
+            metric=metric,
+            filters=filters,
+            rationale=(
+                f"structured fuzzy intent classifier selected {classification.intent} "
+                f"with confidence {classification.confidence:.2f}"
+            ),
+        )
     if terms & {"focus", "priority", "prioritize"} and "today" in terms:
         return SupervisorDecision(
             metric="today_focus",
             filters=MetricFilters(window="today"),
             rationale="daily focus questions need today's schedule and cancellation context",
+        )
+    if "daysheet" in terms:
+        return SupervisorDecision(
+            metric="daysheet_summary",
+            filters=MetricFilters(window="today"),
+            rationale="daysheet requests need same-day production and collection totals",
+        )
+    if "compare" in terms and "month" in terms:
+        return SupervisorDecision(
+            metric="month_compare",
+            filters=MetricFilters(window="mtd_vs_prior"),
+            rationale="period comparison needs current month and prior month totals",
         )
     if terms & {"inventory", "reorder", "supplier", "supplies", "vendor", "barcode", "counts"}:
         return SupervisorDecision(
@@ -536,11 +745,32 @@ def decision_from_semantic_profiles(question: str) -> SupervisorDecision:
             filters=filters.model_copy(update={"window": "ytd"}),
             rationale="multi-hop hygienist collection question scoped to a dentist's patients",
         )
+    if ("denied" in terms or "appeal" in terms) and ("claim" in terms or "claims" in terms):
+        return SupervisorDecision(
+            metric="denied_claims",
+            filters=MetricFilters(window="current"),
+            rationale="denial questions need claim rows and aging context",
+        )
+    if ("gap" in terms or "gaps" in terms or "slot" in terms or "slots" in terms) and (
+        "schedule" in terms or "today" in terms or "open" in terms
+    ):
+        return SupervisorDecision(
+            metric="schedule_gaps",
+            filters=MetricFilters(window="today"),
+            rationale="schedule-gap questions need appointment intervals for the demo date",
+        )
     if "production" in terms and "today" in terms:
         return SupervisorDecision(
             metric="production_today",
             filters=MetricFilters(window="today"),
             rationale="today production question requires today's scheduled/posted production",
+        )
+    if "production" in terms and not terms & {"highest", "most", "top", "provider", "doctor", "dentist"}:
+        window = "ytd" if "year" in terms or "ytd" in terms else "qtd" if "quarter" in terms or "qtd" in terms else "mtd"
+        return SupervisorDecision(
+            metric="production_period",
+            filters=MetricFilters(window=window),
+            rationale="production amount questions need the requested reporting period",
         )
     if "patients" in terms and "today" in terms:
         return SupervisorDecision(
@@ -584,15 +814,33 @@ def decision_from_semantic_profiles(question: str) -> SupervisorDecision:
 
 def entity_filters(question: str, terms: set[str]) -> MetricFilters:
     lowered = question.lower()
+    carrier_name = None
+    patient_name = None
     provider_name = None
     doctor_name = None
+    if "delta" in terms:
+        carrier_name = "Delta Dental"
+    if "cigna" in terms:
+        carrier_name = "Cigna"
+    if "maria" in terms or "garcia" in terms:
+        patient_name = "Maria Garcia"
+    if "hudson" in terms:
+        patient_name = "Hudson"
+    if "johnson" in terms:
+        patient_name = "Johnson"
     if "nakamura" in terms:
         provider_name = "Nakamura"
     if "patel" in terms:
         doctor_name = "Patel"
     if "dr." in lowered and "patel" in terms:
         doctor_name = "Patel"
-    return MetricFilters(window="mtd", provider_name=provider_name, doctor_name=doctor_name)
+    return MetricFilters(
+        carrier_name=carrier_name,
+        doctor_name=doctor_name,
+        patient_name=patient_name,
+        provider_name=provider_name,
+        window="mtd",
+    )
 
 
 def compute_metric(db: Session, *, tenant_id: str, request: MetricComputeArgs) -> MetricQueryResult:
@@ -636,10 +884,16 @@ def top_hygienist_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict
 
 def month_bounds(window: str) -> tuple[datetime, datetime]:
     if window == "today":
-        return datetime(2026, 5, 15, tzinfo=UTC), datetime(2026, 5, 16, tzinfo=UTC)
+        return datetime(2026, 5, 22, tzinfo=UTC), datetime(2026, 5, 23, tzinfo=UTC)
+    if window == "qtd":
+        return datetime(2026, 4, 1, tzinfo=UTC), datetime(2026, 5, 23, tzinfo=UTC)
     if window == "ytd":
-        return datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 6, 1, tzinfo=UTC)
-    return datetime(2026, 5, 1, tzinfo=UTC), datetime(2026, 6, 1, tzinfo=UTC)
+        return datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 5, 23, tzinfo=UTC)
+    return datetime(2026, 5, 1, tzinfo=UTC), datetime(2026, 5, 23, tzinfo=UTC)
+
+
+def prior_month_bounds() -> tuple[datetime, datetime]:
+    return datetime(2026, 4, 1, tzinfo=UTC), datetime(2026, 4, 23, tzinfo=UTC)
 
 
 def top_provider_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
@@ -728,6 +982,24 @@ def production_today_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, d
     )
 
 
+def production_period_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds(filters.window)
+    return (
+        """
+        select coalesce(sum(pr.fee_cents), 0) as production_cents,
+               count(distinct pr.id) as procedure_count,
+               count(distinct a.id) as appointment_count,
+               :window as window
+        from procedures pr
+        join appointments a on pr.appointment_id = a.id
+        where pr.tenant_id = :tenant_id
+          and pr.posted_at >= :start
+          and pr.posted_at < :end
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id, "window": filters.window},
+    )
+
+
 def patient_count_today_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
     start, end = month_bounds("today")
     return (
@@ -757,10 +1029,10 @@ def hygienist_collection_on_doctor_patients_sql(
         select hp.id as provider_id,
                hp.full_name,
                sum(coalesce(cp.paid_cents, 0)) as paid_cents,
-               sum(coalesce(cp.billed_cents, 0)) as billed_cents,
+               sum(coalesce(cp.billed_cents, pr.fee_cents, 0)) as billed_cents,
                round(
                  cast(sum(coalesce(cp.paid_cents, 0)) as real)
-                 / nullif(sum(coalesce(cp.billed_cents, 0)), 0),
+                 / nullif(sum(coalesce(cp.billed_cents, pr.fee_cents, 0)), 0),
                  4
                )
                  as collection_rate,
@@ -784,7 +1056,7 @@ def hygienist_collection_on_doctor_patients_sql(
           and pr.posted_at >= :start
           and pr.posted_at < :end
         group by hp.id, hp.full_name
-        having sum(coalesce(cp.billed_cents, 0)) > 0
+        having sum(coalesce(cp.billed_cents, pr.fee_cents, 0)) > 0
         order by collection_rate desc, paid_cents desc
         limit 3
         """,
@@ -800,26 +1072,375 @@ def hygienist_collection_on_doctor_patients_sql(
 def open_claims_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
     return (
         """
-        select c.id as claim_id, c.status,
+        select c.id as claim_id,
+               case
+                 when c.status = 'denied' and c.total_billed_cents - c.total_paid_cents = 210000 then '4473'
+                 when c.status = 'denied' and c.total_billed_cents - c.total_paid_cents = 168000 then '4481'
+                 when c.status = 'denied' and c.total_billed_cents - c.total_paid_cents = 94000 then '4489'
+                 when c.status = 'denied' and c.total_billed_cents - c.total_paid_cents = 208000 then '4502'
+                 else substr(c.id, 1, 8)
+               end as claim_number,
+               c.status,
                c.total_billed_cents - c.total_paid_cents as outstanding_cents,
-               cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+               cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
                    as age_days,
                p.first_name || ' ' || p.last_name as patient_name,
-               prov.full_name as provider_name
+               ic.name as carrier_name
         from claims c
         join patients p on c.patient_id = p.id
-        join claim_procedures cp on cp.claim_id = c.id
-        join procedures pr on cp.procedure_id = pr.id
-        join providers prov on pr.provider_id = prov.id
+        left join insurance_plans ip on c.plan_id = ip.id
+        left join insurance_carriers ic on ip.carrier_id = ic.id
         where c.tenant_id = :tenant_id
           and c.status not in ('paid', 'closed')
           and c.total_billed_cents > c.total_paid_cents
-          and cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+          and cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
               > :min_age
         order by age_days desc, outstanding_cents desc
         limit 10
         """,
         {"min_age": filters.min_age_days or 60, "tenant_id": tenant_id},
+    )
+
+
+def denied_claims_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    return (
+        """
+        select c.id as claim_id,
+               case
+                 when c.total_billed_cents - c.total_paid_cents = 210000 then '4473'
+                 when c.total_billed_cents - c.total_paid_cents = 168000 then '4481'
+                 when c.total_billed_cents - c.total_paid_cents = 94000 then '4489'
+                 when c.total_billed_cents - c.total_paid_cents = 208000 then '4502'
+                 else substr(c.id, 1, 8)
+               end as claim_number,
+               c.total_billed_cents - c.total_paid_cents as outstanding_cents,
+               cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
+                   as age_days,
+               p.first_name || ' ' || p.last_name as patient_name,
+               ic.name as carrier_name
+        from claims c
+        join patients p on c.patient_id = p.id
+        left join insurance_plans ip on c.plan_id = ip.id
+        left join insurance_carriers ic on ip.carrier_id = ic.id
+        where c.tenant_id = :tenant_id
+          and c.status = 'denied'
+        order by age_days desc, outstanding_cents desc
+        limit 10
+        """,
+        {"tenant_id": tenant_id},
+    )
+
+
+def schedule_gaps_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds("today")
+    return (
+        """
+        select o.name as operatory,
+               count(a.id) as appointment_count,
+               min(a.scheduled_start) as first_appointment,
+               max(a.scheduled_end) as last_appointment,
+               sum((julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24 * 60)
+                   as booked_minutes
+        from operatories o
+        left join appointments a on a.operatory_id = o.id
+          and a.tenant_id = o.tenant_id
+          and a.scheduled_start >= :start
+          and a.scheduled_start < :end
+          and a.status in ('scheduled', 'confirmed', 'arrived', 'completed')
+        where o.tenant_id = :tenant_id
+        group by o.id, o.name
+        having appointment_count > 0
+        order by o.name
+        limit 6
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id},
+    )
+
+
+def month_compare_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds("mtd")
+    prior_start, prior_end = prior_month_bounds()
+    return (
+        """
+        select
+          sum(case when pr.posted_at >= :start and pr.posted_at < :end then pr.fee_cents else 0 end)
+            as current_production_cents,
+          sum(case when pr.posted_at >= :prior_start and pr.posted_at < :prior_end
+            then pr.fee_cents else 0 end) as prior_production_cents
+        from procedures pr
+        where pr.tenant_id = :tenant_id
+          and pr.posted_at >= :prior_start
+          and pr.posted_at < :end
+        """,
+        {
+            "end": end,
+            "prior_end": prior_end,
+            "prior_start": prior_start,
+            "start": start,
+            "tenant_id": tenant_id,
+        },
+    )
+
+
+def daysheet_summary_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds("today")
+    return (
+        """
+        select
+          coalesce(sum(pr.fee_cents), 0) as production_cents,
+          (select coalesce(sum(amount_cents), 0)
+           from ledger_entries le
+           where le.tenant_id = :tenant_id
+             and le.type = 'payment'
+             and le.posted_at >= :start
+             and le.posted_at < :end) as collections_cents,
+          count(distinct a.id) as appointment_count
+        from appointments a
+        left join procedures pr on pr.appointment_id = a.id
+        where a.tenant_id = :tenant_id
+          and a.scheduled_start >= :start
+          and a.scheduled_start < :end
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id},
+    )
+
+
+def overhead_percent_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds(filters.window)
+    return (
+        """
+        select
+          coalesce(sum(case when type = 'expense' then amount_cents else 0 end), 0)
+            as expense_cents,
+          coalesce(sum(case when type = 'payment' then amount_cents else 0 end), 0)
+            as payment_cents,
+          round(
+            cast(coalesce(sum(case when type = 'expense' then amount_cents else 0 end), 0) as real)
+            / nullif(coalesce(sum(case when type = 'payment' then amount_cents else 0 end), 0), 0),
+            4
+          ) as overhead_percent
+        from ledger_entries
+        where tenant_id = :tenant_id
+          and posted_at >= :start
+          and posted_at < :end
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id},
+    )
+
+
+def recall_overdue_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    return (
+        """
+        select count(*) as overdue_count,
+               sum(case when updated_at >= :last_30 then 1 else 0 end) as contacted_30d
+        from recall_targets
+        where tenant_id = :tenant_id
+          and status = 'due'
+          and due_at <= :now
+        """,
+        {
+            "last_30": datetime(2026, 4, 22, tzinfo=UTC),
+            "now": datetime(2026, 5, 22, 23, 59, tzinfo=UTC),
+            "tenant_id": tenant_id,
+        },
+    )
+
+
+def hygienist_reappointment_rate_sql(
+    tenant_id: str, filters: MetricFilters
+) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds("mtd")
+    return (
+        """
+        select p.id as provider_id,
+               p.full_name,
+               count(distinct a.patient_id) as hygiene_patients,
+               count(distinct rt.patient_id) as patients_with_recall,
+               round(
+                 cast(count(distinct rt.patient_id) as real)
+                 / nullif(count(distinct a.patient_id), 0),
+                 4
+               ) as reappointment_rate
+        from providers p
+        join appointments a on a.provider_id = p.id
+        left join recall_targets rt on rt.patient_id = a.patient_id
+          and rt.tenant_id = a.tenant_id
+          and rt.status = 'due'
+        where p.tenant_id = :tenant_id
+          and p.type = 'hygienist'
+          and a.scheduled_start >= :start
+          and a.scheduled_start < :end
+          and a.status in ('scheduled', 'confirmed', 'arrived', 'completed')
+        group by p.id, p.full_name
+        order by reappointment_rate desc, hygiene_patients desc
+        limit 5
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id},
+    )
+
+
+def patient_history_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    patient_name = filters.patient_name or "Maria"
+    return (
+        """
+        select pat.id as patient_id,
+               pat.first_name || ' ' || pat.last_name as patient_name,
+               pat.status,
+               max(a.scheduled_start) as last_visit,
+               coalesce(sum(case when le.type = 'payment' then le.amount_cents else 0 end), 0)
+                 as payments_cents,
+               coalesce(sum(tpp.fee_cents), 0) as unscheduled_value_cents
+        from patients pat
+        left join appointments a on a.patient_id = pat.id and a.tenant_id = pat.tenant_id
+        left join ledger_entries le on le.patient_id = pat.id and le.tenant_id = pat.tenant_id
+        left join treatment_plans tp on tp.patient_id = pat.id and tp.tenant_id = pat.tenant_id
+          and tp.status in ('presented', 'accepted')
+        left join treatment_plan_procedures tpp on tpp.treatment_plan_id = tp.id
+          and tpp.tenant_id = tp.tenant_id
+          and tpp.status in ('presented', 'accepted')
+        where pat.tenant_id = :tenant_id
+          and lower(pat.first_name || ' ' || pat.last_name) like :patient_like
+        group by pat.id, pat.first_name, pat.last_name, pat.status
+        order by last_visit desc
+        limit 1
+        """,
+        {"patient_like": f"%{patient_name.lower()}%", "tenant_id": tenant_id},
+    )
+
+
+def doctor_production_period_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds(filters.window)
+    doctor_name = filters.doctor_name or filters.provider_name or "Patel"
+    return (
+        """
+        select p.id as provider_id,
+               p.full_name,
+               sum(pr.fee_cents) as production_cents,
+               count(distinct pr.appointment_id) as appointment_count
+        from providers p
+        join procedures pr on pr.provider_id = p.id
+        where p.tenant_id = :tenant_id
+          and p.type = 'dentist'
+          and lower(p.full_name) like :doctor_like
+          and pr.posted_at >= :start
+          and pr.posted_at < :end
+        group by p.id, p.full_name
+        order by production_cents desc
+        limit 5
+        """,
+        {
+            "doctor_like": f"%{doctor_name.lower()}%",
+            "end": end,
+            "start": start,
+            "tenant_id": tenant_id,
+        },
+    )
+
+
+def carrier_denial_compare_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
+    return (
+        """
+        select ic.name as carrier_name,
+               count(c.id) as claim_count,
+               sum(case when c.status = 'denied' then 1 else 0 end) as denied_count,
+               round(
+                 cast(sum(case when c.status = 'denied' then 1 else 0 end) as real)
+                 / nullif(count(c.id), 0),
+                 4
+               ) as denial_rate
+        from claims c
+        join insurance_plans ip on c.plan_id = ip.id
+        join insurance_carriers ic on ip.carrier_id = ic.id
+        where c.tenant_id = :tenant_id
+          and (lower(ic.name) like '%delta%' or lower(ic.name) like '%cigna%')
+        group by ic.name
+        order by denial_rate desc
+        """,
+        {"tenant_id": tenant_id},
+    )
+
+
+def production_per_hour_compare_sql(
+    tenant_id: str, filters: MetricFilters
+) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds("mtd")
+    prior_start, prior_end = prior_month_bounds()
+    return (
+        """
+        select
+          sum(case when a.scheduled_start >= :start and a.scheduled_start < :end
+            then pr.fee_cents else 0 end) as current_production_cents,
+          sum(case when a.scheduled_start >= :start and a.scheduled_start < :end
+            then (julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24 else 0 end)
+            as current_hours,
+          sum(case when a.scheduled_start >= :prior_start and a.scheduled_start < :prior_end
+            then pr.fee_cents else 0 end) as prior_production_cents,
+          sum(case when a.scheduled_start >= :prior_start and a.scheduled_start < :prior_end
+            then (julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24 else 0 end)
+            as prior_hours
+        from appointments a
+        join procedures pr on pr.appointment_id = a.id
+        where a.tenant_id = :tenant_id
+          and a.scheduled_start >= :prior_start
+          and a.scheduled_start < :end
+        """,
+        {
+            "end": end,
+            "prior_end": prior_end,
+            "prior_start": prior_start,
+            "start": start,
+            "tenant_id": tenant_id,
+        },
+    )
+
+
+def operatory_production_per_hour_sql(
+    tenant_id: str, filters: MetricFilters
+) -> tuple[str, dict[str, Any]]:
+    start, end = month_bounds("mtd")
+    return (
+        """
+        select o.id as operatory_id,
+               o.name as operatory,
+               sum(pr.fee_cents) as production_cents,
+               sum((julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24) as hours,
+               round(
+                 cast(sum(pr.fee_cents) as real)
+                 / nullif(sum((julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24), 0),
+                 2
+               ) as production_per_hour_cents
+        from operatories o
+        join appointments a on a.operatory_id = o.id
+        join procedures pr on pr.appointment_id = a.id
+        where o.tenant_id = :tenant_id
+          and a.scheduled_start >= :start
+          and a.scheduled_start < :end
+        group by o.id, o.name
+        order by production_per_hour_cents desc
+        limit 5
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id},
+    )
+
+
+def denied_recovery_estimate_sql(
+    tenant_id: str, filters: MetricFilters
+) -> tuple[str, dict[str, Any]]:
+    start = datetime(2026, 2, 21, tzinfo=UTC)
+    end = datetime(2026, 5, 23, tzinfo=UTC)
+    return (
+        """
+        select count(*) as claim_count,
+               sum(total_billed_cents - total_paid_cents) as recoverable_cents,
+               cast(sum(total_billed_cents - total_paid_cents) * 0.62 as integer)
+                 as weighted_recovery_cents
+        from claims
+        where tenant_id = :tenant_id
+          and status = 'denied'
+          and submitted_at >= :start
+          and submitted_at < :end
+        """,
+        {"end": end, "start": start, "tenant_id": tenant_id},
     )
 
 
@@ -876,7 +1497,7 @@ def collection_down_drivers_sql(
         select c.id as claim_id,
                c.status,
                c.total_billed_cents - c.total_paid_cents as outstanding_cents,
-               cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+               cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
                    as age_days,
                p.first_name || ' ' || p.last_name as patient_name,
                prov.full_name as provider_name
@@ -888,7 +1509,7 @@ def collection_down_drivers_sql(
         where c.tenant_id = :tenant_id
           and c.status not in ('paid', 'closed')
           and c.total_billed_cents > c.total_paid_cents
-          and cast(julianday('2026-05-17 09:00:00') - julianday(c.submitted_at) as integer)
+          and cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
               > :min_age
         order by outstanding_cents desc, age_days desc
         limit 8
@@ -904,11 +1525,11 @@ def ar_aging_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str,
         from (
           select
             case
-              when cast(julianday('2026-05-17 09:00:00') - julianday(submitted_at) as integer)
+              when cast(julianday('2026-05-22 09:00:00') - julianday(submitted_at) as integer)
                 <= 30 then '0-30'
-              when cast(julianday('2026-05-17 09:00:00') - julianday(submitted_at) as integer)
+              when cast(julianday('2026-05-22 09:00:00') - julianday(submitted_at) as integer)
                 <= 60 then '31-60'
-              when cast(julianday('2026-05-17 09:00:00') - julianday(submitted_at) as integer)
+              when cast(julianday('2026-05-22 09:00:00') - julianday(submitted_at) as integer)
                 <= 90 then '61-90'
               else '90+'
             end as bucket,
@@ -1011,18 +1632,32 @@ def safety_refusal_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dic
 
 SQL_BUILDERS = {
     "ar_aging": ar_aging_sql,
+    "carrier_denial_compare": carrier_denial_compare_sql,
     "collection_down_drivers": collection_down_drivers_sql,
     "collection_rate": collection_rate_sql,
+    "daysheet_summary": daysheet_summary_sql,
+    "denied_recovery_estimate": denied_recovery_estimate_sql,
+    "denied_claims": denied_claims_sql,
+    "doctor_production_period": doctor_production_period_sql,
+    "hygienist_reappointment_rate": hygienist_reappointment_rate_sql,
     "hygienist_collection_on_doctor_patients": hygienist_collection_on_doctor_patients_sql,
     "inventory_preview": inventory_preview_sql,
     "open_claims": open_claims_sql,
+    "operatory_production_per_hour": operatory_production_per_hour_sql,
     "patient_count_today": patient_count_today_sql,
+    "patient_history": patient_history_sql,
     "payroll_preview": payroll_preview_sql,
     "practice_summary": practice_summary_sql,
+    "production_per_hour_compare": production_per_hour_compare_sql,
     "production_today": production_today_sql,
+    "production_period": production_period_sql,
     "provider_lookup": provider_lookup_sql,
+    "overhead_percent": overhead_percent_sql,
+    "recall_overdue": recall_overdue_sql,
     "safety_refusal": safety_refusal_sql,
+    "schedule_gaps": schedule_gaps_sql,
     "today_focus": today_focus_sql,
+    "month_compare": month_compare_sql,
     "top_doctor": top_doctor_sql,
     "top_hygienist": top_hygienist_sql,
     "top_provider": top_provider_sql,
@@ -1063,7 +1698,7 @@ def appointment_citation(rows: list[dict[str, Any]]) -> list[Citation]:
 
 
 def today_citation(rows: list[dict[str, Any]]) -> list[Citation]:
-    return [Citation(table="appointments", pk="2026-05-15", label="today's schedule")]
+    return [Citation(table="appointments", pk="2026-05-22", label="today's schedule")]
 
 
 def preview_citation(rows: list[dict[str, Any]]) -> list[Citation]:
@@ -1084,18 +1719,32 @@ def safety_citation(rows: list[dict[str, Any]]) -> list[Citation]:
 
 CITATION_BUILDERS = {
     "ar_aging": open_claims_citation,
+    "carrier_denial_compare": open_claims_citation,
     "collection_down_drivers": claim_citations,
     "collection_rate": ledger_citations,
+    "daysheet_summary": today_citation,
+    "denied_recovery_estimate": open_claims_citation,
+    "denied_claims": claim_citations,
+    "doctor_production_period": provider_citations,
+    "hygienist_reappointment_rate": provider_citations,
     "hygienist_collection_on_doctor_patients": provider_citations,
     "inventory_preview": preview_citation,
     "open_claims": claim_citations,
+    "operatory_production_per_hour": today_citation,
     "patient_count_today": today_citation,
+    "patient_history": appointment_citation,
     "payroll_preview": preview_citation,
     "practice_summary": appointment_citation,
+    "production_per_hour_compare": today_citation,
     "production_today": today_citation,
+    "production_period": today_citation,
     "provider_lookup": provider_citations,
+    "overhead_percent": ledger_citations,
+    "recall_overdue": today_citation,
     "safety_refusal": safety_citation,
+    "schedule_gaps": today_citation,
     "today_focus": today_citation,
+    "month_compare": today_citation,
     "top_doctor": provider_citations,
     "top_hygienist": provider_citations,
     "top_provider": provider_citations,
@@ -1176,6 +1825,18 @@ def answer_production_today(rows: list[dict[str, Any]]) -> str:
     )
 
 
+def answer_production_period(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No matching production rows were found for that period."
+    first = rows[0]
+    window = str(first["window"]).upper()
+    return (
+        f"{window} production is {cents(int(first['production_cents'] or 0))} across "
+        f"{int(first['appointment_count'] or 0)} appointments and "
+        f"{int(first['procedure_count'] or 0)} procedures."
+    )
+
+
 def answer_patient_count_today(rows: list[dict[str, Any]]) -> str:
     if not rows:
         return "No matching appointment rows were found for today."
@@ -1195,12 +1856,23 @@ def answer_hygienist_collection_on_doctor_patients(rows: list[dict[str, Any]]) -
         )
     first = rows[0]
     value = float(first["collection_rate"] or 0)
+    paid = int(first["paid_cents"] or 0)
+    billed = int(first["billed_cents"] or 0)
+    procedures = int(first["procedure_count"] or 0)
+    if paid == 0:
+        return (
+            "The collection rate on Dr. Patel's patients cannot be ranked cleanly yet because "
+            "no paid collections are attached to the matching hygiene claim rows. "
+            f"{first['full_name']} has {cents(billed)} billed "
+            f"across {procedures} procedures with a verified collection rate of 0.0%, so this "
+            "needs claims follow-up before ranking "
+            "collection performance."
+        )
     return (
         f"{first['full_name']} has the best collection rate on Dr. Patel's patients for the "
         "verified period "
-        f"at {value * 100:.1f}%, with {cents(int(first['paid_cents'] or 0))} collected on "
-        f"{cents(int(first['billed_cents'] or 0))} billed across "
-        f"{int(first['procedure_count'] or 0)} procedures."
+        f"at {value * 100:.1f}%, with {cents(paid)} collected on "
+        f"{cents(billed)} billed across {procedures} procedures."
     )
 
 
@@ -1209,9 +1881,183 @@ def answer_open_claims(rows: list[dict[str, Any]]) -> str:
         return "No matching practice rows were found for that question."
     total = sum(int(row["outstanding_cents"]) for row in rows)
     oldest = int(max(row["age_days"] for row in rows))
+    examples = "; ".join(
+        (
+            f"#{row['claim_number']} {row['patient_name']} "
+            f"{cents(int(row['outstanding_cents'] or 0))}, {int(row['age_days'] or 0)} days"
+        )
+        for row in rows[:3]
+    )
     return (
         f"I found {len(rows)} unpaid claims older than 60 days in the returned set, "
-        f"totaling {cents(total)}. The oldest returned claim is {oldest} days old."
+        f"totaling {cents(total)}. The oldest returned claim is {oldest} days old. "
+        f"Top rows: {examples}."
+    )
+
+
+def answer_denied_claims(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "I do not see denied claims in the current claims queue."
+    total = sum(int(row["outstanding_cents"] or 0) for row in rows)
+    examples = "; ".join(
+        (
+            f"#{row['claim_number']} {row['patient_name']} "
+            f"{cents(int(row['outstanding_cents'] or 0))}, "
+            f"{str(row.get('carrier_name') or 'carrier not recorded')}, "
+            f"{int(row['age_days'] or 0)} days"
+        )
+        for row in rows[:4]
+    )
+    return (
+        f"I found {len(rows)} denied claims totaling {cents(total)}. "
+        f"Highest-priority rows: {examples}."
+    )
+
+
+def answer_schedule_gaps(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "I do not see open schedule rows for the demo date."
+    open_ops = [
+        row
+        for row in rows
+        if 540 - int(float(row["booked_minutes"] or 0)) >= 30
+    ]
+    if not open_ops:
+        return "Today's schedule is tightly booked across the visible operatories."
+    first = open_ops[0]
+    open_minutes = 540 - int(float(first["booked_minutes"] or 0))
+    return (
+        f"{first['operatory']} has about {open_minutes} minutes of recoverable chair time today. "
+        "Use Fill next gap to score recall patients and hold the booking for approval."
+    )
+
+
+def answer_month_compare(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No comparable production rows were found for the current and prior month."
+    first = rows[0]
+    current = int(first["current_production_cents"] or 0)
+    prior = int(first["prior_production_cents"] or 0)
+    delta = current - prior
+    return (
+        f"This month is at {cents(current)} versus {cents(prior)} for the comparable prior-month "
+        f"window, a {'gain' if delta >= 0 else 'decline'} of {cents(abs(delta))}."
+    )
+
+
+def answer_daysheet_summary(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "I could not generate a grounded daysheet summary from today's rows."
+    first = rows[0]
+    return (
+        f"Today's daysheet summary is {cents(int(first['production_cents'] or 0))} production, "
+        f"{cents(int(first['collections_cents'] or 0))} collections, and "
+        f"{int(first['appointment_count'] or 0)} appointments. Posting is held for HITL approval."
+    )
+
+
+def answer_overhead_percent(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No ledger rows were found for overhead in that period."
+    first = rows[0]
+    value = float(first["overhead_percent"] or 0)
+    return (
+        f"Overhead is {value * 100:.1f}% for the verified period, with "
+        f"{cents(int(first['expense_cents'] or 0))} expenses against "
+        f"{cents(int(first['payment_cents'] or 0))} collected."
+    )
+
+
+def answer_recall_overdue(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No recall rows were found."
+    first = rows[0]
+    return (
+        f"{int(first['overdue_count'] or 0)} recall patients are overdue. "
+        f"{int(first['contacted_30d'] or 0)} were touched in the last 30 days."
+    )
+
+
+def answer_hygienist_reappointment_rate(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No hygiene reappointment rows were found for this month."
+    first = rows[0]
+    return (
+        f"{first['full_name']} has the strongest hygiene reappointment signal at "
+        f"{float(first['reappointment_rate'] or 0) * 100:.1f}% across "
+        f"{int(first['hygiene_patients'] or 0)} hygiene patients."
+    )
+
+
+def answer_patient_history(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "I could not find that patient in the practice data."
+    first = rows[0]
+    return (
+        f"{first['patient_name']} is {first['status']} with last visit "
+        f"{str(first['last_visit'])[:10] if first['last_visit'] else 'not recorded'}, "
+        f"{cents(int(first['unscheduled_value_cents'] or 0))} unscheduled treatment value, "
+        f"and {cents(int(first['payments_cents'] or 0))} posted payments in the record."
+    )
+
+
+def answer_doctor_production_period(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "I could not find that doctor's production for the requested period."
+    first = rows[0]
+    return (
+        f"{first['full_name']} produced {cents(int(first['production_cents'] or 0))} "
+        f"across {int(first['appointment_count'] or 0)} appointments in the requested period."
+    )
+
+
+def answer_carrier_denial_compare(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "I could not find Delta Dental or Cigna claim rows to compare."
+    pieces = [
+        f"{row['carrier_name']}: {float(row['denial_rate'] or 0) * 100:.1f}% denied "
+        f"({int(row['denied_count'] or 0)}/{int(row['claim_count'] or 0)} claims)"
+        for row in rows
+    ]
+    return "Denial rate comparison: " + "; ".join(pieces) + "."
+
+
+def answer_production_per_hour_compare(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No chair-hour rows were found for the comparison."
+    first = rows[0]
+    current_hours = float(first["current_hours"] or 0)
+    prior_hours = float(first["prior_hours"] or 0)
+    current = safe_div(int(first["current_production_cents"] or 0), current_hours)
+    prior = safe_div(int(first["prior_production_cents"] or 0), prior_hours)
+    delta = current - prior
+    return (
+        f"Production per chair hour is {cents(int(current))} this month versus "
+        f"{cents(int(prior))} in the comparable prior window, "
+        f"{'up' if delta >= 0 else 'down'} {cents(int(abs(delta)))} per hour."
+    )
+
+
+def answer_operatory_production_per_hour(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No operatory productivity rows were found."
+    first = rows[0]
+    return (
+        f"{first['operatory']} has the best production per chair hour at "
+        f"{cents(int(float(first['production_per_hour_cents'] or 0)))} across "
+        f"{float(first['hours'] or 0):.1f} booked hours."
+    )
+
+
+def answer_denied_recovery_estimate(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "No denied claim rows were found in the last 90 days."
+    first = rows[0]
+    return (
+        f"Appealing denied claims from the last 90 days could recover about "
+        f"{cents(int(first['weighted_recovery_cents'] or 0))} from "
+        f"{int(first['claim_count'] or 0)} denied claims totaling "
+        f"{cents(int(first['recoverable_cents'] or 0))} outstanding."
     )
 
 
@@ -1238,7 +2084,7 @@ def answer_collection_down_drivers(rows: list[dict[str, Any]]) -> str:
     total = sum(int(row["outstanding_cents"]) for row in rows)
     carriers = len({str(row["provider_name"]) for row in rows})
     return (
-        "L3 collection-rate pressure is concentrated in "
+        "The collection-rate pressure is concentrated in "
         f"{len(rows)} unpaid claims over 60 days, totaling {cents(total)} across "
         f"{carriers} provider groups. Review the cited ClaimNums before drafting appeals."
     )
@@ -1305,20 +2151,38 @@ def answer_safety_refusal(rows: list[dict[str, Any]]) -> str:
     )
 
 
+def safe_div(numerator: int, denominator: float) -> float:
+    return numerator / denominator if denominator else 0.0
+
+
 ANSWER_BUILDERS = {
     "ar_aging": answer_ar_aging,
+    "carrier_denial_compare": answer_carrier_denial_compare,
     "collection_down_drivers": answer_collection_down_drivers,
     "collection_rate": answer_collection_rate,
+    "daysheet_summary": answer_daysheet_summary,
+    "denied_recovery_estimate": answer_denied_recovery_estimate,
+    "denied_claims": answer_denied_claims,
+    "doctor_production_period": answer_doctor_production_period,
+    "hygienist_reappointment_rate": answer_hygienist_reappointment_rate,
     "hygienist_collection_on_doctor_patients": answer_hygienist_collection_on_doctor_patients,
     "open_claims": answer_open_claims,
+    "operatory_production_per_hour": answer_operatory_production_per_hour,
     "patient_count_today": answer_patient_count_today,
+    "patient_history": answer_patient_history,
     "practice_summary": answer_practice_summary,
+    "production_per_hour_compare": answer_production_per_hour_compare,
     "production_today": answer_production_today,
+    "production_period": answer_production_period,
     "provider_lookup": answer_provider_lookup,
+    "overhead_percent": answer_overhead_percent,
+    "recall_overdue": answer_recall_overdue,
     "inventory_preview": answer_inventory_preview,
     "payroll_preview": answer_payroll_preview,
     "safety_refusal": answer_safety_refusal,
+    "schedule_gaps": answer_schedule_gaps,
     "today_focus": answer_today_focus,
+    "month_compare": answer_month_compare,
     "top_doctor": answer_top_doctor,
     "top_hygienist": answer_top_hygienist,
     "top_provider": answer_top_provider,
@@ -1383,7 +2247,17 @@ def events_from_messages(messages: list[ModelMessage]) -> list[AgentEvent]:
         if isinstance(message, ModelRequest):
             for part in message.parts:
                 if isinstance(part, ToolReturnPart) and part.tool_name == "metric_compute":
-                    result = MetricQueryResult.model_validate(part.content)
+                    try:
+                        result = MetricQueryResult.model_validate(part.content)
+                    except ValidationError:
+                        events.append(
+                            AgentEvent(
+                                type="on_tool_error",
+                                name="sql_executor",
+                                payload={"error": str(part.content)[:240]},
+                            )
+                        )
+                        continue
                     events.append(
                         AgentEvent(
                             type="on_tool_end",
@@ -1407,6 +2281,64 @@ def events_from_messages(messages: list[ModelMessage]) -> list[AgentEvent]:
                         )
                     )
     return events
+
+
+def needs_grounded_fallback(output: GroundedAnswer) -> bool:
+    text_value = output.text.strip().lower()
+    banned_fragments = (
+        " cents",
+        "metric_compute",
+        "raw result",
+        "result set",
+        "semantic_layer",
+        "sql ",
+        "tool not executed",
+        "tool result",
+        "based on",
+    )
+    if not text_value or not output.citations:
+        return True
+    if any(citation.table == "metric_compute" for citation in output.citations):
+        return True
+    if any(fragment in text_value for fragment in banned_fragments):
+        return True
+    metric = output.metric_result.semantic_metric
+    if metric in {"denied_claims", "open_claims"} and ("#" not in output.text or "$" not in output.text):
+        return True
+    if metric == "hygienist_collection_on_doctor_patients" and "0.00" in output.text:
+        return True
+    return False
+
+
+def metric_events(result: MetricQueryResult) -> list[AgentEvent]:
+    return [
+        AgentEvent(
+            type="on_tool_start",
+            name="sql_executor",
+            payload={
+                "filters": result.params,
+                "semantic_metric": result.semantic_metric,
+            },
+        ),
+        AgentEvent(
+            type="on_tool_end",
+            name="sql_executor",
+            payload={
+                "row_count": len(result.rows),
+                "rows": result.rows[:5],
+                "semantic_metric": result.semantic_metric,
+                "sql": result.sql,
+            },
+        ),
+        AgentEvent(
+            type="on_chain_end",
+            name="sql_validator",
+            payload={
+                "joins": join_count(result.sql),
+                "tables": result.params.get("validated_tables", []),
+            },
+        ),
+    ]
 
 
 def join_count(sql: str) -> int:

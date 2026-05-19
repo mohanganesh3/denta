@@ -75,6 +75,33 @@
   padding: 10px 12px;
 }
 
+.opportunityPanel {
+  align-items: end;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  padding: 16px;
+}
+
+.opportunityPanel div {
+  display: grid;
+  gap: 4px;
+}
+
+.opportunityPanel span,
+.opportunityPanel small {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.opportunityPanel strong {
+  font-size: 24px;
+  line-height: 28px;
+}
+
 .tableWrap {
   border: 1px solid var(--line-1);
   border-radius: var(--radius-md);
@@ -192,8 +219,10 @@
 
 @media (max-width: 980px) {
   .header,
+  .opportunityPanel,
   .selectedBar {
     display: grid;
+    grid-template-columns: 1fr;
   }
 
   .factorGrid {

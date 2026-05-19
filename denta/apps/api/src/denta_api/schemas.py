@@ -66,6 +66,7 @@ class DashboardScheduleGap(BaseModel):
     operatory: str
     duration_min: int
     kind: str
+    estimated_production_cents: int
     source_query: str
 
 
@@ -125,6 +126,7 @@ class ScheduleGapRow(BaseModel):
     ends_at: str
     duration_min: int
     kind: str
+    estimated_production_cents: int
     source_query: str
 
 
@@ -141,17 +143,35 @@ class PatientWorkbenchRow(BaseModel):
     id: str
     patient_name: str
     age: int | None
+    status: str
     last_visit: str | None
     next_appointment: str | None
+    next_recall: str | None
     provider: str | None
     insurance: str | None
     recall_status: str
+    balance_cents: int
+    completed_visit_count: int
+    open_claim_count: int
+    unscheduled_treatment_cents: int
     source_query: str
 
 
 class PatientWorkbenchResponse(BaseModel):
     patients: list[PatientWorkbenchRow]
+    total: int
+    limit: int
+    offset: int
     source_query: str
+
+
+class ClaimWorkbenchLineItem(BaseModel):
+    procedure_id: str
+    cdt_code: str
+    tooth: str | None
+    surface: str | None
+    billed_cents: int
+    paid_cents: int
 
 
 class ClaimWorkbenchRow(BaseModel):
@@ -165,6 +185,7 @@ class ClaimWorkbenchRow(BaseModel):
     status: str
     age_days: int | None
     line_count: int
+    line_items: list[ClaimWorkbenchLineItem]
     source_query: str
 
 

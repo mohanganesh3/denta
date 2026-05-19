@@ -47,7 +47,7 @@ export function PreviewSurface({
       .then(async (response) => {
         if (!response.ok) {
           const body = (await response.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `PreviewAgent returned ${response.status}`);
+          throw new Error(body.detail ?? `Preview service returned ${response.status}`);
         }
         return response.json() as Promise<PreviewData>;
       })
@@ -59,7 +59,7 @@ export function PreviewSurface({
       .catch((error: unknown) => {
         if (active) {
           setState({
-            detail: error instanceof Error ? error.message : "PreviewAgent did not load.",
+            detail: error instanceof Error ? error.message : "Preview did not load.",
             kind: "error"
           });
         }
@@ -72,7 +72,7 @@ export function PreviewSurface({
   if (state.kind === "loading") {
     return (
       <PreviewShell
-        dialog="Reading PreviewAgent source state."
+        dialog="Checking connected practice systems."
         kicker={kicker}
         screen={screen}
         title={title}
@@ -156,14 +156,14 @@ function PreviewShell({
           </div>
         </div>
 
-        <aside className="preview-panel" aria-label={`${kicker} source state`}>
-          <p>Source State</p>
+        <aside className="preview-panel" aria-label={`${kicker} connection status`}>
+          <p>Connection status</p>
           <div className="preview-status-list">
             {sourceStatus.length === 0 ? (
               <article>
-                <span>PreviewAgent</span>
-                <strong>Reading source state</strong>
-                <small>Waiting for the typed tool result.</small>
+                <span>Preview</span>
+                <strong>Checking connected systems</strong>
+                <small>Waiting for the latest vendor, voice, or payroll context.</small>
               </article>
             ) : (
               sourceStatus.map((item) => (
@@ -179,16 +179,16 @@ function PreviewShell({
 
         <section className="preview-workflow" aria-label={`${kicker} workflow`}>
           <div>
-            <span>Typed tools</span>
-            <strong>{toolTrace.length ? toolTrace.join(" -> ") : "preview_explain"}</strong>
+            <span>Workflow</span>
+            <strong>{toolTrace.length ? "Reviewed available records and drafted the workflow" : "Checking available records"}</strong>
           </div>
           <div>
-            <span>Source refs</span>
-            <strong>{refs.length ? refs.join(" · ") : "waiting"}</strong>
+            <span>Evidence</span>
+            <strong>{refs.length ? refs.map(humanSourceRef).join(" · ") : "waiting"}</strong>
           </div>
           <ol>
             {workflowSteps.length === 0 ? (
-              <li>PreviewAgent is loading the workflow.</li>
+              <li>Preview is loading the workflow.</li>
             ) : (
               workflowSteps.map((step) => <li key={step}>{step}</li>)
             )}
@@ -207,4 +207,16 @@ function stateLabel(state: SourceStatus["state"]) {
     return "Needs credentials";
   }
   return "Not wired up yet";
+}
+
+function humanSourceRef(ref: string) {
+  return ref
+    .replace("quickbooks_sandbox:Vendor", "QuickBooks vendors")
+    .replace("quickbooks_sandbox:Bill", "QuickBooks bills")
+    .replace("quickbooks_sandbox:JournalEntry", "QuickBooks journal entries")
+    .replace("gusto_demo:Employees", "Gusto demo employees")
+    .replace("gusto_demo:PaySchedules", "Gusto pay schedules")
+    .replace("docs:inventory-count-flow", "inventory count workflow")
+    .replace("docs:inbound-telephony", "inbound telephony plan")
+    .replace("voice_pipeline:sarvam", "Sarvam voice pipeline");
 }

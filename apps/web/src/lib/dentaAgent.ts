@@ -83,10 +83,8 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
   resetIdleTimer?.()
 
   const contextWorkflow = context?.id as AskWorkflow | undefined
-  const requestWorkflow =
-    workflow ??
-    (contextWorkflow && contextWorkflow !== 'global' ? contextWorkflow : undefined)
-  const runWorkflow: AskWorkflow = requestWorkflow ?? 'global'
+  const runWorkflow: AskWorkflow = workflow ?? contextWorkflow ?? 'global'
+  const runTitle = context?.title ?? WORKFLOW_LABEL[runWorkflow]
 
   // Add user message
   if (pushUserMessage) {
@@ -106,7 +104,7 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
     kind: 'agent-text',
     text: '',
     streaming: true,
-    runTitle: WORKFLOW_LABEL[runWorkflow],
+    runTitle,
   })
   setStreaming?.(agentId)
   setPhase?.(null)
@@ -121,7 +119,6 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
       '/agent/run',
       {
         userText,
-        workflow: requestWorkflow,
         sessionId,
       },
       signal,
@@ -152,7 +149,7 @@ export async function runDentaAgent(args: RunDentaAgentArgs): Promise<void> {
             update({
               text: accumText || 'Review complete.',
               streaming: false,
-              runTitle: WORKFLOW_LABEL[runWorkflow],
+              runTitle,
             })
             setStreaming?.(null)
             setPhase?.(null)

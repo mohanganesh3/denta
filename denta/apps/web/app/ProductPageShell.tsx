@@ -18,21 +18,20 @@ export const productNavItems: NavItem[] = [
 ];
 
 export const productStatuses: ConnectionStatus[] = [
-  { label: "Open Dental", state: "review" },
-  { label: "QuickBooks", state: "review" },
-  { label: "Sarvam", state: "review" },
-  { label: "Agent", state: "ready" }
+  { label: "Practice data", state: "database" },
+  { label: "QuickBooks sandbox", state: "local" },
+  { label: "Agent", state: "sarvam" }
 ];
 
 const pageSuggestions: Record<string, string> = {
   "/claims": "I can see this claims queue context. Select claims to draft a HITL posting proposal.",
   "/dashboard": "Once KPI rows load, I can explain the production gap and suggest recall fills.",
-  "/inventory": "I don't have live inventory counts yet - that wiring is in our pipeline. I can show QBO vendor spend patterns.",
-  "/payroll": "I don't have payroll posting approval yet - here's what I CAN do: build a dental-aware preview and export approved totals to accounting.",
+  "/inventory": "Live inventory counts are not connected yet. I can show the reorder workflow and QuickBooks vendor evidence when credentials are present.",
+  "/payroll": "Payroll posting needs production approval. I can build a dental-aware preview and export approved totals to accounting.",
   "/recall": "Select due recall patients and I can score an outbound call block.",
   "/reports": "I can prepare the daysheet and hold accounting posts for approval.",
   "/schedule": "Click a gap and I can score recall patients for that slot.",
-  "/voice": "Voice mode can run simulated outbound calls and preserve transcript state."
+  "/voice": "Voice mode runs supervised Sarvam speech turns and preserves transcript state."
 };
 
 export function ProductPageShell({
@@ -63,9 +62,6 @@ export function ProductPageShell({
           Practice / {title}
         </nav>
         <header>
-          <p style={{ color: "var(--fg-1)", fontSize: 12, letterSpacing: "0.04em", textTransform: "uppercase" }}>
-            Source-bound surface
-          </p>
           <h1
             style={{
               fontFamily: "var(--font-body)",

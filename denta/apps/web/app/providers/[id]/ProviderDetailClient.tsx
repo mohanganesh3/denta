@@ -61,8 +61,8 @@ function ProviderDetailSurface({ providerId }: { providerId: string }) {
 
   const provider = providers.data?.providers.find((row) => row.provider_id === providerId);
   const description = provider
-    ? `${provider.full_name} scorecard from appointment, procedure, and ledger rows.`
-    : "Provider scorecard from appointment, procedure, and ledger rows.";
+    ? `${provider.full_name}'s month-to-date production, visits, and next actions.`
+    : "Month-to-date production, visits, and next actions.";
 
   return (
     <ProductPageShell currentPath="/dashboard" description={description} title="Provider Scorecard">
@@ -121,22 +121,22 @@ function ProviderContent({
       <section className={styles.metrics} aria-label="Provider KPI summary">
         <MetricCard
           label="Net production"
-          source={summary.kpis.production_net?.source_query ?? "procedures joined to ledger writeoffs"}
+          note="Month-to-date completed care"
           value={formatMoney(production)}
         />
         <MetricCard
           label="Collection rate"
-          source={summary.kpis.collection_rate?.source_query ?? "ledger payment rows divided by production"}
+          note="Payments against completed care"
           value={formatPercent(collectionRate)}
         />
         <MetricCard
           label="Production / hour"
-          source="procedures divided by scheduled chair hours"
+          note="Chair-time efficiency"
           value={formatMoney(provider.production_per_hour_cents)}
         />
         <MetricCard
           label="Production / visit"
-          source="procedures divided by completed visits"
+          note="Average value per visit"
           value={formatMoney(provider.production_per_visit_cents)}
         />
       </section>
@@ -164,23 +164,22 @@ function ProviderContent({
       </section>
 
       <section className={styles.panel}>
-        <h3>Source trail</h3>
+        <h3>What to watch</h3>
         <p>
-          Scorecard values are tenant-scoped and generated from the KPI API. Numerical answers in
-          Copilot should cite these same source bindings before recommending provider-level action.
+          Use this readout to spot whether the provider needs more chair time, better case
+          acceptance support, or collection follow-up before the month closes.
         </p>
-        <code>{summary.kpis.production_net?.source_query ?? "provider filtered KPI summary"}</code>
       </section>
     </section>
   );
 }
 
-function MetricCard({ label, source, value }: { label: string; source: string; value: string }) {
+function MetricCard({ label, note, value }: { label: string; note: string; value: string }) {
   return (
     <article className={styles.metric}>
       <span>{label}</span>
       <strong>{value}</strong>
-      <small>{source}</small>
+      <small>{note}</small>
     </article>
   );
 }

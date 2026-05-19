@@ -39,6 +39,11 @@
   border-color: rgba(13, 124, 102, 0.22);
 }
 
+.tab[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
+
 .cards {
   display: grid;
   gap: var(--space-4);

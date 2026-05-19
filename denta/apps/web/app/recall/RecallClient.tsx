@@ -60,6 +60,9 @@ function RecallSurface() {
   });
   const rows = useMemo(() => recalls.data?.recalls ?? [], [recalls.data?.recalls]);
   const selected = rows.find((row) => selectedIds.has(row.id)) ?? rows[0] ?? null;
+  const totalOpportunity = rows.reduce((total, row) => total + row.value_cents, 0);
+  const bookableOpportunity = Math.round(totalOpportunity * 0.6);
+  const topCandidate = rows[0] ?? null;
 
   return (
     <ProductShell
@@ -79,11 +82,8 @@ function RecallSurface() {
         <header className={styles.header}>
           <div>
             <nav aria-label="Breadcrumb">Practice / Recall</nav>
-            <h1>Recall Workbench</h1>
-            <p>
-              Score due recall against treatment value and booking confidence, then route the next
-              useful action through the Copilot.
-            </p>
+            <h1>Recall — {rows.length} patients due</h1>
+            <p>Prioritized outreach by treatment value, due date, insurance context, and last touch.</p>
           </div>
           <Button
             onClick={() =>
@@ -94,6 +94,53 @@ function RecallSurface() {
             Fill next schedule gap
           </Button>
         </header>
+
+        <section className={styles.opportunityPanel} aria-label="Recall revenue opportunity">
+          <div>
+            <span>Revenue opportunity</span>
+            <strong className={styles.num}>{formatMoney(totalOpportunity)}</strong>
+            <small>{rows.length} due patients with unscheduled treatment</small>
+          </div>
+          <div>
+            <span>If 60% book</span>
+            <strong className={styles.num}>{formatMoney(bookableOpportunity)}</strong>
+            <small>conservative production recovery</small>
+          </div>
+          <div>
+            <span>Top candidate</span>
+            <strong>{topCandidate?.patient_name ?? "No patient selected"}</strong>
+            <small>
+              {topCandidate
+                ? `${formatMoney(topCandidate.value_cents)} treatment value, ${(topCandidate.score * 100).toFixed(0)}% score`
+                : "Load recall rows to rank outreach"}
+            </small>
+          </div>
+          <div className={styles.actions}>
+            <Button
+              onClick={() =>
+                sendCopilotCommand({
+                  message: "Call the top 10 recall patients for this week's gaps",
+                  mode: "scheduling"
+                })
+              }
+              size="sm"
+            >
+              Call top 10
+            </Button>
+            <Button
+              intent="secondary"
+              onClick={() =>
+                sendCopilotCommand({
+                  message: "Find recall patients for today's open schedule gaps",
+                  mode: "scheduling"
+                })
+              }
+              size="sm"
+            >
+              Match to gaps
+            </Button>
+          </div>
+        </section>
 
         <section aria-label="Recall filters" className={styles.tabs}>
           {[
@@ -229,7 +276,7 @@ function ScoreInspector({ recall }: { recall: RecallRow }) {
       <div>
         <p className={styles.meta}>Score inspector</p>
         <h2>{recall.patient_name}</h2>
-        <p>{recall.source_query}</p>
+        <p>Why this patient is a strong outreach candidate.</p>
       </div>
       <div className={styles.factorGrid}>
         {recall.factors.map((factor) => (

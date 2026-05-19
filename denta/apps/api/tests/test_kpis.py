@@ -75,28 +75,28 @@ def test_ytd_kpis_match_seed_42_golden_values(tmp_path: Path) -> None:
     response = context.client.get("/api/kpis/summary?range=ytd", headers=auth_header(context))
     kpis = response.json()["kpis"]
 
-    assert kpis["production_net"]["value"] == 56_420_677
+    assert kpis["production_net"]["value"] == 100_682_645
     assert kpis["collection_rate"]["value"] == 0.99
     assert kpis["overhead_percent"]["value"] == 0.62
-    assert kpis["case_acceptance"]["value"] == 0.8111
-    assert kpis["new_patients"]["value"] == 301
-    assert kpis["production_per_hour_provider"]["value"] == 46_894.46
-    assert kpis["production_per_visit_provider"]["value"] == 46_993.28
-    assert kpis["hygiene_reappointment_rate"]["value"] == 0.8486
-    assert kpis["schedule_utilization"]["value"] == 0.2838
-    assert kpis["no_show_same_day_cancel_rate"]["value"] == 0.0611
-    assert kpis["doctor_hygiene_split"]["value"] == {"doctor": 0.7836, "hygiene": 0.2164}
+    assert kpis["case_acceptance"]["value"] == 0.7684
+    assert kpis["new_patients"]["value"] == 313
+    assert kpis["production_per_hour_provider"]["value"] == 54_210.19
+    assert kpis["production_per_visit_provider"]["value"] == 54_938.16
+    assert kpis["hygiene_reappointment_rate"]["value"] == 0.8344
+    assert kpis["schedule_utilization"]["value"] == 0.4164
+    assert kpis["no_show_same_day_cancel_rate"]["value"] == 0.0607
+    assert kpis["doctor_hygiene_split"]["value"] == {"doctor": 0.8645, "hygiene": 0.1355}
     assert kpis["ar_aging"]["value"] == {
-        "0-30": 0.55,
-        "31-60": 0.22,
-        "61-90": 0.12,
-        "90+": 0.11,
+        "0-30": 0.5511,
+        "31-60": 0.2202,
+        "61-90": 0.1188,
+        "90+": 0.1098,
     }
     assert kpis["open_claims_aging"]["value"] == {
-        "0-30": 550_000,
-        "31-60": 220_000,
-        "61-90": 120_000,
-        "90+": 110_000,
+        "0-30": 7_601_000,
+        "31-60": 3_037_000,
+        "61-90": 1_639_000,
+        "90+": 1_515_000,
     }
     assert kpis["active_patient_count"]["value"] == 1116
 

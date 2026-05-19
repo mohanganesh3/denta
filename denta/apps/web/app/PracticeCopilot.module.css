@@ -32,7 +32,8 @@
 .answer,
 .toolCard,
 .approval,
-.citationBox {
+.citationBox,
+.proactiveCard {
   background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
@@ -45,7 +46,8 @@
 .answer strong,
 .toolCard summary,
 .approval strong,
-.citationBox strong {
+.citationBox strong,
+.proactiveCard strong {
   color: #f4f4f0;
   font-size: 13px;
 }
@@ -60,19 +62,51 @@
   gap: 8px;
 }
 
+.proactiveStack {
+  display: grid;
+  gap: 8px;
+}
+
+.proactiveCard {
+  border-color: rgba(13, 124, 102, 0.28);
+}
+
+.proactiveCard .command {
+  justify-self: start;
+}
+
 .command {
+  align-items: center;
+  align-self: flex-start;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
   color: #f4f4f0;
   cursor: pointer;
+  display: inline-flex;
   font: inherit;
+  line-height: 16px;
   min-height: 28px;
   padding: 0 9px;
+  width: max-content;
+}
+
+.voiceButton {
+  background: rgba(13, 124, 102, 0.16);
+  border: 1px solid rgba(13, 124, 102, 0.38);
+  border-radius: 6px;
+  color: #f4f4f0;
+  cursor: pointer;
+  font: inherit;
+  min-height: 32px;
+  padding: 0 10px;
+  width: max-content;
 }
 
 .command:hover,
 .command:focus-visible,
+.voiceButton:hover,
+.voiceButton:focus-visible,
 .citation:hover,
 .citation:focus-visible,
 .textarea:focus-visible {

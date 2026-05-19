@@ -1,4 +1,3 @@
-import type { AskWorkflow } from '../state.ts'
 import type {
   AgentDomain,
   AgentEntity,
@@ -13,7 +12,6 @@ import { AgentIntentSchema } from './types.ts'
 
 interface ClassifierInput {
   text: string
-  workflow?: AskWorkflow
 }
 
 interface DomainSignal {
@@ -150,35 +148,11 @@ const QUESTION_GOAL_TERMS: Array<{ goal: AgentGoal; terms: string[] }> = [
   { goal: 'review_exceptions', terms: ['exception', 'flagged', 'missing', 'blocked', 'review'] },
 ]
 
-const WORKFLOW_TO_DOMAIN: Partial<Record<AskWorkflow, AgentDomain>> = {
-  global: 'global',
-  production: 'production',
-  collections: 'collections',
-  'new-patients': 'new-patients',
-  moneyball: 'moneyball',
-  'ar-aging': 'ar-aging',
-  claims: 'claims',
-  'claims-review': 'claims-review',
-  'claims-posted': 'claims-posted',
-  providers: 'providers',
-  'hygiene-recall': 'hygiene-recall',
-  schedule: 'schedule',
-  phone: 'phone',
-  payroll: 'payroll',
-  inventory: 'inventory',
-  reports: 'reports',
-}
-
 export function classifyIntent(input: ClassifierInput): AgentIntent {
   const lexical = buildLexicalIndex(input.text)
   const scores = new Map<AgentDomain, number>()
   const needs = new Set<DataNeed>()
   const entities = extractEntities(lexical)
-
-  const contextDomain = input.workflow ? WORKFLOW_TO_DOMAIN[input.workflow] : undefined
-  if (contextDomain && contextDomain !== 'global') {
-    scores.set(contextDomain, 2)
-  }
 
   for (const signal of DOMAIN_SIGNALS) {
     const hits = signal.terms.filter(term => lexical.phrases.has(term) || lexical.tokens.has(term))
@@ -186,7 +160,7 @@ export function classifyIntent(input: ClassifierInput): AgentIntent {
     scores.set(signal.domain, (scores.get(signal.domain) ?? 0) + signal.weight + hits.length)
   }
 
-  const domain = pickDomain(scores, contextDomain)
+  const domain = pickDomain(scores)
   for (const need of DOMAIN_DEFAULT_NEEDS[domain]) needs.add(need)
   for (const signal of DOMAIN_SIGNALS) {
     if (signal.domain !== domain) continue
@@ -227,7 +201,7 @@ export function classifyIntent(input: ClassifierInput): AgentIntent {
     confidence,
     routeReason: selectedScore > 0
       ? `Selected ${domain} from ${selectedScore} weighted domain signals.`
-      : `Selected ${domain} from UI context or default practice command-center intent.`,
+      : `Selected ${domain} from the question text or default practice command-center intent.`,
   }
 
   return AgentIntentSchema.parse(intent)
@@ -254,8 +228,8 @@ function buildLexicalIndex(text: string): { tokens: Set<string>; phrases: Set<st
   return { tokens: tokenSet, phrases: phraseSet }
 }
 
-function pickDomain(scores: Map<AgentDomain, number>, contextDomain?: AgentDomain): AgentDomain {
-  let best: AgentDomain = contextDomain && contextDomain !== 'global' ? contextDomain : 'global'
+function pickDomain(scores: Map<AgentDomain, number>): AgentDomain {
+  let best: AgentDomain = 'global'
   let bestScore = scores.get(best) ?? 0
 
   for (const [domain, score] of scores.entries()) {

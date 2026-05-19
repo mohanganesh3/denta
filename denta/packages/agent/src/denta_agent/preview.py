@@ -229,37 +229,37 @@ def dialog_for_feature(feature: PreviewFeature, settings: PreviewSourceSettings)
     if feature == "inventory":
         if settings.qbo_connected:
             return (
-                "I don't have live operatory inventory counts wired up yet - here's what I CAN do: "
-                "read QBO vendor and bill history, keep scanner-based counts in our pipeline, and "
+                "I don't have live operatory inventory counts wired up yet; here's what I CAN do: "
+                "read QuickBooks vendor and bill history, keep scanner-based counts in our pipeline, and "
                 "draft a supplier reorder workflow from accounting evidence."
             )
         return (
-            "I don't have QBO vendor bills wired up yet - here's what I CAN do: show the reorder "
+            "I don't have QuickBooks vendor bills wired up yet; here's what I CAN do: show the reorder "
             "workflow shape, keep live operatory inventory counts in our pipeline, and draft the "
             "supplier reorder workflow once accounting bills are connected."
         )
     if feature == "inbound_voice":
         if settings.inbound_telephony_connected:
             return (
-                "I don't have unattended inbound call release approval yet - here's what I CAN do: "
+                "I don't have unattended inbound call release approval yet; here's what I CAN do: "
                 "use the wired up Sarvam voice stack for supervised inbound calls and keep the SIP "
                 "bridge in our pipeline until operator takeover rules are signed off."
             )
         return (
-            "I don't have production telephony wired up yet - here's what I CAN do: answer "
+            "I don't have production telephony wired up yet; here's what I CAN do: answer "
             "simulated calls right now with the Sarvam voice pipeline, persist transcripts, and "
             "point the Twilio SIP bridge path to docs/inbound-telephony.md."
         )
     if settings.gusto_connected:
         return (
-            "I don't have payroll posting approval wired up yet - here's what I CAN do: read your "
+            "I don't have payroll posting approval wired up yet; here's what I CAN do: read your "
             "real Gusto demo employees, build the dental-specific payroll preview, and export the "
-            "approved totals to a QBO JournalEntry instead."
+            "approved totals to a QuickBooks journal entry instead."
         )
     return (
-        "I don't have Gusto demo credentials wired up yet - here's what I CAN do: build the dental "
+        "I don't have Gusto demo credentials wired up yet; here's what I CAN do: build the dental "
         "payroll preview shape from Open Dental hours, keep payroll posting gated, and export "
-        "approved totals to a QBO JournalEntry once accounting is connected."
+        "approved totals to a QuickBooks journal entry once accounting is connected."
     )
 
 
@@ -274,9 +274,9 @@ def source_status_for_feature(
         return [
             PreviewSourceStatus(
                 detail=(
-                    "QBO vendor and bill history can support reorder drafting."
+                    "QuickBooks vendor and bill history can support reorder drafting."
                     if settings.qbo_connected
-                    else "QBO sandbox credentials are required before vendor bills are read."
+                    else "QuickBooks sandbox credentials are required before vendor bills are read."
                 ),
                 label="Supplier spend",
                 source_system="quickbooks_sandbox",
@@ -360,7 +360,7 @@ def configured_for_feature(feature: PreviewFeature, settings: PreviewSourceSetti
 def workflow_steps_for_feature(feature: PreviewFeature) -> list[str]:
     if feature == "inventory":
         return [
-            "Read QBO vendors and bill history.",
+            "Read QuickBooks vendors and bill history.",
             "Rank suppliers by reorder cadence and spend concentration.",
             "Draft the reorder list without claiming live chairside counts.",
             "Hold supplier purchase actions for operator review.",
@@ -376,7 +376,7 @@ def workflow_steps_for_feature(feature: PreviewFeature) -> list[str]:
         "Read Gusto demo employees and pay schedules when credentials are present.",
         "Estimate dental pay inputs from Open Dental hours and collections.",
         "Build a payroll review packet without posting payroll.",
-        "Export approved totals to a QBO JournalEntry for accounting.",
+        "Export approved totals to a QuickBooks journal entry for accounting.",
     ]
 
 

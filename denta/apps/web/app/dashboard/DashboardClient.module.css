@@ -1,6 +1,6 @@
 .dashboard {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .header {
@@ -47,8 +47,6 @@
 
 .header nav,
 .panelHeading span,
-.topKpi span,
-.topKpi small,
 .weekDay small {
   color: var(--fg-1);
   font-size: 12px;
@@ -77,44 +75,78 @@
   margin: 8px 0 0;
 }
 
-.kpiRow {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.topKpi,
 .panel {
   background: var(--bg-surface);
   border: 1px solid var(--line-1);
   border-radius: var(--radius-md);
 }
 
-.topKpi {
-  border-left: 2px solid var(--accent);
+.moneyPanel,
+.problemPanel {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
   display: grid;
   font-variant-numeric: tabular-nums;
-  gap: 9px;
-  min-height: 142px;
-  padding: 16px;
+  gap: 14px;
+  padding: 18px;
 }
 
-.topKpi[data-tone="warning"] {
-  border-left-color: var(--warning);
+.sectionLabel {
+  color: var(--fg-1);
+  font-size: 11px;
+  font-weight: 760;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
 }
 
-.topKpi[data-tone="positive"] {
-  border-left-color: var(--positive);
+.moneyMetrics {
+  align-items: end;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr 0.82fr 1.05fr;
 }
 
-.topKpi strong {
-  font-size: clamp(1.45rem, 2.2vw, 2.05rem);
+.moneyMetric {
+  display: grid;
+  gap: 6px;
+}
+
+.moneyMetric span,
+.moneyMetric small,
+.problemRow small {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.moneyMetric strong {
+  font-size: clamp(2rem, 3vw, 3rem);
+  letter-spacing: 0;
   line-height: 1;
 }
 
-.topKpi .delta {
-  color: var(--fg-0);
-  font-weight: 700;
+.moneyMetric[data-emphasized="true"] {
+  background: color-mix(in srgb, var(--warning) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 26%, transparent);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.moneyMetric[data-emphasized="true"] strong {
+  color: var(--danger);
+}
+
+.progressBlock {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.progressBlock > span {
+  color: var(--fg-1);
+  font-size: 12px;
 }
 
 .num {
@@ -143,12 +175,57 @@
 }
 
 .trendPanel {
-  min-height: 334px;
+  min-height: 292px;
 }
 
 .panelHeading {
   display: grid;
   gap: 4px;
+}
+
+.problemPanel h2 {
+  font-family: var(--font-body);
+  font-size: 18px;
+  letter-spacing: 0;
+  line-height: 22px;
+  margin: 0;
+}
+
+.problemList {
+  display: grid;
+  gap: 8px;
+}
+
+.problemRow {
+  align-items: center;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-sm);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 58px;
+  padding: 10px;
+}
+
+.problemRow:hover {
+  background: var(--bg-1);
+}
+
+.problemBody {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(130px, 0.9fr) minmax(90px, 0.45fr) minmax(0, 1.2fr);
+}
+
+.problemBody > span {
+  color: var(--fg-0);
+  font-weight: 720;
+}
+
+.problemBody strong {
+  font-size: 20px;
+  line-height: 1;
 }
 
 .grid {
@@ -211,7 +288,8 @@
 
 .gapRow {
   gap: 8px;
-  grid-template-columns: 72px minmax(0, 1fr) 52px 88px;
+  grid-template-columns: 72px 64px 44px minmax(112px, 1fr) 76px;
+  white-space: nowrap;
 }
 
 .bucketRow {
@@ -264,9 +342,16 @@
 }
 
 @media (max-width: 980px) {
-  .kpiRow,
+  .moneyMetrics,
   .grid,
+  .problemBody,
   .weekStrip {
+    grid-template-columns: 1fr;
+  }
+
+  .problemRow,
+  .progressBlock {
+    align-items: start;
     grid-template-columns: 1fr;
   }
 

@@ -4,59 +4,55 @@ import styles from "./marketing-home.module.css";
 
 const agentEvents = [
   {
-    detail: "ReportingAgent routes the question to the semantic layer.",
-    label: "supervisor_plan"
+    detail: "Finds the claims, schedule, recall, and ledger rows behind the question.",
+    label: "Reads source data"
   },
   {
-    detail: "daysheet_generate reads ledger rows and procedure logs.",
-    label: "tool_start"
+    detail: "Shows the tool calls and citations before giving a number.",
+    label: "Explains its work"
   },
   {
-    detail: "report_export_pdf returns the accounting packet source.",
-    label: "tool_end"
+    detail: "Drafts the appeal, booking, report, or journal entry for review.",
+    label: "Prepares the fix"
   },
   {
-    detail: "Citation chips point to the report run and source query hash.",
-    label: "citation"
+    detail: "Waits for approval before anything changes in Open Dental or QuickBooks.",
+    label: "Pauses for approval"
   }
 ] as const;
 
-const automationCards = [
+const leakCards = [
   {
-    cta: "Learn more",
+    cta: "Recover denied claims",
     href: "/claims",
-    label: "Insurance claims",
-    text: "Auto-post ready claims, track denials, and draft appeals with approval before release."
+    label: "$30K/year",
+    title: "Unworked denials",
+    text:
+      "Denta finds denied claims, groups the reason, drafts the appeal packet, and asks before release."
   },
   {
-    cta: "Learn more",
+    cta: "Fill chair time",
     href: "/recall",
-    label: "Scheduling",
-    text: "Fill open chair time from recall, score patients, and book only after HITL approval."
+    label: "$25K/year",
+    title: "Open chair time",
+    text:
+      "Cancellations become a ranked recall queue with value, likelihood to book, and one approval path."
   },
   {
-    cta: "Learn more",
+    cta: "Catch missed charges",
     href: "/reports",
-    label: "Reports",
-    text: "Daysheet, month-close packet, and QBO posting proposal from source rows."
+    label: "$50K/year",
+    title: "Billing mistakes",
+    text:
+      "The agent checks completed appointments against posted procedures before the day is closed."
   },
   {
-    cta: "Learn more",
+    cta: "Call recall patients",
     href: "/voice",
-    label: "Voice agent",
-    text: "Outbound recall calls, rescheduling, takeover, transcripts, and VoiceConfirm approval."
-  },
-  {
-    cta: "Join waitlist",
-    href: "/inventory",
-    label: "Inventory preview",
-    text: "QBO vendor spend first. Live operatory counts stay labeled as pipeline wiring."
-  },
-  {
-    cta: "Join waitlist",
-    href: "/payroll",
-    label: "Payroll preview",
-    text: "Gusto demo reads and dental-aware run review, with posting gated."
+    label: "$20K/year",
+    title: "Recall drop-off",
+    text:
+      "Denta scores overdue patients, runs supervised outbound calls, and books only after approval."
   }
 ] as const;
 
@@ -67,14 +63,14 @@ export default function HomePage() {
       <main className={styles.home}>
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroCopy}>
-            <div className="eyebrow">Dental practice intelligence</div>
-            <h1 id="hero-title">Know your practice. Grow your practice.</h1>
+            <div className="eyebrow">Dental revenue agent</div>
+            <h1 id="hero-title">Your practice is losing $80,000 a year to admin work.</h1>
             <p>
-              Clinical, accounting, and payroll data in one place, with an agent that can explain
-              the numbers, draft the work, and pause for approval before every write.
+              Denta watches practice data, catches revenue leaks, and does the insurance,
+              scheduling, recall, and reporting work with approval before every write.
             </p>
             <div className={styles.actions}>
-              <Button href="/login">Get started</Button>
+              <Button href="/login">See it work</Button>
               <Button href="/dashboard" intent="secondary">
                 See the dashboard
               </Button>
@@ -85,7 +81,10 @@ export default function HomePage() {
               alt="Denta dashboard with source-backed KPI cards, production trend, provider scorecards, schedule gaps, and claims queues"
               src="/marketing-dashboard.png"
             />
-            <figcaption>Captured from the running dashboard against source-backed KPI APIs.</figcaption>
+            <figcaption>
+              Real dashboard capture: production gap, denied claims, recall opportunity, and the
+              right-side agent panel.
+            </figcaption>
           </figure>
         </section>
 
@@ -94,13 +93,30 @@ export default function HomePage() {
           <IntegrationStrip />
         </section>
 
+        <section className={styles.leaks} aria-labelledby="leaks-title">
+          <div className={styles.sectionHeader}>
+            <p className="eyebrow">What Denta catches</p>
+            <h2 id="leaks-title">The money that disappears while everyone is busy.</h2>
+          </div>
+          <div className={styles.leakGrid}>
+            {leakCards.map((card) => (
+              <a href={card.href} key={card.title}>
+                <span>{card.label}</span>
+                <strong>{card.title}</strong>
+                <p>{card.text}</p>
+                <em>{card.cta}</em>
+              </a>
+            ))}
+          </div>
+        </section>
+
         <section className={styles.demoStrip} aria-labelledby="agent-demo-title">
           <div>
-            <p className="eyebrow">Agent demo strip</p>
-            <h2 id="agent-demo-title">"Show me last month's P&L"</h2>
+            <p className="eyebrow">Agent at work</p>
+            <h2 id="agent-demo-title">"Why is collection rate down?"</h2>
             <p>
-              The answer is a replay of the real agent contract: supervisor plan, typed tools,
-              citations, and a grounded summary. No number appears without a source.
+              A dentist should see the reasoning, not a black box. Denta shows the patient,
+              claim, and payment evidence, the work it is preparing, and the approval gate before it acts.
             </p>
           </div>
           <ol className={styles.eventList}>
@@ -113,26 +129,19 @@ export default function HomePage() {
           </ol>
         </section>
 
-        <section className={styles.automations} aria-labelledby="automations-title">
-          <div className={styles.sectionHeader}>
-            <p className="eyebrow">What Denta automates</p>
-            <h2 id="automations-title">The operating work behind the dashboard.</h2>
-          </div>
-          <div className={styles.cardGrid}>
-            {automationCards.map((card) => (
-              <a href={card.href} key={card.label}>
-                <span>{card.label}</span>
-                <p>{card.text}</p>
-                <strong>{card.cta}</strong>
-              </a>
-            ))}
-          </div>
-        </section>
-
         <section className={styles.pricingBand} aria-label="Pricing preview">
-          <a href="/pricing">Basic</a>
-          <a href="/pricing">Pro</a>
-          <a href="/pricing">Custom</a>
+          <a href="/pricing">
+            <span>Solo</span>
+            <strong>Free forever</strong>
+          </a>
+          <a href="/pricing">
+            <span>Pro</span>
+            <strong>$149/mo</strong>
+          </a>
+          <a href="/pricing">
+            <span>DSO</span>
+            <strong>Custom</strong>
+          </a>
         </section>
       </main>
       <MarketingFooter />

@@ -191,25 +191,40 @@ h1 {
 }
 
 .integration-mark {
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  display: inline-flex;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.integration-mark > span {
+  background: var(--mark-color, var(--color-accent));
+  border-radius: 4px;
   display: block;
-  height: auto;
-  max-width: 180px;
-  width: 100%;
+  height: 18px;
+  width: 18px;
 }
 
-.integration-mark rect {
-  fill: transparent;
-  stroke: var(--color-border);
+.integration-mark strong {
+  color: var(--color-fg);
+  font-size: 0.92rem;
+  font-weight: 760;
+  letter-spacing: 0;
 }
 
-.integration-mark circle {
-  fill: var(--color-accent);
+.integration-mark-open-dental {
+  --mark-color: #0077b6;
 }
 
-.integration-mark text {
-  fill: var(--color-fg);
-  font-size: 15px;
-  font-weight: 680;
+.integration-mark-quickbooks {
+  --mark-color: #2ca01c;
+}
+
+.integration-mark-gusto {
+  --mark-color: #ef5b2a;
 }
 
 .page-shell {
@@ -393,7 +408,7 @@ h1 {
 .auth-shell {
   align-items: center;
   display: grid;
-  min-height: 100vh;
+  min-height: 100dvh;
   padding: 24px;
 }
 
@@ -472,6 +487,7 @@ h1 {
   font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
+  text-decoration: none;
 }
 
 .workspace-loading {
@@ -1636,21 +1652,21 @@ h1 {
 }
 
 .voice-shell {
-  background: #07090a;
-  color: #f4f4f0;
-  min-height: 100dvh;
-  padding: 24px;
+  background: transparent;
+  color: var(--color-fg);
+  min-height: auto;
+  padding: 0;
 }
 
 .voice-workspace {
-  background: #0a0e0d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   display: grid;
   gap: 18px;
-  margin: 0 auto;
-  max-width: 1180px;
-  min-height: calc(100vh - 48px);
+  margin: 0;
+  max-width: none;
+  min-height: auto;
   padding: 20px;
 }
 
@@ -1659,25 +1675,25 @@ h1 {
 }
 
 .voice-shell .product-eyebrow {
-  color: rgba(244, 244, 240, 0.58);
+  color: var(--color-muted);
 }
 
 .voice-header {
   align-items: start;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--color-border);
   display: grid;
   gap: 8px;
   padding-bottom: 18px;
 }
 
 .voice-title {
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  line-height: 1;
+  font-size: clamp(1.7rem, 3vw, 2.35rem);
+  line-height: 1.05;
   margin: 0;
 }
 
 .voice-status {
-  color: rgba(244, 244, 240, 0.68);
+  color: var(--color-muted);
   font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.875rem;
 }
@@ -1689,7 +1705,7 @@ h1 {
 .takeover-banner,
 .handback-panel,
 .voice-confirm {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
 }
 
@@ -1711,17 +1727,17 @@ h1 {
 }
 
 .recall-workbench-panel p {
-  color: rgba(244, 244, 240, 0.72);
+  color: var(--color-subtle);
   line-height: 1.55;
   margin: 0;
 }
 
 .recall-workbench-panel button,
 .voice-confirm button {
-  background: #0f6b5c;
-  border: 1px solid #0f6b5c;
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
   border-radius: 6px;
-  color: #f4f4f0;
+  color: #fff;
   cursor: pointer;
   font: inherit;
   font-size: 0.875rem;
@@ -1740,7 +1756,7 @@ h1 {
 }
 
 .voice-meter {
-  background: rgba(244, 244, 240, 0.08);
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent);
   border-radius: 999px;
   height: 12px;
   overflow: hidden;
@@ -1763,13 +1779,13 @@ h1 {
 }
 
 .voice-metrics div {
-  background: rgba(244, 244, 240, 0.05);
+  background: color-mix(in srgb, var(--color-fg) 4%, transparent);
   min-width: 0;
   padding: 12px;
 }
 
 .voice-metrics dt {
-  color: rgba(244, 244, 240, 0.58);
+  color: var(--color-muted);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1782,7 +1798,7 @@ h1 {
 }
 
 .voice-banner {
-  color: rgba(244, 244, 240, 0.72);
+  color: var(--color-subtle);
   margin: 0;
 }
 
@@ -1794,7 +1810,7 @@ h1 {
 }
 
 .voice-transcript > div {
-  background: rgba(244, 244, 240, 0.03);
+  background: color-mix(in srgb, var(--color-fg) 3%, transparent);
   min-height: 160px;
   padding: 14px;
 }
@@ -1811,10 +1827,10 @@ h1 {
 }
 
 .voice-actions button {
-  background: rgba(244, 244, 240, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  color: #f4f4f0;
+  color: var(--color-fg);
   cursor: pointer;
   font: inherit;
   font-size: 0.875rem;
@@ -1842,7 +1858,7 @@ h1 {
 }
 
 .voice-tool-list {
-  color: rgba(244, 244, 240, 0.72);
+  color: var(--color-subtle);
   display: grid;
   font-family: var(--denta-font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 0.78rem;
@@ -1854,7 +1870,7 @@ h1 {
 }
 
 .voice-tool-list li {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--color-border);
   padding-top: 6px;
 }
 
@@ -1873,7 +1889,7 @@ h1 {
 .takeover-banner p,
 .handback-panel p,
 .voice-confirm p {
-  color: rgba(244, 244, 240, 0.72);
+  color: var(--color-subtle);
   line-height: 1.55;
   margin: 0;
 }
@@ -1893,18 +1909,37 @@ h1 {
 }
 
 .voice-confirm span:last-child {
-  color: rgba(244, 244, 240, 0.58);
+  color: var(--color-muted);
 }
 
-.voice-confirm pre {
-  background: rgba(244, 244, 240, 0.05);
+.voice-booking-detail {
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  color: rgba(244, 244, 240, 0.72);
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
-  max-height: 220px;
-  overflow: auto;
+  overflow: hidden;
+}
+
+.voice-booking-detail div {
+  background: color-mix(in srgb, var(--color-fg) 4%, transparent);
   padding: 10px;
-  white-space: pre-wrap;
+}
+
+.voice-booking-detail dt {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.voice-booking-detail dd {
+  color: var(--color-subtle);
+  font-family: var(--denta-font-mono), "Geist Mono", ui-monospace, monospace;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0 0;
 }
 
 .tool-card {
@@ -1979,6 +2014,7 @@ h1 {
   .data-room-shell,
   .chat-form,
   .approval-diff,
+  .voice-booking-detail,
   .voice-metrics,
   .voice-transcript,
   .voice-grid {

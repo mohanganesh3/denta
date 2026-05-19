@@ -86,7 +86,16 @@ def test_reports_summary_is_source_backed_and_balanced(tmp_path: Path) -> None:
     assert body["month_close"]["entry_count"] >= 10
     assert body["month_close"]["balanced"] is True
     assert body["month_close"]["qbo_status"] == "credentials required"
-    assert {run["type"] for run in body["recent_runs"]} == {"Daysheet", "Month close"}
+    assert body["pnl"]["collections_cents"] > 0
+    assert body["pnl"]["overhead_pct"] >= 0
+    assert body["ar_aging"]
+    assert body["provider_compensation"]
+    assert {run["type"] for run in body["recent_runs"]} == {
+        "AR aging",
+        "Daysheet",
+        "Month close",
+        "P&L",
+    }
 
 
 def test_reporting_resume_requires_qbo_credentials(tmp_path: Path) -> None:

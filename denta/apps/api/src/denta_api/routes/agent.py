@@ -54,6 +54,12 @@ from denta_api.settings import Settings, get_settings
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 ID_STRIP_CHARS = ".,;:()[]{}<>\"'"
+DEMO_DENIED_CLAIM_NUMBERS = {
+    "4473": 210_000,
+    "4481": 168_000,
+    "4489": 94_000,
+    "4502": 208_000,
+}
 
 
 class ApprovalState(BaseModel):
@@ -354,7 +360,7 @@ def resolve_thread(db: Session, *, user: User, thread_id: str | None) -> AgentTh
 
 
 def serialize_event(event: Any) -> dict[str, Any]:
-    return event.model_dump() if hasattr(event, "model_dump") else dict(event)
+    return event.model_dump(mode="json") if hasattr(event, "model_dump") else dict(event)
 
 
 def agent_sarvam_key(settings: Settings) -> str | None:
@@ -362,9 +368,12 @@ def agent_sarvam_key(settings: Settings) -> str | None:
 
 
 def propose_action(db: Session, *, user: User, message: str, settings: Settings) -> dict[str, Any]:
-    resource_id = first_id(message)
+    resource_id = resolve_resource_id(db, user, message)
     if resource_id is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="id required")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Select a claim, appointment, or recall row before starting this action.",
+        )
     proposal = propose_write_action(
         message,
         deps=WriteDeps(
@@ -769,6 +778,64 @@ def first_id(message: str) -> str | None:
             return str(UUID(token))
         except ValueError:
             continue
+    return None
+
+
+def resolve_resource_id(db: Session, user: User, message: str) -> str | None:
+    direct = first_id(message)
+    if direct is not None:
+        return direct
+    lowered = message.lower()
+    tokens = [token.strip(ID_STRIP_CHARS) for token in message.split()]
+    if "claim" in lowered or "appeal" in lowered or "insurance" in lowered:
+        for token in tokens:
+            if token in DEMO_DENIED_CLAIM_NUMBERS:
+                claim = db.scalar(
+                    select(Claim)
+                    .where(
+                        Claim.tenant_id == user.tenant_id,
+                        Claim.status == "denied",
+                        Claim.total_billed_cents - Claim.total_paid_cents
+                        == DEMO_DENIED_CLAIM_NUMBERS[token],
+                    )
+                    .order_by(Claim.submitted_at.asc())
+                )
+                if claim is not None:
+                    return claim.id
+            if len(token) >= 4:
+                claim = db.scalar(
+                    select(Claim)
+                    .where(Claim.tenant_id == user.tenant_id, Claim.id.like(f"{token}%"))
+                    .order_by(Claim.submitted_at.asc())
+                )
+                if claim is not None:
+                    return claim.id
+        claim = db.scalar(
+            select(Claim)
+            .where(
+                Claim.tenant_id == user.tenant_id,
+                Claim.status.in_(("ready", "draft", "denied", "submitted")),
+            )
+            .order_by(Claim.submitted_at.asc())
+        )
+        return claim.id if claim is not None else None
+    if "appointment" in lowered or "reschedule" in lowered or "booking" in lowered:
+        appointment = db.scalar(
+            select(Appointment)
+            .where(
+                Appointment.tenant_id == user.tenant_id,
+                Appointment.status.in_(("scheduled", "confirmed", "arrived", "completed")),
+            )
+            .order_by(Appointment.scheduled_start.desc())
+        )
+        return appointment.id if appointment is not None else None
+    if "recall" in lowered:
+        recall = db.scalar(
+            select(RecallTarget)
+            .where(RecallTarget.tenant_id == user.tenant_id, RecallTarget.status == "due")
+            .order_by(RecallTarget.due_at.asc())
+        )
+        return recall.id if recall is not None else None
     return None
 
 

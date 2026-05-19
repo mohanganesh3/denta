@@ -1,0 +1,50 @@
+{
+  "apiKeys": [
+    "summary",
+    "provider-scorecards",
+    "dashboard"
+  ],
+  "apiStatuses": {
+    "summary": 200,
+    "provider-scorecards": 200,
+    "dashboard": 200
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "desktopCheck": {
+    "overflow": false,
+    "hasCopilot": true,
+    "hasChart": true,
+    "topCards": [
+      "Production$3,399 / $3,862Gap -$464appointments plus procedures",
+      "Collections99.0%Target 98-103%sum(ledger payment rows) divided by net production",
+      "Patients10 today8 new / 1 no-showappointments and patient first visits"
+    ],
+    "h1Family": "\"Inter Tight\", system-ui",
+    "numberVariant": "normal",
+    "width": 1440,
+    "viewport": 1440
+  },
+  "mobileCheck": {
+    "overflow": false,
+    "hasCopilot": true,
+    "width": 390,
+    "viewport": 390
+  },
+  "sourceAssertions": {
+    "summaryHasProduction": true,
+    "dashboardHasTrendSources": true,
+    "dashboardHasScheduleGapSources": true,
+    "providerRows": 5,
+    "productionCard": "Production$3,399 / $3,862Gap -$464appointments plus procedures"
+  },
+  "lookTest": {
+    "threeSecondRead": "The production card is first, largest, and exposes the production gap immediately.",
+    "density": "The dashboard uses compact rows, inline bars, and source-backed panels instead of a sparse starter layout.",
+    "dentistTrust": "No decorative art; all visible numbers came from KPI/dashboard API responses captured above."
+  },
+  "screenshots": {
+    "desktopPath": "/Users/mohanganesh/trydenta/denta/apps/web/docs/test-evidence/goal-3/dashboard-desktop.png",
+    "mobilePath": "/Users/mohanganesh/trydenta/denta/apps/web/docs/test-evidence/goal-3/dashboard-mobile.png"
+  }
+}

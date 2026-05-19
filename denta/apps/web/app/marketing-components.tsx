@@ -15,7 +15,7 @@ export function MarketingNav() {
         ))}
       </nav>
       <a className="nav-login" href="/login">
-        Login
+        Sign in
       </a>
     </header>
   );
@@ -24,7 +24,7 @@ export function MarketingNav() {
 export function MarketingFooter() {
   return (
     <footer className="marketing-footer">
-      <span>Denta Clone</span>
+      <span>Denta</span>
       <a href="/about">About</a>
       <a href="/team">Team</a>
       <a href="/careers">Careers</a>
@@ -47,14 +47,13 @@ export function PageShell({ children }: { children: ReactNode }) {
 }
 
 export function IntegrationMark({ name }: { name: string }) {
+  const brandClass = name.toLowerCase().replaceAll(" ", "-");
+
   return (
-    <svg className="integration-mark" role="img" aria-label={`${name} integration`} viewBox="0 0 180 44">
-      <rect x="1" y="1" width="178" height="42" rx="7" />
-      <circle cx="24" cy="22" r="7" />
-      <text x="42" y="27">
-        {name}
-      </text>
-    </svg>
+    <span className={`integration-mark integration-mark-${brandClass}`} aria-label={`${name} integration`}>
+      <span aria-hidden="true" />
+      <strong>{name}</strong>
+    </span>
   );
 }
 

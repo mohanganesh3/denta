@@ -66,24 +66,24 @@ test("outbound voice handles takeover, date change, hand-back, and HITL booking"
   );
 
   await page.goto("/voice");
-  await page.getByRole("button", { name: "Run Outbound Block" }).click();
-  await expect(page.getByText("recall_score_batch")).toBeVisible();
-  await expect(page.getByText("First audio arrived inside the two-second budget.")).toBeVisible();
+  await page.getByRole("button", { name: "Start recall calls" }).click();
+  await expect(page.getByText("Ranked recall patients for the open slot")).toBeVisible();
+  await expect(page.getByText("Denta responded promptly.")).toBeVisible();
 
   await page.getByRole("button", { name: "Take over" }).click();
-  await expect(page.getByText("Recommended takeover accepted. Operator mic is live.")).toBeVisible();
-  await expect(page.getByText("call_takeover")).toBeVisible();
+  await expect(page.getByText("You are on the call. Denta is paused until you hand it back.")).toBeVisible();
+  await expect(page.getByText("Paused agent and handed the call to the operator")).toBeVisible();
 
-  await page.getByRole("button", { name: "Patient changes date" }).click();
-  await expect(page.getByText("Context switch persisted; no booking tool fired.")).toBeVisible();
+  await page.getByRole("button", { name: "Patient asks to move" }).click();
+  await expect(page.getByText("The patient changed dates. Denta saved the new context and did not book anything.")).toBeVisible();
   await expect(page.getByText("schedule_book")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Hand back" }).click();
   await expect(page.getByLabel("VoiceConfirm approval card")).toBeVisible();
-  await expect(page.getByText("schedule_book")).toBeVisible();
+  await expect(page.getByText("Prepared appointment booking for approval")).toBeVisible();
 
   await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("Open Dental cache booked with HITL")).toBeVisible();
+  await expect(page.getByText("Appointment booked and audit logged")).toBeVisible();
 
   const evidenceDir = resolve(process.cwd(), "../../docs/test-evidence/goal-9");
   mkdirSync(evidenceDir, { recursive: true });

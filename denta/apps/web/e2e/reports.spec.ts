@@ -7,6 +7,10 @@ test("reports page builds month close and shows QBO approval gate", async ({ pag
   await page.route("**/api/reports/summary?**", (route) =>
     route.fulfill({
       json: {
+        ar_aging: [
+          { amount_cents: 1820000, bucket: "61-90", claim_count: 12 },
+          { amount_cents: 680000, bucket: "90+", claim_count: 4 }
+        ],
         daysheet: {
           collections_cents: 741200,
           day: "2026-05-15",
@@ -24,6 +28,23 @@ test("reports page builds month close and shows QBO approval gate", async ({ pag
           source_query: "ledger_entries grouped by type, posted_at, and tenant_id",
           writeoff_cents: 369608
         },
+        pnl: {
+          collections_cents: 4283200,
+          expense_cents: 2600000,
+          net_income_cents: 1313592,
+          overhead_pct: 0.607,
+          production_cents: 4620100,
+          source_query: "ledger_entries grouped by type, posted_at, and tenant_id",
+          writeoff_cents: 369608
+        },
+        provider_compensation: [
+          {
+            compensation_cents: 620000,
+            provider: "Dr. Maya Patel",
+            production_cents: 1937500,
+            rate: 0.32
+          }
+        ],
         recent_runs: [
           {
             export: "PDF",
@@ -81,14 +102,15 @@ test("reports page builds month close and shows QBO approval gate", async ({ pag
   );
   await page.goto("/reports");
   await expect(page.locator("h2").filter({ hasText: "2026-05-15" })).toBeVisible();
-  await expect(page.getByText("QBO: credentials required")).toBeVisible();
+  await page.getByRole("button", { name: "Month-Close" }).click();
+  await expect(page.getByText("QuickBooks: credentials required")).toBeVisible();
   await page.getByRole("button", { name: "Build packet" }).click();
   const approval = page.getByLabel("Financial post approval");
   await expect(approval).toBeVisible();
   await expect(page.getByText("daysheet_generate")).toBeVisible();
   await expect(approval).toContainText("Entries");
   await expect(approval).toContainText("10");
-  await page.getByRole("button", { name: "Approve QBO post" }).click();
+  await page.getByRole("button", { name: "Approve QuickBooks post" }).click();
   await expect(page.getByText("QuickBooks posting blocked")).toBeVisible();
   await expect(page.getByText("QuickBooks sandbox credentials are required")).toBeVisible();
 

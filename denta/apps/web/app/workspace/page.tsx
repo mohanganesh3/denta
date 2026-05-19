@@ -1,9 +1,9 @@
-import WorkspaceClient from "./WorkspaceClient";
+import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Workspace | Denta"
+  title: "Dashboard | Denta"
 };
 
 export default function WorkspacePage() {
-  return <WorkspaceClient />;
+  redirect("/dashboard");
 }

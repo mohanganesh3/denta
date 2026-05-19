@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingSkeleton, ProductShell } from "@denta/ui";
-import type { ConnectionStatus, NavItem } from "@denta/ui";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -11,6 +11,7 @@ import {
   sendCopilotCommand,
   type PracticeCitation
 } from "./PracticeCopilot";
+import { productNavItems, productStatuses } from "./ProductPageShell";
 import styles from "./clinical-workbench.module.css";
 
 type Provider = {
@@ -49,6 +50,7 @@ type ScheduleGap = {
   ends_at: string;
   duration_min: number;
   kind: string;
+  estimated_production_cents: number;
   source_query: string;
 };
 
@@ -65,17 +67,35 @@ type PatientRow = {
   id: string;
   patient_name: string;
   age: number | null;
+  status: string;
   last_visit: string | null;
   next_appointment: string | null;
+  next_recall: string | null;
   provider: string | null;
   insurance: string | null;
   recall_status: string;
+  balance_cents: number;
+  completed_visit_count: number;
+  open_claim_count: number;
+  unscheduled_treatment_cents: number;
   source_query: string;
 };
 
 type PatientResponse = {
+  limit: number;
+  offset: number;
   patients: PatientRow[];
+  total: number;
   source_query: string;
+};
+
+type ClaimLineItem = {
+  billed_cents: number;
+  cdt_code: string;
+  paid_cents: number;
+  procedure_id: string;
+  surface: string | null;
+  tooth: string | null;
 };
 
 type ClaimRow = {
@@ -89,6 +109,7 @@ type ClaimRow = {
   status: string;
   age_days: number | null;
   line_count: number;
+  line_items?: ClaimLineItem[];
   source_query: string;
 };
 
@@ -100,26 +121,6 @@ type ClaimResponse = {
 type SortDirection = "asc" | "desc";
 
 const queryClient = new QueryClient();
-
-const navItems: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/schedule", label: "Schedule" },
-  { href: "/patients", label: "Patients" },
-  { href: "/claims", label: "Claims" },
-  { href: "/recall", label: "Recall" },
-  { href: "/reports", label: "Reports" },
-  { href: "/inventory", label: "Inventory" },
-  { href: "/payroll", label: "Payroll" },
-  { href: "/voice", label: "Voice" },
-  { href: "/settings", label: "Settings" }
-];
-
-const statuses: ConnectionStatus[] = [
-  { label: "Open Dental", state: "review" },
-  { label: "QuickBooks", state: "review" },
-  { label: "Sarvam", state: "review" },
-  { label: "Agent", state: "ready" }
-];
 
 export function ScheduleWorkbench() {
   return (
@@ -146,9 +147,11 @@ export function ClaimsWorkbench() {
 }
 
 function ScheduleSurface() {
+  const searchParams = useSearchParams();
   const [providerFilter, setProviderFilter] = useState("all");
   const [selected, setSelected] = useState<ScheduleAppointment | ScheduleGap | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(searchParams.get("date"));
+  const [currentTimeLabel, setCurrentTimeLabel] = useState("");
   const schedule = useQuery({
     queryKey: ["workbench-schedule", selectedDate],
     queryFn: () =>
@@ -169,9 +172,23 @@ function ScheduleSurface() {
     visibleOperatories.some((operatory) => operatory.id === gap.operatory_id)
   );
 
+  useEffect(() => {
+    function updateCurrentTime() {
+      setCurrentTimeLabel(
+        new Intl.DateTimeFormat("en-US", {
+          hour: "numeric",
+          minute: "2-digit"
+        }).format(new Date())
+      );
+    }
+    updateCurrentTime();
+    const timer = window.setInterval(updateCurrentTime, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <WorkbenchFrame
-      context="I can see schedule gaps and appointment context from source rows."
+      context="I can see today’s open chair time and who is most likely to fill it."
       currentPath="/schedule"
       selectedResourceId={selected && "patient_name" in selected ? selected.id : null}
       selectedResourceLabel={selected && "patient_name" in selected ? selected.patient_name : null}
@@ -179,7 +196,7 @@ function ScheduleSurface() {
     >
       <Header
         title="Schedule"
-        subtitle="Operatory day view sourced from appointment, patient, provider, and procedure rows."
+        subtitle="Today’s operatories, confirmed visits, and fillable chair time."
         action={<Button href="#copilot" size="sm">Ask about gaps</Button>}
       />
       {renderQueryState(schedule, "Schedule rows could not load", "Check the workbench API and retry.")}
@@ -203,8 +220,18 @@ function ScheduleSurface() {
             </Button>
             <span className={styles.meta}>View</span>
             <button className={styles.chip} aria-pressed="true" type="button">Day</button>
-            <button className={styles.chip} aria-pressed="false" type="button">Week</button>
-            <Button size="sm">New</Button>
+            <Button
+              intent="secondary"
+              onClick={() =>
+                sendCopilotCommand({
+                  message: "create a new appointment in the next available slot",
+                  mode: "scheduling"
+                })
+              }
+              size="sm"
+            >
+              New appointment
+            </Button>
           </section>
           <section className={styles.providerFilters} aria-label="Provider filters">
             <button
@@ -235,10 +262,10 @@ function ScheduleSurface() {
               ))}
             </div>
             <div className={styles.scheduleRow} aria-label="Current time marker">
-              <div className={styles.currentTimeLabel}>Current time</div>
+              <div className={styles.currentTimeLabel}>{currentTimeLabel || "Current time"}</div>
               {visibleOperatories.map((operatory) => (
                 <div className={styles.currentTimeMarker} key={operatory.id}>
-                  09:30 marker
+                  Current time
                 </div>
               ))}
             </div>
@@ -267,13 +294,19 @@ function ScheduleSurface() {
 }
 
 function PatientsSurface() {
+  const pageSize = 40;
+  const [filter, setFilter] = useState<"active" | "all" | "recall_due">("active");
+  const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<keyof PatientRow>("patient_name");
   const [direction, setDirection] = useState<SortDirection>("asc");
   const [selected, setSelected] = useState<PatientRow | null>(null);
   const patients = useQuery({
-    queryKey: ["workbench-patients", search],
-    queryFn: () => fetchJson<PatientResponse>(`/api/workbench/patients?search=${encodeURIComponent(search)}`),
+    queryKey: ["workbench-patients", search, filter, offset],
+    queryFn: () =>
+      fetchJson<PatientResponse>(
+        `/api/workbench/patients?search=${encodeURIComponent(search)}&filter=${filter}&limit=${pageSize}&offset=${offset}`
+      ),
     retry: false
   });
   const rows = useMemo(
@@ -283,24 +316,43 @@ function PatientsSurface() {
 
   return (
     <WorkbenchFrame
-      context="Patient lookup is ready. Ask for history or insurance when a row is selected."
+      context="Patient lookup is ready. Ask for history, recall status, or balances when a row is selected."
       currentPath="/patients"
       title="Patients"
     >
-      <Header title="Patients" subtitle="Fast clinical and operational lookup from tenant-scoped patient rows." />
+      <Header title="Patients" subtitle="Fast lookup for visit history, recall, insurance, balances, and treatment value." />
       <section className={styles.filters}>
         <label className={styles.searchLabel}>
           <span>Search name, phone, or email</span>
           <input
             aria-label="Search name, phone, or email"
             className={styles.search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setOffset(0);
+              setSearch(event.target.value);
+            }}
             type="search"
             value={search}
           />
         </label>
-        <button className={styles.chip} aria-pressed="true" type="button">Active</button>
-        <button className={styles.chip} aria-pressed="false" type="button">Recall due</button>
+        {[
+          ["active", "Active"],
+          ["recall_due", "Recall due"],
+          ["all", "All"]
+        ].map(([value, label]) => (
+          <button
+            className={styles.chip}
+            aria-pressed={filter === value}
+            key={value}
+            onClick={() => {
+              setFilter(value as "active" | "all" | "recall_due");
+              setOffset(0);
+            }}
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
       </section>
       {renderQueryState(patients, "Patient rows could not load", "Check the patient workbench API and retry.")}
       {patients.data ? (
@@ -315,6 +367,7 @@ function PatientsSurface() {
                   <SortableHeader label="Next appt" active={sortKey === "next_appointment"} onClick={() => toggleSort("next_appointment", sortKey, direction, setSortKey, setDirection)} />
                   <SortableHeader label="Provider" active={sortKey === "provider"} onClick={() => toggleSort("provider", sortKey, direction, setSortKey, setDirection)} />
                   <th>Insurance</th>
+                  <SortableHeader label="Balance" active={sortKey === "balance_cents"} onClick={() => toggleSort("balance_cents", sortKey, direction, setSortKey, setDirection)} />
                   <SortableHeader label="Recall" active={sortKey === "recall_status"} onClick={() => toggleSort("recall_status", sortKey, direction, setSortKey, setDirection)} />
                 </tr>
               </thead>
@@ -327,12 +380,37 @@ function PatientsSurface() {
                     <td className={styles.num}>{shortDate(patient.next_appointment)}</td>
                     <td>{patient.provider ?? "Unassigned"}</td>
                     <td>{patient.insurance ?? "Self-pay"}</td>
+                    <td className={styles.num}>{formatMoney(patient.balance_cents)}</td>
                     <td><StatusPill status={patient.recall_status} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <section className={styles.pagination} aria-label="Patient pagination">
+            <span>
+              Showing {patients.data.patients.length === 0 ? 0 : patients.data.offset + 1}-
+              {Math.min(patients.data.offset + patients.data.patients.length, patients.data.total)} of {patients.data.total}
+            </span>
+            <div className={styles.actions}>
+              <Button
+                disabled={patients.data.offset === 0}
+                intent="secondary"
+                onClick={() => setOffset(Math.max(0, offset - pageSize))}
+                size="sm"
+              >
+                Previous
+              </Button>
+              <Button
+                disabled={patients.data.offset + patients.data.limit >= patients.data.total}
+                intent="secondary"
+                onClick={() => setOffset(offset + pageSize)}
+                size="sm"
+              >
+                Next
+              </Button>
+            </div>
+          </section>
           {rows.length === 0 ? <EmptyState title="No patients match these filters" detail="Adjust the search text or clear the active filters." /> : null}
           {selected ? <PatientSheet patient={selected} /> : null}
         </>
@@ -342,22 +420,53 @@ function PatientsSurface() {
 }
 
 function ClaimsSurface() {
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(searchParams.get("status") ?? "denied");
+  const [ageFilter, setAgeFilter] = useState(searchParams.get("age") ?? "all");
   const [sortKey, setSortKey] = useState<keyof ClaimRow>("age_days");
   const [direction, setDirection] = useState<SortDirection>("desc");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [highlightedClaimId, setHighlightedClaimId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ClaimRow | null>(null);
   const claims = useQuery({
-    queryKey: ["workbench-claims", status, search],
-    queryFn: () => fetchJson<ClaimResponse>(`/api/workbench/claims?status=${status}&search=${encodeURIComponent(search)}`),
+    queryKey: ["workbench-claims", status, search, ageFilter],
+    queryFn: () =>
+      fetchJson<ClaimResponse>(
+        `/api/workbench/claims?status=${status}&search=${encodeURIComponent(search)}&age=${ageFilter}`
+      ),
+    retry: false
+  });
+  const deniedClaims = useQuery({
+    queryKey: ["workbench-denied-claims"],
+    queryFn: () => fetchJson<ClaimResponse>("/api/workbench/claims?status=denied"),
+    retry: false
+  });
+  const readyClaims = useQuery({
+    queryKey: ["workbench-ready-claims"],
+    queryFn: () => fetchJson<ClaimResponse>("/api/workbench/claims?status=ready"),
+    retry: false
+  });
+  const aging61Claims = useQuery({
+    queryKey: ["workbench-aging-61-90-claims"],
+    queryFn: () => fetchJson<ClaimResponse>("/api/workbench/claims?status=all&age=61-90"),
+    retry: false
+  });
+  const aging90Claims = useQuery({
+    queryKey: ["workbench-aging-90-claims"],
+    queryFn: () => fetchJson<ClaimResponse>("/api/workbench/claims?status=all&age=90%2B"),
     retry: false
   });
   const rows = useMemo(
     () => sortRows(claims.data?.claims ?? [], sortKey, direction),
     [claims.data?.claims, direction, sortKey]
   );
+  const deniedRows = deniedClaims.data?.claims ?? [];
+  const readyRows = readyClaims.data?.claims ?? [];
+  const agingRows = [...(aging61Claims.data?.claims ?? []), ...(aging90Claims.data?.claims ?? [])];
+  const deniedAtRisk = claimBalance(deniedRows);
+  const agingAtRisk = claimBalance(agingRows);
+  const readyToPost = claimBalance(readyRows);
   const firstSelectedClaim = rows.find((claim) => selectedIds.has(claim.id)) ?? null;
   const selectedClaimIds = Array.from(selectedIds);
 
@@ -385,16 +494,58 @@ function ClaimsSurface() {
 
   return (
     <WorkbenchFrame
-      context="I can see denied and submitted claims. Batch selection can move to HITL posting in the Copilot."
+      context="I can see denied and ready claims, aging risk, and the selected claim."
       currentPath="/claims"
       onCitationSelect={handleCitationSelect}
       selectedResourceId={firstSelectedClaim?.id ?? null}
       selectedResourceLabel={firstSelectedClaim?.claim_number ?? null}
       title="Claims"
     >
-      <Header title="Claims" subtitle="Biller-grade work queue for posting, denial review, and appeal drafting." />
+      <Header title="Claims" subtitle="Money at risk, denial follow-up, and ready-to-post claims in one queue." />
+      <section className={styles.riskPanel} aria-label="Money at risk">
+        <div className={styles.riskMetric}>
+          <span>Money at risk</span>
+          <strong className={styles.num}>{formatMoney(deniedAtRisk)}</strong>
+          <small>{deniedRows.length} denied claims</small>
+        </div>
+        <div className={styles.riskMetric}>
+          <span>Aging 60+</span>
+          <strong className={styles.num}>{formatMoney(agingAtRisk)}</strong>
+          <small>{agingRows.length} open claims</small>
+        </div>
+        <div className={styles.riskMetric}>
+          <span>Ready to post</span>
+          <strong className={styles.num}>{formatMoney(readyToPost)}</strong>
+          <small>{readyRows.length} claims</small>
+        </div>
+        <div className={styles.actions}>
+          <Button
+            onClick={() =>
+              sendCopilotCommand({
+                message: "Appeal the denied Delta Dental claims",
+                mode: "claimBatchAppeal"
+              })
+            }
+            size="sm"
+          >
+            Appeal all
+          </Button>
+          <Button
+            intent="secondary"
+            onClick={() =>
+              sendCopilotCommand({
+                message: "Post all ready claims",
+                mode: "claimBatchPost"
+              })
+            }
+            size="sm"
+          >
+            Post ready
+          </Button>
+        </div>
+      </section>
       <section className={styles.tabs} aria-label="Claim status">
-        {["all", "submitted", "paid", "denied", "appealed", "draft"].map((item) => (
+        {["denied", "ready", "submitted", "paid", "appealed", "all"].map((item) => (
           <button
             aria-pressed={status === item}
             className={styles.tab}
@@ -414,6 +565,20 @@ function ClaimsSurface() {
             type="search"
             value={search}
           />
+        </label>
+        <label className={styles.searchLabel}>
+          <span>Age</span>
+          <select
+            aria-label="Claim age"
+            className={styles.search}
+            onChange={(event) => setAgeFilter(event.currentTarget.value)}
+            value={ageFilter}
+          >
+            <option value="all">All ages</option>
+            <option value="31-60">31-60 days</option>
+            <option value="61-90">61-90 days</option>
+            <option value="90+">90+ days</option>
+          </select>
         </label>
       </section>
       {selectedIds.size > 0 ? (
@@ -467,6 +632,7 @@ function ClaimsSurface() {
                   <SortableHeader label="Amount" active={sortKey === "amount_cents"} onClick={() => toggleSort("amount_cents", sortKey, direction, setSortKey, setDirection)} />
                   <SortableHeader label="Status" active={sortKey === "status"} onClick={() => toggleSort("status", sortKey, direction, setSortKey, setDirection)} />
                   <SortableHeader label="Age" active={sortKey === "age_days"} onClick={() => toggleSort("age_days", sortKey, direction, setSortKey, setDirection)} />
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -493,6 +659,9 @@ function ClaimsSurface() {
                     <td className={styles.num}>{formatMoney(claim.amount_cents)}</td>
                     <td><StatusPill status={claim.status} /></td>
                     <td className={styles.num}>{claim.age_days ?? "—"}d</td>
+                    <td>
+                      <ClaimRowAction claim={claim} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -526,8 +695,8 @@ function WorkbenchFrame({
   return (
     <ProductShell
       currentPath={currentPath}
-      navItems={navItems}
-      statuses={statuses}
+      navItems={productNavItems}
+      statuses={productStatuses}
       copilot={
         <PracticeCopilot
           context={context}
@@ -592,6 +761,7 @@ function ScheduleCell({
       <button className={styles.gapButton} onClick={() => onSelect(gap)} type="button">
         <strong>GAP {gap.duration_min}m</strong>
         <span>{gap.kind}</span>
+        <span className={styles.num}>~{formatMoney(gap.estimated_production_cents)}</span>
       </button>
     );
   }
@@ -611,7 +781,6 @@ function ScheduleSheet({ item }: { item: ScheduleAppointment | ScheduleGap }) {
             <Detail label="Operatory" value={item.operatory} />
             <Detail label="Codes" value={item.cdt_codes.join(", ") || "No procedures attached"} />
             <Detail label="Production" value={formatMoney(item.production_cents)} />
-            <Detail label="Source" value={item.source_query} />
           </>
         ) : (
           <>
@@ -619,7 +788,7 @@ function ScheduleSheet({ item }: { item: ScheduleAppointment | ScheduleGap }) {
             <Detail label="Start" value={formatTime(item.starts_at)} />
             <Detail label="Duration" value={`${item.duration_min} minutes`} />
             <Detail label="Type" value={item.kind} />
-            <Detail label="Source" value={item.source_query} />
+            <Detail label="Expected value" value={formatMoney(item.estimated_production_cents)} />
           </>
         )}
       </div>
@@ -634,12 +803,17 @@ function PatientSheet({ patient }: { patient: PatientRow }) {
       <div className={styles.sheetGrid}>
         <Detail label="Patient" value={patient.patient_name} />
         <Detail label="Age" value={patient.age?.toString() ?? "Not recorded"} />
+        <Detail label="Status" value={titleCase(patient.status)} />
         <Detail label="Last visit" value={shortDate(patient.last_visit)} />
         <Detail label="Next appointment" value={shortDate(patient.next_appointment)} />
+        <Detail label="Next recall" value={shortDate(patient.next_recall)} />
         <Detail label="Provider" value={patient.provider ?? "Unassigned"} />
         <Detail label="Insurance" value={patient.insurance ?? "Self-pay"} />
         <Detail label="Recall" value={patient.recall_status} />
-        <Detail label="Source" value={patient.source_query} />
+        <Detail label="Outstanding balance" value={formatMoney(patient.balance_cents)} />
+        <Detail label="Unscheduled treatment" value={formatMoney(patient.unscheduled_treatment_cents)} />
+        <Detail label="Completed visits" value={patient.completed_visit_count.toString()} />
+        <Detail label="Open claims" value={patient.open_claim_count.toString()} />
       </div>
     </section>
   );
@@ -657,8 +831,29 @@ function ClaimSheet({ claim }: { claim: ClaimRow }) {
         <Detail label="Amount" value={formatMoney(claim.amount_cents)} />
         <Detail label="Paid" value={formatMoney(claim.paid_cents)} />
         <Detail label="Lines" value={claim.line_count.toString()} />
-        <Detail label="Source" value={claim.source_query} />
       </div>
+      {(claim.line_items ?? []).length > 0 ? (
+        <table className={styles.detailTable}>
+          <thead>
+            <tr>
+              <th>CDT</th>
+              <th>Tooth</th>
+              <th>Billed</th>
+              <th>Paid</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(claim.line_items ?? []).map((line) => (
+              <tr key={line.procedure_id}>
+                <td>{line.cdt_code}</td>
+                <td>{[line.tooth, line.surface].filter(Boolean).join(" ") || "none"}</td>
+                <td className={styles.num}>{formatMoney(line.billed_cents)}</td>
+                <td className={styles.num}>{formatMoney(line.paid_cents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
     </section>
   );
 }
@@ -679,6 +874,44 @@ function StatusPill({ status }: { status: string }) {
       {titleCase(status)}
     </span>
   );
+}
+
+function ClaimRowAction({ claim }: { claim: ClaimRow }) {
+  if (claim.status === "denied") {
+    return (
+      <button
+        className={styles.inlineAction}
+        onClick={() =>
+          sendCopilotCommand({
+            claimIds: [claim.id],
+            message: `draft an appeal for claim ${claim.claim_number}`,
+            mode: "claimBatchAppeal"
+          })
+        }
+        type="button"
+      >
+        Appeal
+      </button>
+    );
+  }
+  if (["draft", "ready"].includes(claim.status)) {
+    return (
+      <button
+        className={styles.inlineAction}
+        onClick={() =>
+          sendCopilotCommand({
+            claimIds: [claim.id],
+            message: `post claim ${claim.claim_number}`,
+            mode: "claimBatchPost"
+          })
+        }
+        type="button"
+      >
+        Post
+      </button>
+    );
+  }
+  return <span className={styles.meta}>Reviewed</span>;
 }
 
 function SortableHeader({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
@@ -820,6 +1053,10 @@ function formatMoney(value: number) {
   }).format(value / 100);
 }
 
+function claimBalance(claims: ClaimRow[]) {
+  return claims.reduce((total, claim) => total + Math.max(claim.amount_cents - claim.paid_cents, 0), 0);
+}
+
 function statusTone(status: string) {
   if (["paid", "scheduled", "completed"].includes(status)) {
     return "positive";
@@ -827,7 +1064,7 @@ function statusTone(status: string) {
   if (["denied", "no_show", "same_day_cancel"].includes(status)) {
     return "danger";
   }
-  if (["appealed", "submitted", "due"].includes(status)) {
+  if (["appealed", "ready", "submitted", "due"].includes(status)) {
     return "warning";
   }
   return "neutral";

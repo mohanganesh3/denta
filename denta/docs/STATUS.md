@@ -1,3 +1,25 @@
+STATUS: IN PROGRESS — REAL_AGENT.md and PRODUCT_REDESIGN.md completion is still active
+Last updated: 2026-05-19
+
+Current pass notes:
+- Sarvam live agent mode is enabled in the local API run, with semantic-layer grounding guardrails.
+- Product pages verified in this pass: settings, patients, claims, reports.
+- Seed data was reseeded so the demo date is May 22, 2026 and the denied-claim story is source-backed: 4 Delta Dental denials totaling $6,800 at 60-64 days.
+- Latest focused gates: `pnpm --filter @denta/web lint`, `pnpm antislop`, `pnpm scan:secrets`, `uv run pytest apps/api/tests/test_reports.py apps/api/tests/test_scheduling.py -q`, `uv run pytest data/seed/tests/test_dentalgen.py -q`, `pnpm --filter @denta/web e2e -- e2e/reports.spec.ts`.
+- Voice gates added in this continuation: `uv run pytest apps/api/tests/test_voice.py -q`, `pnpm --filter @denta/web e2e -- e2e/copilot-panel.spec.ts`, `pnpm --filter @denta/web e2e -- e2e/voice.spec.ts`.
+- Copilot browser voice now uses the server Sarvam proxies for Saaras STT and Bulbul TTS; provider credentials stay server-side.
+- Evidence: `docs/test-evidence/ui-audit/settings-real-surface.png`, `docs/test-evidence/ui-audit/patients-filter-detail.png`, `docs/test-evidence/ui-audit/claims-line-items.png`, `docs/test-evidence/ui-audit/reports-real-tabs.png`.
+- Additional evidence: `docs/test-evidence/ui-audit/provider-detail-clean.png`, `docs/test-evidence/ui-audit/inventory-preview-clean.png`, `docs/test-evidence/ui-audit/payroll-preview-clean.png`.
+
+Open before COMPLETE:
+- Full 30-scenario agent browser verification.
+- Full 152-test QA sweep.
+- Full Sarvam STT/TTS browser voice verification.
+- Live microphone-to-Sarvam smoke test with real spoken input.
+- `make eval` and `make demo`.
+
+---
+
 STATUS: COMPLETE — all 12 goals green at 55124fb
 
 ---

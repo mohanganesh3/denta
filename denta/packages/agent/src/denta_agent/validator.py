@@ -15,6 +15,12 @@ ALLOWED_TABLES = {
     "claims",
     "claim_procedures",
     "documents",
+    "insurance_carriers",
+    "insurance_plans",
+    "operatories",
+    "recall_targets",
+    "treatment_plan_procedures",
+    "treatment_plans",
 }
 MAX_JOINS = 5
 

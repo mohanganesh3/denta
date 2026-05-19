@@ -35,7 +35,7 @@ def test_seed_counts_invariants_and_byte_identical_dump(tmp_path: Path) -> None:
     assert summary.tenants == 2
     assert summary.providers == 14
     assert summary.patients == 3500
-    assert summary.appointments == 16000
+    assert summary.appointments == 41475
     assert summary.claims == 1000
     assert summary.notes == 12000
     assert dump_one.read_bytes() == dump_two.read_bytes()
@@ -56,9 +56,9 @@ def test_seed_counts_invariants_and_byte_identical_dump(tmp_path: Path) -> None:
         assert injected_note is not None
 
     assert 0.95 <= invariants.collection_rate <= 1.05
-    assert round(invariants.ar_aging["0-30"], 2) == 0.55
-    assert round(invariants.ar_aging["31-60"], 2) == 0.22
-    assert round(invariants.ar_aging["61-90"], 2) == 0.12
+    assert round(invariants.ar_aging["0-30"], 2) == 0.50
+    assert round(invariants.ar_aging["31-60"], 2) == 0.24
+    assert round(invariants.ar_aging["61-90"], 2) == 0.15
     assert round(invariants.ar_aging["90+"], 2) == 0.11
-    assert round(invariants.denial_rate, 2) == 0.04
+    assert round(invariants.denial_rate, 2) == 0.01
     assert 0.84 <= invariants.hygiene_reappointment_rate <= 0.86

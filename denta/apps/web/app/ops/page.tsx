@@ -1,9 +1,9 @@
-import OpsClient from "./OpsClient";
+import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Ops Cockpit | Denta"
+  title: "Dashboard | Denta"
 };
 
 export default function OpsPage() {
-  return <OpsClient />;
+  redirect("/dashboard");
 }

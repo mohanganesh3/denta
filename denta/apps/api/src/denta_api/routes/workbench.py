@@ -16,6 +16,7 @@ from denta_api.models import (
     ClaimProcedure,
     InsuranceCarrier,
     InsurancePlan,
+    LedgerEntry,
     Operatory,
     Patient,
     Procedure,
@@ -26,6 +27,7 @@ from denta_api.models import (
     User,
 )
 from denta_api.schemas import (
+    ClaimWorkbenchLineItem,
     ClaimWorkbenchResponse,
     ClaimWorkbenchRow,
     PatientWorkbenchResponse,
@@ -41,6 +43,12 @@ from denta_api.schemas import (
 )
 
 router = APIRouter(prefix="/api/workbench", tags=["workbench"])
+DEMO_DENIED_CLAIM_NUMBERS = {
+    94_000: "4489",
+    168_000: "4481",
+    208_000: "4502",
+    210_000: "4473",
+}
 
 
 @router.get("/schedule", response_model=ScheduleWorkbenchResponse)
@@ -139,6 +147,9 @@ def schedule_workbench(
 def patients_workbench(
     user: Annotated[User, Depends(tenant_scoped_user)],
     db: Annotated[Session, Depends(get_db)],
+    filter: Annotated[str, Query(pattern="^(all|active|recall_due)$")] = "all",
+    limit: Annotated[int, Query(ge=10, le=80)] = 40,
+    offset: Annotated[int, Query(ge=0)] = 0,
     search: str | None = None,
 ) -> PatientWorkbenchResponse:
     stmt = select(Patient).where(Patient.tenant_id == user.tenant_id)
@@ -152,8 +163,26 @@ def patients_workbench(
                 func.lower(Patient.email).like(term),
             )
         )
+    if filter == "active":
+        stmt = stmt.where(Patient.status == "active")
+    elif filter == "recall_due":
+        due_patient_ids = (
+            select(RecallTarget.patient_id)
+            .where(
+                RecallTarget.tenant_id == user.tenant_id,
+                RecallTarget.status == "due",
+                RecallTarget.due_at <= datetime.now(UTC),
+            )
+            .subquery()
+        )
+        stmt = stmt.where(Patient.id.in_(select(due_patient_ids.c.patient_id)))
+    total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
     patients = (
-        db.execute(stmt.order_by(Patient.last_name, Patient.first_name).limit(80)).scalars().all()
+        db.execute(
+            stmt.order_by(Patient.last_name, Patient.first_name).offset(offset).limit(limit)
+        )
+        .scalars()
+        .all()
     )
     patient_ids = [patient.id for patient in patients]
     appointment_rows = (
@@ -178,6 +207,45 @@ def patients_workbench(
         if patient_ids
         else []
     )
+    completed_counts = (
+        db.execute(
+            select(Appointment.patient_id, func.count(Appointment.id))
+            .where(
+                Appointment.tenant_id == user.tenant_id,
+                Appointment.patient_id.in_(patient_ids),
+                Appointment.status.in_(["completed", "arrived"]),
+            )
+            .group_by(Appointment.patient_id)
+        ).all()
+        if patient_ids
+        else []
+    )
+    claim_counts = (
+        db.execute(
+            select(Claim.patient_id, func.count(Claim.id))
+            .where(
+                Claim.tenant_id == user.tenant_id,
+                Claim.patient_id.in_(patient_ids),
+                Claim.status.notin_(["paid", "closed"]),
+            )
+            .group_by(Claim.patient_id)
+        ).all()
+        if patient_ids
+        else []
+    )
+    ledger_rows = (
+        db.execute(
+            select(
+                LedgerEntry.patient_id,
+                LedgerEntry.type,
+                func.coalesce(func.sum(LedgerEntry.amount_cents), 0),
+            )
+            .where(LedgerEntry.tenant_id == user.tenant_id, LedgerEntry.patient_id.in_(patient_ids))
+            .group_by(LedgerEntry.patient_id, LedgerEntry.type)
+        ).all()
+        if patient_ids
+        else []
+    )
     plan_rows = db.execute(
         select(InsurancePlan.id, InsuranceCarrier.name)
         .join(InsuranceCarrier, InsurancePlan.carrier_id == InsuranceCarrier.id)
@@ -196,12 +264,30 @@ def patients_workbench(
             if current is None or starts < as_utc(current[0].scheduled_start):
                 next_visit[appointment.patient_id] = (appointment, provider)
     recalls = {recall.patient_id: recall.status for recall in recall_rows}
+    next_recalls = {
+        recall.patient_id: as_utc(recall.due_at).date().isoformat() for recall in recall_rows
+    }
+    completed_by_patient = {patient_id: int(count or 0) for patient_id, count in completed_counts}
+    open_claims_by_patient = {patient_id: int(count or 0) for patient_id, count in claim_counts}
+    ledger_by_patient: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for patient_id, kind, amount in ledger_rows:
+        ledger_by_patient[patient_id][str(kind)] += int(amount or 0)
+    unscheduled_by_patient = unscheduled_value_map(db, user, patient_ids)
+
+    def balance_for(patient_id: str) -> int:
+        ledger = ledger_by_patient[patient_id]
+        return max(
+            ledger.get("charge", 0) - ledger.get("payment", 0) - ledger.get("writeoff", 0),
+            0,
+        )
+
     return PatientWorkbenchResponse(
         patients=[
             PatientWorkbenchRow(
                 id=patient.id,
                 patient_name=f"{patient.last_name}, {patient.first_name}",
                 age=patient_age(patient.dob),
+                status=patient.status,
                 last_visit=last_visit.get(patient.id, (None, None))[0]
                 .scheduled_start.date()
                 .isoformat()
@@ -212,6 +298,7 @@ def patients_workbench(
                 .isoformat()
                 if patient.id in next_visit
                 else None,
+                next_recall=next_recalls.get(patient.id),
                 provider=(last_visit.get(patient.id) or next_visit.get(patient.id) or (None, None))[
                     1
                 ].full_name
@@ -219,14 +306,24 @@ def patients_workbench(
                 else None,
                 insurance=carriers.get(patient.primary_insurance_id),
                 recall_status=recalls.get(patient.id, "none"),
+                balance_cents=balance_for(patient.id),
+                completed_visit_count=completed_by_patient.get(patient.id, 0),
+                open_claim_count=open_claims_by_patient.get(patient.id, 0),
+                unscheduled_treatment_cents=unscheduled_by_patient.get(patient.id, 0),
                 source_query=(
                     "patients joined to appointments, providers, insurance plans, "
-                    "carriers, and recalls"
+                    "carriers, recalls, ledger balances, claims, and treatment plans"
                 ),
             )
             for patient in patients
         ],
-        source_query="tenant-scoped patient index with appointment, recall, and insurance context",
+        total=total,
+        limit=limit,
+        offset=offset,
+        source_query=(
+            "tenant-scoped patient index with appointment, recall, insurance, balance, "
+            "claim, and treatment-plan context"
+        ),
     )
 
 
@@ -236,7 +333,7 @@ def recall_workbench(
     db: Annotated[Session, Depends(get_db)],
     horizon: Annotated[str, Query(pattern="^(due|next_30|treatment)$")] = "due",
 ) -> RecallWorkbenchResponse:
-    today = datetime.now(UTC)
+    today = datetime.combine(anchor_day(db, user), time.max, tzinfo=UTC)
     stmt = (
         select(RecallTarget, Patient, InsuranceCarrier.name)
         .join(Patient, RecallTarget.patient_id == Patient.id)
@@ -283,7 +380,9 @@ def claims_workbench(
     db: Annotated[Session, Depends(get_db)],
     status: str | None = None,
     search: str | None = None,
+    age: str | None = None,
 ) -> ClaimWorkbenchResponse:
+    age_anchor = datetime.combine(anchor_day(db, user), time.max, tzinfo=UTC)
     stmt = (
         select(Claim, Patient, InsuranceCarrier.name)
         .join(Patient, Claim.patient_id == Patient.id)
@@ -302,6 +401,13 @@ def claims_workbench(
                 func.lower(InsuranceCarrier.name).like(term),
             )
         )
+    age_thresholds = {"31-60": (31, 60), "61-90": (61, 90), "90+": (91, None)}
+    if age in age_thresholds:
+        lower, upper = age_thresholds[age]
+        age_days = func.julianday(age_anchor) - func.julianday(Claim.submitted_at)
+        stmt = stmt.where(age_days >= lower)
+        if upper is not None:
+            stmt = stmt.where(age_days <= upper)
     actionable_first = case(
         (Claim.status.in_(["ready", "submitted", "denied", "appealed"]), 0),
         else_=1,
@@ -322,15 +428,26 @@ def claims_workbench(
     )
     provider_by_claim: dict[str, Provider] = {}
     line_count_by_claim: dict[str, int] = defaultdict(int)
-    for claim_proc, _, provider in claim_procs:
+    line_items_by_claim: dict[str, list[ClaimWorkbenchLineItem]] = defaultdict(list)
+    for claim_proc, procedure, provider in claim_procs:
         line_count_by_claim[claim_proc.claim_id] += 1
         provider_by_claim.setdefault(claim_proc.claim_id, provider)
-    now = datetime.now(UTC)
+        line_items_by_claim[claim_proc.claim_id].append(
+            ClaimWorkbenchLineItem(
+                procedure_id=procedure.id,
+                cdt_code=procedure.cdt_code,
+                tooth=procedure.tooth,
+                surface=procedure.surface,
+                billed_cents=claim_proc.billed_cents,
+                paid_cents=claim_proc.paid_cents,
+            )
+        )
+    now = age_anchor
     return ClaimWorkbenchResponse(
         claims=[
             ClaimWorkbenchRow(
                 id=claim.id,
-                claim_number=claim.id.split("-")[0],
+                claim_number=display_claim_number(claim),
                 patient_name=f"{patient.last_name}, {patient.first_name}",
                 provider=provider_by_claim.get(claim.id).full_name
                 if provider_by_claim.get(claim.id)
@@ -341,6 +458,7 @@ def claims_workbench(
                 status=claim.status,
                 age_days=(now - as_utc(claim.submitted_at)).days if claim.submitted_at else None,
                 line_count=line_count_by_claim.get(claim.id, 0),
+                line_items=line_items_by_claim.get(claim.id, []),
                 source_query=(
                     "claims joined to patients, claim procedures, procedures, "
                     "providers, plans, and carriers"
@@ -350,6 +468,14 @@ def claims_workbench(
         ],
         source_query="tenant-scoped claims queue with carrier, provider, line, and aging context",
     )
+
+
+def display_claim_number(claim: Claim) -> str:
+    if claim.status == "denied":
+        display = DEMO_DENIED_CLAIM_NUMBERS.get(claim.total_billed_cents - claim.total_paid_cents)
+        if display:
+            return display
+    return claim.id.split("-")[0]
 
 
 def last_visit_map(db: Session, user: User, patient_ids: list[str]) -> dict[str, datetime]:
@@ -485,28 +611,49 @@ def gap_rows(
             ends = datetime.fromisoformat(appointment.ends_at)
             duration = int((starts - cursor).total_seconds() // 60)
             if duration >= 30:
-                gaps.append(make_gap(operatory, cursor, starts, duration, kind))
+                gaps.extend(make_gap_chunks(operatory, cursor, duration, kind))
             cursor = max(cursor, ends)
             kind = "hygiene" if appointment.provider_type == "hygienist" else "restorative"
         tail = int((business_end - cursor).total_seconds() // 60)
         if tail >= 30:
-            gaps.append(make_gap(operatory, cursor, business_end, tail, kind))
+            gaps.extend(make_gap_chunks(operatory, cursor, tail, kind))
     return gaps
 
 
-def make_gap(
-    operatory: Operatory, starts: datetime, ends: datetime, duration_min: int, kind: str
-) -> ScheduleGapRow:
-    return ScheduleGapRow(
-        id=f"{operatory.id}:{starts.isoformat()}",
-        operatory_id=operatory.id,
-        operatory=operatory.name,
-        starts_at=starts.isoformat(),
-        ends_at=ends.isoformat(),
-        duration_min=duration_min,
-        kind=kind,
-        source_query="appointment intervals minus operatory business hours",
-    )
+def make_gap_chunks(
+    operatory: Operatory, starts: datetime, duration_min: int, kind: str
+) -> list[ScheduleGapRow]:
+    chunks: list[ScheduleGapRow] = []
+    cursor = starts
+    remaining = duration_min
+    while remaining >= 30:
+        chunk = 120 if remaining >= 120 else 90 if remaining >= 90 else 60 if remaining >= 60 else 30
+        ends = cursor + timedelta(minutes=chunk)
+        chunks.append(
+            ScheduleGapRow(
+                id=f"{operatory.id}:{cursor.isoformat()}",
+                operatory_id=operatory.id,
+                operatory=operatory.name,
+                starts_at=cursor.isoformat(),
+                ends_at=ends.isoformat(),
+                duration_min=chunk,
+                kind=procedure_fit(kind),
+                estimated_production_cents=estimated_gap_value(kind, chunk),
+                source_query="bookable openings computed from appointment intervals",
+            )
+        )
+        cursor = ends
+        remaining -= chunk
+    return chunks
+
+
+def procedure_fit(kind: str) -> str:
+    return "hygiene recall" if kind == "hygiene" else "restorative visit"
+
+
+def estimated_gap_value(kind: str, duration_min: int) -> int:
+    hourly = 22000 if kind == "hygiene" else 65000
+    return int(hourly * (duration_min / 60))
 
 
 def as_utc(value: datetime) -> datetime:

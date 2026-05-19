@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   }
   if (isFormPost(request)) {
     const response = new NextResponse(null, {
-      headers: { Location: "/workspace" },
+      headers: { Location: "/dashboard" },
       status: 303
     });
     response.cookies.set("access_token", body.access_token, {

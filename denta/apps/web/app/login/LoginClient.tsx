@@ -24,7 +24,7 @@ export function LoginClient() {
     });
     setPending(false);
     if (response.ok) {
-      router.replace("/workspace");
+      router.replace("/dashboard");
       router.refresh();
       return;
     }

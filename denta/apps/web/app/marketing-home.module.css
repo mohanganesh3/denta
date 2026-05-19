@@ -3,19 +3,23 @@
   gap: 92px;
   margin: 0 auto;
   max-width: 1240px;
-  padding: 88px clamp(20px, 4vw, 72px);
+  padding: 56px clamp(20px, 4vw, 72px);
 }
 
 .hero {
-  align-items: end;
+  align-items: center;
   display: grid;
-  gap: 44px;
-  grid-template-columns: minmax(420px, 0.92fr) minmax(0, 1.08fr);
+  min-height: 610px;
+  overflow: hidden;
+  position: relative;
 }
 
 .heroCopy {
   display: grid;
   gap: 24px;
+  max-width: 470px;
+  position: relative;
+  z-index: 1;
 }
 
 .heroCopy h1,
@@ -28,9 +32,9 @@
 }
 
 .heroCopy h1 {
-  font-size: clamp(3.4rem, 6.4vw, 5.8rem);
-  line-height: 0.92;
-  max-width: 560px;
+  font-size: clamp(3rem, 4.6vw, 4.35rem);
+  line-height: 0.95;
+  max-width: 470px;
 }
 
 .heroCopy p,
@@ -49,11 +53,15 @@
 }
 
 .screenshot {
-  background: #ffffff;
+  background: #fff;
   border: 1px solid var(--color-border);
   border-radius: 8px;
+  bottom: 20px;
   margin: 0;
   overflow: hidden;
+  position: absolute;
+  right: -40px;
+  width: min(620px, 48vw);
 }
 
 .screenshot img {
@@ -129,9 +137,7 @@
   padding: 14px;
 }
 
-.eventList span,
-.cardGrid span,
-.cardGrid strong {
+.eventList span {
   font-family: var(--denta-font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -147,7 +153,7 @@
   line-height: 1.35;
 }
 
-.automations {
+.leaks {
   display: grid;
   gap: 28px;
 }
@@ -163,45 +169,59 @@
   line-height: 0.94;
 }
 
-.cardGrid {
+.leakGrid {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.cardGrid a {
+.leakGrid a {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   display: grid;
-  gap: 18px;
-  min-height: 184px;
+  gap: 14px;
+  min-height: 206px;
   padding: 22px;
   transition:
     background-color var(--duration-standard) var(--ease-standard),
     border-color var(--duration-standard) var(--ease-standard);
 }
 
-.cardGrid a:hover,
-.cardGrid a:focus-visible {
+.leakGrid a:hover,
+.leakGrid a:focus-visible {
   background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   border-color: color-mix(in srgb, var(--color-accent) 36%, var(--color-border));
   outline: 2px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
   outline-offset: 2px;
 }
 
-.cardGrid span {
-  color: var(--color-muted);
-  text-transform: uppercase;
+.leakGrid span,
+.leakGrid em,
+.pricingBand span {
+  font-family: var(--denta-font-mono), "Geist Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
-.cardGrid p {
+.leakGrid span {
+  color: var(--color-danger);
+}
+
+.leakGrid strong {
+  color: var(--color-fg);
+  font-size: 1.35rem;
+}
+
+.leakGrid p {
   color: var(--color-subtle);
   font-size: 1.05rem;
   line-height: 1.55;
   margin: 0;
 }
 
-.cardGrid strong {
+.leakGrid em {
   align-self: end;
   color: var(--color-accent);
 }
@@ -217,9 +237,19 @@
 
 .pricingBand a {
   border-radius: 6px;
-  color: var(--color-subtle);
-  font-weight: 720;
+  display: grid;
+  gap: 6px;
   padding: 10px 0;
+}
+
+.pricingBand span {
+  color: var(--color-muted);
+  text-transform: uppercase;
+}
+
+.pricingBand strong {
+  color: var(--color-fg);
+  font-size: 1.15rem;
 }
 
 .pricingBand a:focus-visible {
@@ -235,12 +265,26 @@
 
   .hero,
   .demoStrip,
-  .cardGrid,
+  .leakGrid,
   .pricingBand {
     grid-template-columns: 1fr;
   }
 
+  .hero {
+    gap: 24px;
+    min-height: auto;
+    overflow: visible;
+  }
+
   .heroCopy h1 {
-    font-size: clamp(3.2rem, 16vw, 4.8rem);
+    font-size: clamp(2.7rem, 13vw, 3.6rem);
+    line-height: 0.98;
+  }
+
+  .screenshot {
+    bottom: auto;
+    position: relative;
+    right: auto;
+    width: 100%;
   }
 }

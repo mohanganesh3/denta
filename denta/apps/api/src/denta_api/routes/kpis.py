@@ -385,31 +385,47 @@ def schedule_gaps(
                 appt_end = appt_end.replace(tzinfo=UTC)
             gap_min = int((appt_start - cursor).total_seconds() // 60)
             if gap_min >= 30:
-                results.append(
-                    DashboardScheduleGap(
-                        starts_at=cursor.isoformat(),
-                        operatory=op_name,
-                        duration_min=gap_min,
-                        kind=provider_kind,
-                        source_query="appointment intervals minus operatory business hours",
-                    )
-                )
+                results.extend(dashboard_gap_chunks(cursor, gap_min, op_name, provider_kind))
             cursor = max(cursor, appt_end)
             provider_kind = "hygiene" if provider_type == "hygienist" else "restorative"
         tail_gap = int((business_end - cursor).total_seconds() // 60)
         if tail_gap >= 30:
-            results.append(
-                DashboardScheduleGap(
-                    starts_at=cursor.isoformat(),
-                    operatory=op_name,
-                    duration_min=tail_gap,
-                    kind=provider_kind,
-                    source_query="appointment intervals minus operatory business hours",
-                )
-            )
+            results.extend(dashboard_gap_chunks(cursor, tail_gap, op_name, provider_kind))
         if len(results) >= 6:
             break
     return results[:6]
+
+
+def dashboard_gap_chunks(
+    starts: datetime, duration_min: int, operatory: str, kind: str
+) -> list[DashboardScheduleGap]:
+    chunks: list[DashboardScheduleGap] = []
+    cursor = starts
+    remaining = duration_min
+    while remaining >= 30:
+        chunk = 120 if remaining >= 120 else 90 if remaining >= 90 else 60 if remaining >= 60 else 30
+        chunks.append(
+            DashboardScheduleGap(
+                starts_at=cursor.isoformat(),
+                operatory=operatory,
+                duration_min=chunk,
+                kind=procedure_fit(kind),
+                estimated_production_cents=estimated_gap_value(kind, chunk),
+                source_query="bookable openings computed from appointment intervals",
+            )
+        )
+        cursor += timedelta(minutes=chunk)
+        remaining -= chunk
+    return chunks
+
+
+def procedure_fit(kind: str) -> str:
+    return "hygiene recall" if kind == "hygiene" else "restorative visit"
+
+
+def estimated_gap_value(kind: str, duration_min: int) -> int:
+    hourly = 22000 if kind == "hygiene" else 65000
+    return int(hourly * (duration_min / 60))
 
 
 def period_bounds(

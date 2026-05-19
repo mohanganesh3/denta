@@ -39,6 +39,48 @@ type VoiceResponse = {
   transcript: VoiceTurn[];
 };
 
+const TOOL_LABELS: Record<string, string> = {
+  call_start: "Started supervised recall call",
+  call_takeover: "Paused agent and handed the call to the operator",
+  call_transcript_get: "Saved transcript context",
+  appointment_book: "Book appointment after approval",
+  recall_score_batch: "Ranked recall patients for the open slot",
+  schedule_book: "Prepared appointment booking for approval"
+};
+
+function toolLabel(tool: string) {
+  return TOOL_LABELS[tool] ?? tool.replaceAll("_", " ");
+}
+
+function formatSpeaker(speaker: VoiceTurn["speaker"]) {
+  if (speaker === "agent") {
+    return "Denta";
+  }
+  if (speaker === "operator") {
+    return "Priya";
+  }
+  return "Patient";
+}
+
+function textValue(value: unknown, fallback = "Not available") {
+  return typeof value === "string" && value.trim().length > 0 ? value : fallback;
+}
+
+function formatAppointmentTime(value: unknown) {
+  if (typeof value !== "string") {
+    return "Not scheduled";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC"
+  }).format(date);
+}
+
 declare global {
   interface Window {
     __DENTA_VOICE_TEST__?: boolean;
@@ -74,14 +116,14 @@ export default function VoiceClient() {
     };
     source.connect(worklet);
     worklet.connect(context.destination);
-    setBanner("Mic connected through the browser PCM worklet.");
+    setBanner("Mic is live. Denta will listen for a patient question before speaking again.");
   }
 
   async function runOutboundBlock() {
     resetCall();
     startedAt.current = performance.now();
     setState("listening");
-    setBanner("Outbound block started from RecallWorkbench.");
+    setBanner("Calling the top recall patient. Denta will ask for approval before booking.");
     const response = await postVoice("/api/voice/outbound/start", {});
     applyVoiceResponse(response);
     setVadLevel(0.64);
@@ -96,7 +138,7 @@ export default function VoiceClient() {
     stopForBargeIn();
     const response = await postVoice(`/api/voice/outbound/${call.call_id}/takeover`, {});
     applyVoiceResponse(response);
-    setBanner("Recommended takeover accepted. Operator mic is live.");
+    setBanner("You are on the call. Denta is paused until you hand it back.");
   }
 
   async function patientChangesDate() {
@@ -108,8 +150,8 @@ export default function VoiceClient() {
     const hasBookingTool = response.tool_trace.includes("schedule_book");
     setBanner(
       hasBookingTool
-        ? "Context switch incorrectly reached booking."
-        : "Context switch persisted; no booking tool fired."
+        ? "The patient changed dates, but a booking was prepared too early. Review before approving."
+        : "The patient changed dates. Denta saved the new context and did not book anything."
     );
   }
 
@@ -122,7 +164,7 @@ export default function VoiceClient() {
     applyVoiceResponse(response);
     setApproval(response.approval);
     setInterruptId(response.interrupt_id);
-    setApprovalStatus("VoiceConfirm approval required");
+    setApprovalStatus("Booking needs your approval");
   }
 
   async function approveBooking(decision: "approved" | "rejected") {
@@ -140,7 +182,9 @@ export default function VoiceClient() {
     }
     const body = (await response.json()) as { after?: Record<string, unknown>; status: string };
     setApprovalStatus(
-      body.status === "approved" ? "Open Dental cache booked with HITL" : "Booking rejected"
+      body.status === "approved"
+        ? "Appointment booked and audit logged"
+        : "Booking denied; no appointment was changed"
     );
     setApproval(null);
     setInterruptId(null);
@@ -159,15 +203,15 @@ export default function VoiceClient() {
     setState("listening");
     setBanner(
       bargeInWithinBudget(speechAt, cancelledAt)
-        ? "Playback cancelled inside the barge-in budget."
-        : "Playback cancellation exceeded the barge-in budget."
+        ? "Denta stopped speaking as soon as you took over."
+        : "Denta took longer than expected to stop speaking."
     );
   }
 
   function simulateNetworkFlap() {
     ttsSocket.current?.close();
     setState("reconnecting");
-    setBanner("Voice socket reconnected after a short network interruption.");
+    setBanner("Audio reconnected. The transcript and call state are still preserved.");
     window.setTimeout(() => setState("listening"), 180);
   }
 
@@ -197,8 +241,8 @@ export default function VoiceClient() {
     setFirstAudioMs(elapsed);
     setBanner(
       firstAudioWithinBudget(startedAt.current, performance.now())
-        ? "First audio arrived inside the two-second budget."
-        : "First audio exceeded the two-second budget."
+        ? "Denta responded promptly."
+        : "Denta response is slower than expected."
     );
   }
 
@@ -226,21 +270,21 @@ export default function VoiceClient() {
     <main className="voice-shell" data-screen="RecallWorkbench">
       <section className="voice-workspace voice-workbench">
         <div className="voice-header">
-          <p className="product-eyebrow">Recall Workbench</p>
+          <p className="product-eyebrow">Voice agent</p>
           <h1 className="voice-title">Wednesday 2:00 PM recall block</h1>
-          <span className="voice-status">{state} · Sarvam voice aditya</span>
+          <span className="voice-status">{state} · Sarvam voice enabled</span>
         </div>
 
         <section className="voice-grid">
           <section className="recall-workbench-panel" data-screen="ScoreInspector">
-            <p className="product-eyebrow">Top recall case</p>
+            <p className="product-eyebrow">Next best call</p>
             <strong className="tabular-nums">{call?.patient_name ?? "Select outbound block"}</strong>
             <p>
-              $3,400 unscheduled crown context · active carrier · no prior no-shows · call
-              confidence <span className="tabular-nums">0.81</span>
+              $3,400 crown opportunity, active coverage, no prior no-shows, and a
+              <span className="tabular-nums"> 81%</span> booking likelihood.
             </p>
             <button onClick={runOutboundBlock} type="button">
-              Run Outbound Block
+              Start recall calls
             </button>
           </section>
 
@@ -250,15 +294,15 @@ export default function VoiceClient() {
             </div>
             <dl className="voice-metrics">
               <div>
-                <dt>Sample rate</dt>
-                <dd>{VOICE_SAMPLE_RATE} Hz PCM</dd>
+                <dt>Audio channel</dt>
+                <dd>Browser mic</dd>
               </div>
               <div>
-                <dt>First audio</dt>
+                <dt>First response</dt>
                 <dd>{firstAudioMs === null ? "pending" : `${firstAudioMs} ms`}</dd>
               </div>
               <div>
-                <dt>Barge-in</dt>
+                <dt>Takeover stop</dt>
                 <dd>{bargeInMs === null ? "pending" : `${bargeInMs} ms`}</dd>
               </div>
             </dl>
@@ -268,29 +312,29 @@ export default function VoiceClient() {
 
         <section className="voice-transcript" aria-label="Live transcript" data-screen="LiveTranscript">
           <div>
-            <p className="product-eyebrow">Transcript stream</p>
+            <p className="product-eyebrow">Live transcript</p>
             {transcript.length === 0 ? (
-              <p>No call active. Start the outbound block.</p>
+              <p>No active call. Start recall calls when you are ready.</p>
             ) : (
               transcript.map((turn, index) => (
                 <p key={`${turn.t_start_ms}-${index}`}>
-                  <strong>{turn.speaker}</strong> · {turn.text}
+                  <strong>{formatSpeaker(turn.speaker)}</strong> · {turn.text}
                 </p>
               ))
             )}
           </div>
           <div>
-            <p className="product-eyebrow">Tool trace</p>
+            <p className="product-eyebrow">Actions taken</p>
             <ol className="voice-tool-list">
               {toolTrace.map((tool) => (
-                <li key={tool}>{tool}</li>
+                <li key={tool}>{toolLabel(tool)}</li>
               ))}
             </ol>
           </div>
           <div>
-            <p className="product-eyebrow">HITL state</p>
+            <p className="product-eyebrow">Approval state</p>
             <p>{approvalStatus}</p>
-            <p>{call ? `${call.status} · ${call.state}` : "No call state yet"}</p>
+            <p>{call ? "Call context saved" : "No call active yet"}</p>
           </div>
         </section>
 
@@ -302,44 +346,69 @@ export default function VoiceClient() {
             Take over
           </button>
           <button disabled={!call} onClick={patientChangesDate} type="button">
-            Patient changes date
+            Patient asks to move
           </button>
           <button disabled={!call} onClick={handBack} type="button">
             Hand back
           </button>
           <button onClick={simulateNetworkFlap} type="button">
-            Network flap
+            Reconnect audio
           </button>
         </div>
 
         {call?.status === "takeover" || call?.status === "date_objection" ? (
           <section className="takeover-banner" data-screen="TakeoverBanner">
             <strong>Recommended takeover</strong>
-            <p>Insurance complexity crossed the transfer threshold. Agent speech is paused.</p>
+            <p>Insurance questions need a person. Denta has paused speech and kept the transcript.</p>
           </section>
         ) : null}
 
         {call?.status === "date_objection" ? (
           <section className="handback-panel" data-screen="HandbackPrompt">
-            <strong>Handback prompt</strong>
-            <p>Patient changed dates mid-conversation. Graph state rolled back before booking.</p>
+            <strong>Ready for hand-back</strong>
+            <p>The patient wants a different appointment time. Hand back when you want Denta to prepare the new booking for approval.</p>
           </section>
         ) : null}
 
         {approval ? (
           <section className="voice-confirm" aria-label="VoiceConfirm approval card">
             <div>
-              <span>{approval.approval_card_type}</span>
-              <span>{approval.action}</span>
+              <span>Booking approval</span>
+              <span>{toolLabel(approval.action)}</span>
             </div>
             <p>{approval.transcript_snippet}</p>
-            <pre>{JSON.stringify(approval.after, null, 2)}</pre>
+            <dl className="voice-booking-detail">
+              <div>
+                <dt>Patient</dt>
+                <dd>{textValue(approval.after.patient_name)}</dd>
+              </div>
+              <div>
+                <dt>Provider</dt>
+                <dd>{textValue(approval.after.provider_name)}</dd>
+              </div>
+              <div>
+                <dt>Start</dt>
+                <dd>{formatAppointmentTime(approval.after.scheduled_start)}</dd>
+              </div>
+              <div>
+                <dt>End</dt>
+                <dd>{formatAppointmentTime(approval.after.scheduled_end)}</dd>
+              </div>
+              <div>
+                <dt>Visit</dt>
+                <dd>{textValue(approval.after.appointment_type)}</dd>
+              </div>
+              <div>
+                <dt>Status after approval</dt>
+                <dd>{textValue(approval.after.status)}</dd>
+              </div>
+            </dl>
             <div>
               <button onClick={() => approveBooking("approved")} type="button">
                 Approve
               </button>
               <button onClick={() => approveBooking("rejected")} type="button">
-                Reject
+                Deny
               </button>
             </div>
           </section>

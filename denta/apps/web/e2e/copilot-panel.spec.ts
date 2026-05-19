@@ -131,6 +131,164 @@ test("right-side copilot streams tools, highlights claim citations, and resumes 
   await page.screenshot({ fullPage: true, path: resolve(evidenceDir, "copilot-claims-hitl.png") });
 });
 
+test("copilot mic sends Saaras transcript through the agent and starts Bulbul speech", async ({ page }) => {
+  await installVoiceMocks(page);
+  await page.route("**/api/agent/proactive?**", (route) =>
+    route.fulfill({ json: { messages: [] }, status: 200 })
+  );
+  await page.route("**/api/workbench/claims?**", (route) =>
+    route.fulfill({
+      json: { claims: [], source_query: "voice spec empty claims" },
+      status: 200
+    })
+  );
+  await page.route("**/api/agent/stream", (route) =>
+    route.fulfill({
+      body: [
+        event("on_tool_start", "metric_compute", { metric: "production_net", range: "today" }),
+        event("on_tool_end", "metric_compute", { value_cents: 820000 }),
+        event("on_chat_model_stream", "summarizer", { content: "Production today is " }),
+        event("on_chat_model_stream", "summarizer", { content: "$8,200." }),
+        event("on_chain_end", "summarizer", {
+          citations: [{ label: "today", pk: "2026-05-22", table: "procedures" }]
+        })
+      ].join(""),
+      contentType: "text/event-stream",
+      status: 200
+    })
+  );
+
+  await page.goto("/claims");
+  await page.getByRole("button", { name: "Start voice mode" }).click();
+  await expect(page.getByText("Transcript: what is my production today?")).toBeVisible();
+  await expect(page.getByText("Production today is $8,200.")).toBeVisible();
+  await expect(page.getByText("Answer is shown above")).toBeVisible();
+});
+
 function event(type: string, name: string, payload: Record<string, unknown>) {
   return `data: ${JSON.stringify({ name, payload, type })}\n\n`;
+}
+
+async function installVoiceMocks(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    const NativeWebSocket = window.WebSocket;
+    class MockVoiceWebSocket {
+      static readonly CLOSED = 3;
+      static readonly CLOSING = 2;
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      readonly url: string;
+      readyState = MockVoiceWebSocket.CONNECTING;
+      onclose: ((event: CloseEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onopen: ((event: Event) => void) | null = null;
+
+      constructor(url: string) {
+        this.url = url;
+        window.setTimeout(() => {
+          this.readyState = MockVoiceWebSocket.OPEN;
+          this.onopen?.(new Event("open"));
+          if (url.includes("stt-proxy")) {
+            window.setTimeout(() => {
+              this.onmessage?.(
+                new MessageEvent("message", {
+                  data: JSON.stringify({ text: "what is my production today?", type: "transcript" })
+                })
+              );
+            }, 30);
+          }
+        }, 0);
+      }
+
+      close() {
+        this.readyState = MockVoiceWebSocket.CLOSED;
+        this.onclose?.(new CloseEvent("close"));
+      }
+
+      send(data: string) {
+        if (this.url.includes("tts-proxy") && data.includes("flush")) {
+          window.setTimeout(() => {
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: JSON.stringify({ data: { event_type: "final" }, type: "final" })
+              })
+            );
+            this.close();
+          }, 20);
+        }
+      }
+    }
+
+    window.WebSocket = function webSocket(url: string | URL, protocols?: string | string[]) {
+      const href = String(url);
+      if (href.includes("/api/voice/")) {
+        return new MockVoiceWebSocket(href) as unknown as WebSocket;
+      }
+      return new NativeWebSocket(url, protocols);
+    } as unknown as typeof WebSocket;
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => ({
+          getTracks: () => [{ stop() {} }]
+        })
+      }
+    });
+
+    class MockAudioContext {
+      audioWorklet = { addModule: async () => undefined };
+      destination = {};
+
+      close() {
+        return Promise.resolve();
+      }
+
+      createBuffer(_channels: number, length: number, sampleRate: number) {
+        return {
+          duration: length / sampleRate,
+          getChannelData: () => new Float32Array(length)
+        };
+      }
+
+      createBufferSource() {
+        return {
+          buffer: null,
+          connect() {},
+          start() {}
+        };
+      }
+
+      createMediaStreamSource() {
+        return {
+          connect() {},
+          disconnect() {}
+        };
+      }
+
+      decodeAudioData() {
+        return Promise.reject(new Error("raw pcm"));
+      }
+    }
+
+    class MockAudioWorkletNode {
+      port: { onmessage: ((event: MessageEvent<{ pcm: ArrayBuffer }>) => void) | null } = {
+        onmessage: null
+      };
+
+      connect() {
+        window.setTimeout(() => {
+          this.port.onmessage?.(
+            new MessageEvent("message", { data: { pcm: new ArrayBuffer(320) } })
+          );
+        }, 5);
+      }
+
+      disconnect() {}
+    }
+
+    window.AudioContext = MockAudioContext as unknown as typeof AudioContext;
+    window.AudioWorkletNode = MockAudioWorkletNode as unknown as typeof AudioWorkletNode;
+  });
 }

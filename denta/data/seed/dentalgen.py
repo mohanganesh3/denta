@@ -7,7 +7,7 @@ import random
 import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +44,9 @@ from faker import Faker
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-NOW = datetime(2026, 5, 17, 9, 0, tzinfo=UTC)
+NOW = datetime(2026, 5, 22, 9, 0, tzinfo=UTC)
 START = datetime(2024, 11, 18, 8, 0, tzinfo=UTC)
-END = datetime(2026, 5, 17, 17, 0, tzinfo=UTC)
+END = datetime(2026, 5, 23, 17, 0, tzinfo=UTC)
 TIMESTAMPS: dict[str, object] = {"created_at": NOW, "updated_at": NOW, "deleted_at": None}
 SEED_PASSWORD_HASH = (
     "$argon2id$v=19$m=65536,t=3,p=4$VWdaNCJHUPKmKcY3KeAMKQ$"
@@ -104,6 +104,20 @@ DENTIST_CODES = [
     "D9110",
 ]
 PLAN_CODES = ["D2740", "D2950", "D3320", "D4341", "D5110", "D6010", "D7140", "D8080"]
+OPEN_CLAIM_AMOUNTS_CENTS = [
+    210000,
+    168000,
+    94000,
+    208000,
+    124000,
+    98000,
+    143000,
+    76000,
+    185000,
+    112000,
+    132000,
+    89000,
+]
 
 
 @dataclass(frozen=True)
@@ -535,69 +549,168 @@ def build_appointments_and_procedures(
     procedures: list[Procedure] = []
     patients_by_tenant = defaultdict(list)
     operatories_by_location = defaultdict(list)
+    providers_by_location = defaultdict(list)
     providers_by_tenant = defaultdict(list)
     for patient in patients:
         patients_by_tenant[patient.tenant_id].append(patient)
     for operatory in operatories:
         operatories_by_location[operatory.location_id].append(operatory)
     for provider in providers:
+        providers_by_location[provider.location_id].append(provider)
         providers_by_tenant[provider.tenant_id].append(provider)
 
-    appointment_count = 16000
+    appointment_count = 42000
     procedure_index = 0
-    for index in range(appointment_count):
-        provider = providers[index % len(providers)]
-        tenant_patients = patients_by_tenant[provider.tenant_id]
-        patient = tenant_patients[(index * 37) % len(tenant_patients)]
-        location_operatories = operatories_by_location[provider.location_id]
-        operatory = location_operatories[index % len(location_operatories)]
-        start_at = appointment_time(index)
-        minutes = 60 if provider.type == "hygienist" else 45 + 15 * (index % 3)
-        status = status_for_index(index)
-        appointment = Appointment(
-            id=stable_id(seed, "appointment", index),
-            tenant_id=provider.tenant_id,
-            patient_id=patient.id,
-            provider_id=provider.id,
-            operatory_id=operatory.id,
-            scheduled_start=start_at,
-            scheduled_end=start_at + timedelta(minutes=minutes),
-            status=status,
-            confirmation_method="sms" if index % 3 else "phone",
-            broken_at=start_at if status in {"no_show", "same_day_cancel", "cancelled"} else None,
-            **TIMESTAMPS,
-        )
-        appointments.append(appointment)
-        if status != "completed":
-            continue
-        codes = HYGIENE_CODES if provider.type == "hygienist" else DENTIST_CODES
-        procedure_count = (
-            1 + int(index % 4 == 0) + int(provider.type == "dentist" and index % 9 == 0)
-        )
-        for offset in range(procedure_count):
-            code = codes[(index + offset + rng.randrange(0, len(codes))) % len(codes)]
-            base_fee = int(cdt_by_code[code]["default_fee_cents"])
-            fee = int(base_fee * (0.92 + 0.02 * ((index + offset) % 8)))
-            procedures.append(
-                Procedure(
-                    id=stable_id(seed, "procedure", procedure_index),
+    appointment_index = 0
+    location_ids = sorted(
+        operatories_by_location,
+        key=lambda location_id: (-len(operatories_by_location[location_id]), location_id),
+    )
+    for day in business_seed_days():
+        for location_id in location_ids:
+            if appointment_index >= appointment_count:
+                break
+            location_operatories = sorted(
+                operatories_by_location[location_id],
+                key=lambda operatory: operatory.name,
+            )
+            location_providers = sorted(
+                providers_by_location[location_id],
+                key=lambda provider: (provider.type, provider.full_name),
+            )
+            for slot in daily_slots(
+                day=day,
+                index_seed=appointment_index,
+                operatories=location_operatories,
+                providers=location_providers,
+            ):
+                if appointment_index >= appointment_count:
+                    break
+                provider, operatory, start_at, minutes = slot
+                tenant_patients = patients_by_tenant[provider.tenant_id]
+                patient = tenant_patients[(appointment_index * 37) % len(tenant_patients)]
+                status = status_for_index(appointment_index)
+                appointment = Appointment(
+                    id=stable_id(seed, "appointment", appointment_index),
                     tenant_id=provider.tenant_id,
-                    appointment_id=appointment.id,
+                    patient_id=patient.id,
                     provider_id=provider.id,
-                    cdt_code=code,
-                    tooth=(
-                        str(1 + (procedure_index % 32))
-                        if code[1] in {"2", "3", "6", "7"}
+                    operatory_id=operatory.id,
+                    scheduled_start=start_at,
+                    scheduled_end=start_at + timedelta(minutes=minutes),
+                    status=status,
+                    confirmation_method="sms" if appointment_index % 3 else "phone",
+                    broken_at=(
+                        start_at
+                        if status in {"no_show", "same_day_cancel", "cancelled"}
                         else None
                     ),
-                    surface="MO" if code in {"D2150", "D2331", "D2392"} else None,
-                    fee_cents=fee,
-                    posted_at=start_at + timedelta(minutes=minutes),
                     **TIMESTAMPS,
                 )
-            )
-            procedure_index += 1
+                appointments.append(appointment)
+                if status == "completed":
+                    codes = HYGIENE_CODES if provider.type == "hygienist" else DENTIST_CODES
+                    procedure_count = (
+                        1
+                        + int(appointment_index % 4 == 0)
+                        + int(provider.type == "dentist" and appointment_index % 9 == 0)
+                    )
+                    for offset in range(procedure_count):
+                        code = codes[
+                            (appointment_index + offset + rng.randrange(0, len(codes)))
+                            % len(codes)
+                        ]
+                        base_fee = int(cdt_by_code[code]["default_fee_cents"])
+                        fee = int(base_fee * (0.92 + 0.02 * ((appointment_index + offset) % 8)))
+                        procedures.append(
+                            Procedure(
+                                id=stable_id(seed, "procedure", procedure_index),
+                                tenant_id=provider.tenant_id,
+                                appointment_id=appointment.id,
+                                provider_id=provider.id,
+                                cdt_code=code,
+                                tooth=(
+                                    str(1 + (procedure_index % 32))
+                                    if code[1] in {"2", "3", "6", "7"}
+                                    else None
+                                ),
+                                surface="MO" if code in {"D2150", "D2331", "D2392"} else None,
+                                fee_cents=fee,
+                                posted_at=start_at + timedelta(minutes=minutes),
+                                **TIMESTAMPS,
+                            )
+                        )
+                        procedure_index += 1
+                appointment_index += 1
+        if appointment_index >= appointment_count:
+            break
     return appointments, procedures
+
+
+def business_seed_days() -> list[date]:
+    days: list[date] = []
+    current = START.date()
+    while current < END.date():
+        if current.weekday() < 5:
+            days.append(current)
+        current += timedelta(days=1)
+    return days
+
+
+def daily_slots(
+    *,
+    day: date,
+    index_seed: int,
+    operatories: list[Operatory],
+    providers: list[Provider],
+) -> list[tuple[Provider, Operatory, datetime, int]]:
+    if not operatories or not providers:
+        return []
+    dentists = [provider for provider in providers if provider.type == "dentist"] or providers
+    hygienists = [provider for provider in providers if provider.type == "hygienist"] or providers
+    is_north_park_demo = len(operatories) >= 3
+    if is_north_park_demo:
+        ops = operatories[:3]
+        specs = [
+            (0, "dentist", 8 * 60, 60),
+            (0, "dentist", 9 * 60, 60),
+            (0, "dentist", 10 * 60 + 30, 60),
+            (0, "dentist", 12 * 60 + 30, 75),
+            (0, "dentist", 13 * 60 + 45, 60),
+            (0, "dentist", 15 * 60, 60),
+            (1, "hygienist", 8 * 60, 60),
+            (1, "hygienist", 9 * 60, 60),
+            (1, "hygienist", 10 * 60, 60),
+            (1, "hygienist", 11 * 60, 60),
+            (1, "hygienist", 13 * 60, 60),
+            (1, "hygienist", 14 * 60, 60),
+            (1, "hygienist", 15 * 60, 60),
+            (1, "hygienist", 16 * 60, 45),
+            (2, "dentist", 8 * 60, 90),
+            (2, "hygienist", 9 * 60 + 30, 60),
+            (2, "dentist", 11 * 60, 60),
+            (2, "dentist", 13 * 60, 60),
+            (2, "hygienist", 14 * 60, 60),
+            (2, "dentist", 15 * 60 + 15, 75),
+            (2, "dentist", 16 * 60 + 30, 30),
+        ]
+    else:
+        ops = operatories[: min(2, len(operatories))]
+        specs = [
+            (0, "dentist", 8 * 60, 60),
+            (0, "dentist", 10 * 60, 60),
+            (0, "dentist", 14 * 60, 60),
+            (1 if len(ops) > 1 else 0, "hygienist", 9 * 60, 60),
+            (1 if len(ops) > 1 else 0, "hygienist", 13 * 60, 60),
+        ]
+    slots: list[tuple[Provider, Operatory, datetime, int]] = []
+    for offset, (op_index, provider_type, minute_of_day, duration) in enumerate(specs):
+        provider_pool = hygienists if provider_type == "hygienist" else dentists
+        provider = provider_pool[(index_seed + offset) % len(provider_pool)]
+        operatory = ops[op_index % len(ops)]
+        starts = datetime.combine(day, time.min, tzinfo=UTC) + timedelta(minutes=minute_of_day)
+        slots.append((provider, operatory, starts, duration))
+    return slots
 
 
 def appointment_time(index: int) -> datetime:
@@ -731,10 +844,16 @@ def build_claims(
         if is_open:
             status = (
                 "denied"
-                if open_index < 20
-                else ("appealed" if open_index % 7 == 0 else "submitted")
+                if open_index < 4
+                else (
+                    "ready"
+                    if open_index < 22
+                    else ("appealed" if open_index % 7 == 0 else "submitted")
+                )
             )
-            billed = 10000
+            if status == "denied":
+                plan_id = plans_by_tenant[patient.tenant_id][0].id
+            billed = OPEN_CLAIM_AMOUNTS_CENTS[open_index % len(OPEN_CLAIM_AMOUNTS_CENTS)]
             paid = 0
             submitted_at = NOW - timedelta(days=ar_days_for_open_claim(open_index))
         else:
@@ -781,6 +900,8 @@ def build_claims(
 
 
 def ar_days_for_open_claim(open_index: int) -> int:
+    if open_index < 4:
+        return [64, 62, 61, 60][open_index]
     if open_index < 55:
         return 15
     if open_index < 77:

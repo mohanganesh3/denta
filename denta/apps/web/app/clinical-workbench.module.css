@@ -101,6 +101,33 @@
   padding: 16px;
 }
 
+.riskPanel {
+  align-items: end;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  padding: 16px;
+}
+
+.riskMetric {
+  display: grid;
+  gap: 4px;
+}
+
+.riskMetric span,
+.riskMetric small {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.riskMetric strong {
+  font-size: 28px;
+  line-height: 1;
+}
+
 .scheduleGrid {
   border: 1px solid var(--line-1);
   border-radius: var(--radius-md);
@@ -202,6 +229,7 @@
 .chip:focus-visible,
 .search:focus-visible,
 .searchLabel:focus-within,
+.inlineAction:focus-visible,
 .rowButton:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -224,6 +252,23 @@
   border-collapse: collapse;
   font-size: 13px;
   width: 100%;
+}
+
+.inlineAction {
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  color: var(--fg-0);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+.inlineAction:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .table th,
@@ -307,6 +352,33 @@
   margin-top: 2px;
 }
 
+.detailTable {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+
+.detailTable th,
+.detailTable td {
+  border-bottom: 1px solid var(--line-1);
+  height: 30px;
+  padding: 0 8px;
+  text-align: left;
+}
+
+.detailTable th {
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.pagination {
+  align-items: center;
+  color: var(--fg-1);
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+}
+
 .selectedBar {
   align-items: center;
   background: var(--accent-subtle);
@@ -320,8 +392,11 @@
 
 @media (max-width: 980px) {
   .header,
+  .pagination,
+  .riskPanel,
   .selectedBar {
     display: grid;
+    grid-template-columns: 1fr;
   }
 
   .searchLabel {

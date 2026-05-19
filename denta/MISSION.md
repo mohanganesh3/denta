@@ -1,449 +1,896 @@
-# FINAL MISSION.md — Codex /goal Prompt for Denta v2 Rebuild
+# MISSION.md — Denta UX Rebuild
 
-## TL;DR
-- Build a clinically credible dental analytics + agent + voice product on real APIs (Open Dental REST, QuickBooks Online sandbox, Gusto Demo) with three full agent builds (Scheduling, Outbound Voice, Reports) and three honest "pipeline preview" features (Inventory, Inbound Voice, Payroll).
-- The 13-goal Codex run is gated by storyboard-driven acceptance, a 60-second screenshot look-test, anti-AI-slop linting, and a 3-minute screencast that must play unattended before STATUS: COMPLETE.
-- v1 was scaffold-grade because it built to "tests pass" instead of "a real dentist trusts it." v2 inverts that: design and storyboards first, real integrations second, agent third, demo film as final gate.
-
-## Key Findings
-1. **Trydenta.com's surface is narrow.** Jack Beecher's thesis (homepage founder letter) is that dental software "gets paid not to" progress — complexity is the incumbents' moat. The site advertises Dentrix + QuickBooks + Gusto integrations but Denta as shipped is an analytics dashboard with five marketed modules (Analytics, AI Integration, Benchmarks, Scorecards, Actionable Insight). AI agents are flagged "Coming soon." The wedge: ship the AI agents Jack hasn't built yet, honestly.
-2. **Open Dental's REST API is real and free for developers** with `Authorization: ODFHIR {DeveloperKey}/{CustomerKey}` headers, base `https://api.opendental.com/api/v1`, a published test database, webhook Subscriptions, and 100-item pagination. Per Open Dental's API Permissions page: free "Read All" tier throttles at 1 request / 5 seconds; the $15/month tier (Comm, Documents, InsuranceSimple, Setup, Queries) raises this to 1 request / 1 second. Dentrix is partner-gated; Open Dental is the credible substitute.
-3. **QuickBooks Online sandbox** is immediately accessible via developer.intuit.com (up to 5 sandbox companies, free), OAuth 2.0 only, base `https://sandbox-quickbooks.api.intuit.com/v3/company/{realmId}/`, `python-quickbooks` SDK current. Per Intuit Developer Community Blog (Jan 21 2025): "Beginning August 1, 2025, we will be deprecating support for minor versions 1–74. All API requests to the Accounting API will use the minor version 75 by default and previous minor versions will be ignored." Reads are metered (500K/mo free Builder tier), writes free.
-4. **Gusto Embedded** has free demo keys at `https://api.gusto-demo.com` for solo developers, but production keys require QA review with [email protected]. Honest preview pattern is correct posture — call demo where possible, label payroll preview clearly.
-5. **Sarvam stack is production-ready in Pipecat and LiveKit.** Bulbul v3 — per Sarvam's Bulbul V3 blog (Feb 5 2026): "35+ high-quality voices across 11 Indian languages, all sourced from professional voice artists." Saaras v3 — per Sarvam's ASR blog (Feb 12 2026): "Saaras V3 achieves a word error rate of 19.31 percent" on IndicVoices (10 most popular languages subset), outperforming GPT-4o Transcribe, Gemini 3 Pro, Deepgram Nova-3, and ElevenLabs Scribe v2. `livekit-plugins-sarvam` 1.5.x ships STT + TTS + sarvam-30b/105b LLM with tool calling. WebRTC simulation pattern is supported via LiveKit SmallWebRTCTransport.
-6. **Codex CLI v0.130 (May 8, 2026)** supports `/goal` persistence (set features.goals=true in config.toml), memories at `~/.codex/memory/` with phase-2 consolidation, AGENTS.md (32 KiB ceiling), MCP for Playwright, `codex remote-control` for headless app-server control, and `view_image` multi-environment resolution. gpt-5.5 (April 23 2026) at xhigh reasoning is the recommended model with 400K context.
-7. **AI-slop fingerprints are catalogable**: purple/blue gradients on white, Inter-everywhere, three-card rounded grids, colored-left-border cards, glassmorphism, centered hero with "Built for the modern team" headline, lucide-react decorative icons without purpose, default shadcn shadows, missing focus rings, h-screen instead of min-h-[100dvh].
-
-## Details
+> **Paste this entire file as a single `/goal` into Codex CLI.**
+> Model: `gpt-5.5` | Reasoning: `xhigh` | Sandbox: `workspace-write` | Flags: `--ask-for-approval on-failure --search`
+> Playwright MCP must be attached: `codex mcp add playwright -- npx -y @playwright/mcp@latest --headless --isolated`
+> Resume from: `/Users/mohanganesh/trydenta/denta` at commit `55124fb`
 
 ---
 
-### PART A — Strategic Re-Frame
+/goal
 
-**A1. Why v1 felt soulless (the diagnosis):**
-- v1 optimized for `pytest -x` green, not for the moment a dentist looks at the screen and feels "this is mine." Acceptance was code-shaped, not experience-shaped.
-- v1 seeded its own data, so the website's claim "connects to Dentrix/QuickBooks/Gusto" was a lie at the artifact level. The agent answered questions about a fiction.
-- v1 generated scaffolding before storyboards. Components existed before screens were imagined. shadcn defaults bled through every page because there was no design intent above them.
-- v1's agent was technically grounded — it called SQL tools — but the SQL ran against seed data, so grounding was theater.
-- v1 had no forcing-function artifact. No 3-minute screencast, no "show this to a dentist" gate. So nothing in the loop punished generic output.
+## 0. WHY YOU ARE REBUILDING
 
-**A2. Felt-experience target (verbatim, embed at top of MISSION.md):**
+The v1 build at commit 55124fb is technically complete but **a real dentist would rate it 0/10**. The dashboard is sparse. The chatbot is in the wrong place. The UI looks AI-generated. Charts are missing or broken. The marketing site has no soul. Nothing feels like a product a doctor would trust with their practice data. The operator (Kumar) saw it and said: "I find everything weird. I rate it 2/10. It was done by a dumb person."
 
-> When Sara Chen, DDS, opens Denta on her break-room TV at 8:00 AM Tuesday, she should feel the way she feels when she walks into a well-run operatory: the instruments are laid out, the chart is pulled, the assistant has already checked the patient in. The screen should know what today is, what yesterday cost her, and what she can do in the next ninety seconds to close the gap. Nothing should be decorative. Nothing should be in beta unless it says so out loud. And the voice on the speaker, when it calls a patient to fill a 2:15 slot, should sound like a person who has worked at her front desk for two years. If any single screen, any single agent line, any single click makes her pause and think "this is software," we have failed.
+**You are now rebuilding the entire frontend, UX, and integration layer from scratch.** Keep backend code that works (auth, RBAC, seed, KPI queries, agent runtime). Throw away every single frontend file. Redesign from wireframes. Build like a senior product designer + senior frontend engineer pair who have shipped clinical software before.
 
-**A3. Two-surface strategy.** Denta v2 ships exactly two product surfaces because dentists and DSO operators are different humans with different rooms:
-- **Huddle View** — break-room/operatory display, voice-first, big targets, ambient. Sara, solo dentist. Spiritually: Things 3 + Apple Health + Whoop morning view.
-- **Ops Cockpit** — desk-bound, multi-pane, command-K, dense. Marcus, DSO ops. Spiritually: Linear + Mercury + Attio.
-Both surfaces share tokens but the density coefficient differs (Visual Density 3 vs 8). Marketing site has two teaser screens — one of each — instead of a feature wall.
-
-**A4. The honest-preview pattern as trust signal.** Inventory, Inbound Voice, and Payroll are not faked. Their screens render real shapes (the boxes, the empty states, the agent dialog), but the agent itself answers: *"Inventory wiring is in our pipeline — I can show you the planned workflow, but I'm not reading live counts yet. Want me to draft the supplier reorder workflow against your last 90 days of QBO bills instead?"* This honesty is the trust feature. Faking a number is the soulless failure mode. The antislop linter (Part F) enforces the phrasing.
+The standard is not "tests pass." The standard is: **a dentist opens this on their office computer and says "this is mine."**
 
 ---
 
-### PART B — Dentist-Day Storyboards
+## 1. DESIGN PRINCIPLES (read before touching any code)
 
-**B1. Sara Chen, DDS — Solo Practice Owner, Tuesday 8:00 AM (Huddle View)**
+These are non-negotiable. Violating any one fails the goal.
 
-Sara walks into the break room with coffee. The 32" TV mounted next to the schedule printer is already on — Denta auto-launches on the kiosk Mac mini at 7:30. The screen shows ONE composition: a calm dark-mode card grid, no chrome, no nav. Top-left: today's date in 28pt Fraunces ("Tuesday, May 19"), production goal in a single Geist Mono line ("$9,200 goal · $7,800 scheduled · –$1,400"). Middle: a horizontal recall list — 4 cards, each patient ~$340 average treatment plan value, each with a one-line clinical context ("4 mo since last cleaning · unscheduled #3 MOD") and a quiet teal pill ("Likely to book · 0.78"). Right: a "Today" column showing 11 patients, 2 chair gaps in red but small (the design is to inform, not alarm).
+**P1. Three-Second Rule.** A clinician glances at ANY screen and knows what matters in 3 seconds. The most important number is the biggest. The most urgent item has color. Everything else recedes.
 
-A pill at the bottom right pulses gently: *"Agent is listening."* Sara taps it. The huddle agent speaks (Bulbul v3, voice `aditya` — note `anushka` from Pipecat docs is bulbul:v2 only; v3-compatible speakers are aditya/shubh/ritu/priya per Sarvam's published Bulbul V3 speaker list): *"Good morning. You have two open slots — 10:30 and 2:15. I've pre-scored four recall patients who would likely fill them. Want me to call?"*
+**P2. Progressive Disclosure.** Show the minimum needed. Details expand on click/hover. No screen dumps every field at once. A dashboard is NOT a spreadsheet.
 
-Sara: *"Show me the 2:15 candidates."* The recall list filters to two cards with a 200ms cubic-bezier(0.22,1,0.36,1) reorder. Each card now expands inline (no modal — modals are banned on Huddle View): patient first name + last initial, last visit date, treatment plan total, primary insurance, last contact outcome, predicted call duration ("~3 min").
+**P3. Role-Specific Surfaces.** Dentists see clinical + production. Office managers see operations + billing. Front desk sees schedule + patient flow. The nav, the defaults, the density ALL change per role. One-size-fits-all is the v1 mistake.
 
-Sara: *"Call Maria first."* The agent confirms: *"Calling Maria G — I'll keep you on the side panel."* A right-edge drawer slides in (transcript stream, agent state badges: STT confidence 0.94, current tool: `schedule_find_slots`, manual takeover button labeled `Take over (⌘T)`). The call plays through the room speaker. Tools fired in order: `schedule_find_slots(date='2026-05-19', duration_min=60, op_pref='hyg-2')` → `patient_get_recall_context(patient_id=2841)` → after Maria accepts → `schedule_book(slot_id=…, hitl=True)`. Sara sees a HITL approval card slide up from the bottom of the drawer: "Book Maria G at 2:15 PM, op 2, hygiene, 60 min. Approve?" She taps Approve. The write-back to Open Dental fires `POST /appointments` with the WebSched-style flow. The drawer collapses. The recall list updates — Maria's card animates out, a "$340 added" tag floats up over today's goal counter, which ticks from $7,800 to $8,140.
+**P4. The Copilot Is Right-Side, Always Present.** The AI agent lives in a persistent right-side panel (360px, collapsible to icon strip). It is NOT a separate page. It is NOT a centered chatbot modal. It is the copilot pattern — like Cursor's AI sidebar, like GitHub Copilot Chat. It sees the current page context. It can act on it. ⌘K opens it. Every action the user can do manually, the copilot can do via tool call.
 
-Every screen named: `HuddleHome`, `RecallDrawer`, `CallSidePanel`, `HITLApprovalCard`, `TodayColumn`. Every agent line above is the canonical demo script. Every tool call is named, typed, and audit-logged. Acceptance fixture: `goal_1_storyboard_sara.md` references this scene; Playwright trace must reproduce it byte-for-byte during demo film capture.
+**P5. No Decorative Elements.** Every pixel earns its place. No stock illustrations. No emoji. No gradient heroes. No three-card feature grids. If it doesn't help the dentist make a decision or take an action, delete it.
 
-**B2. Marcus Rodriguez — DSO Operations Manager, 4 Locations, Tuesday 5:30 PM (Ops Cockpit)**
+**P6. Density Is Trust.** Sparse UIs feel like demos. Dense, well-organized UIs feel like tools professionals use. Target Linear/Attio density (28-32px rows, tabular-nums, compact labels, tight spacing) — not Notion/consumer density.
 
-Marcus is at his desk. The cockpit is a 3-pane Linear-grade layout: left nav 220px (Locations, KPIs, Claims, Reports, Agent), center main, right context panel (336px). The center pane is the KPI Wall — Inter Tight 13px tabular nums, 4 location columns × 9 metric rows, sparkline per cell, each cell clickable to drill. Collection Rate row shows: L1 96.2%, L2 95.8%, L3 92.0% (down 3.4pp MTD, the cell pulses with a 1px amber border, not a giant red banner), L4 96.5%.
-
-Marcus hits `⌘K` → types "why is L3 collection rate down." The command palette renders a real query, not a chat prompt. The Info subagent (LangGraph supervisor → InfoAgent) fires `metrics_compare_window(location_id='L3', metric='collection_rate', window='mtd_vs_prior_mtd')` → `claims_aged_by_carrier(location_id='L3', min_age_days=60)` → `pgvector_search('appeal letter denial reason 213', k=5)`. The right panel renders the answer as a structured doc with citations: each claim links to its Open Dental ClaimNum and the SQL that generated the figure ("8 unpaid claims · $14,820 · all carrier Delta Dental of CA · CARC 96 + RARC N431"). The answer is grounded — no narrative without a citation.
-
-Marcus: *"draft appeal letters for these."* The Claims subagent activates. A HITL approval card variant — "BatchDraft" — slides into the right panel: 8 mini-cards stacked, each with a draft preview, an "Edit" inline button, a per-claim confidence score. Marcus expands the first, fixes a date, hits Approve All. The Claims subagent writes each appeal via `claim_post_appeal(claim_num=…, appeal_template=…, hitl_token=…)` against the Open Dental `Claims PUT` endpoint with a custom claim note. Each one returns a 200 OK and the cards collapse to a single line "8 appeals queued · audit a4f2c1".
-
-At 5:55 PM the Reporting subagent volunteers (a quiet notification, not a modal): *"Ready to run daysheet + post deposits to QuickBooks for all 4 locations?"* Marcus approves. The agent generates a 4-location daysheet PDF, posts a `Deposit` to QBO sandbox for each location (mapping clinic Payments to a Deposit against the configured Undeposited Funds account), and queues the payroll preview — which lands on the honest payroll screen because Gusto write-back is preview-gated (Part E3). Screen list: `OpsHome`, `KPIWall`, `CommandPalette`, `AnswerPanel`, `BatchDraftHITL`, `DaysheetReview`, `QBOPostConfirm`, `PayrollPreviewGate`.
-
-**B3. Priya Patel — Treatment Coordinator, Wednesday 2:00 PM Recall Block**
-
-Priya opens the Recall Workbench in Ops Cockpit. 38 patients, default sort: (clinical_priority × unscheduled_tp_value × likelihood_to_book). The top row has a $3,400 unscheduled crown case, last visit 4 mo ago, hygienist note "Patient asked about pricing." A pre-scored "Call Confidence: 0.81" sits in a small chip; hovering shows the model's features (last contact 19 days ago, never no-showed, has email + SMS, primary carrier active).
-
-Priya selects 12 patients (shift-click), clicks "Run Outbound Block." The Voice subagent spawns a queue. Each call opens a WebRTC peer between the operator tab (Priya's transcript-streaming view) and a "simulated patient" tab on the same machine — Codex/MISSION.md documents the bridge pattern so it can be swapped for Twilio SIP later. Sarvam pipeline: `flush_signal=True` on STT, `min_endpointing_delay=0.07`, `turn_detection="stt"`, model `saaras:v3` mode `transcribe`, TTS `bulbul:v3` voice `aditya`. Latency budget: VAD 50ms + STT 300ms + Sarvam-30B 600ms + first-sentence Sarvam-105B 900ms + TTS 200ms ≈ 2050ms perceived.
-
-Call 7 — patient Henry asks: "Will my new BCBS PPO cover the crown if I switch in June?" The Voice subagent's intent classifier crosses the `transfer_threshold` (insurance complexity > 0.7). The transcript banner turns amber: "Recommended takeover." Priya taps `Take over (⌘T)`. The TTS mutes mid-utterance (barge-in handled by Pipecat-style frame interruption). Priya talks live for 90 seconds. She taps `Hand back (⌘H)` and instructs: "Book Henry, June 12 morning." Agent resumes, confirms with patient, fires `schedule_book` with HITL. Audit log captures the takeover window with operator user_id and reason="insurance complexity". Screens named: `RecallWorkbench`, `ScoreInspector`, `CallQueueDock`, `LiveTranscript`, `TakeoverBanner`, `HandbackPrompt`.
+**P7. Real Data Only.** Every number on every screen traces to either Open Dental API, QuickBooks sandbox, Gusto demo, or the seeded Postgres DB. If a number has no real source, the screen shows an honest empty state, never a fake value.
 
 ---
 
-### PART C — Integration Architecture
+## 2. WIREFRAMES — Every Screen, Specified
 
-**C1. Open Dental (real).** Auth header `Authorization: ODFHIR {DeveloperKey}/{CustomerKey}`; base `https://api.opendental.com/api/v1`; testing credentials `NFF6i0KrXrxDkZHt/VzkmZEaUWOjnQX2z` against the published test database. Endpoints used: `/patients`, `/appointments` (+ `Slots`, `SlotsWebSched`, `/{id}/Confirm`, `/{id}/Break`), `/procedurelogs`, `/procedurecodes`, `/claims`, `/claimprocs`, `/claimprocs/InsAdjust`, `/recalls`, `/payments`, `/insplans`, `/carriers`, `/providers`, `/operatories`, `/appointmenttype`, `/familymodules` (insurance), `/subscriptions` (webhooks). Pagination Limit/Offset, max 100. Throttle 1/5s on free Read-All tier; 1/s on $15/month Comm+Documents+InsuranceSimple+Setup+Queries tier (per Open Dental API Permissions page).
+Before writing ANY React code, create ASCII wireframes in `docs/wireframes/` for every screen below. Commit them. Then build to the wireframes. If the built screen doesn't match the wireframe, the screen is wrong, not the wireframe.
 
-Python client (`packages/opendental_client/`): Pydantic v2 generated models from the schema; one `OpenDentalClient` class with typed async methods; `httpx.AsyncClient` with retry+jitter; structured `OpenDentalError` exceptions; `EventSubscriber` registers a `Subscription` to `/appointments` with `PollingSeconds=5` so the cache invalidates on real practice activity.
-
-**Cache layer (Postgres write-through).** Tables `od_patients`, `od_appointments`, `od_procedurelogs`, `od_claims`, `od_claimprocs` mirror the OD schema with `fetched_at`, `etag_hash`, and `customer_key` tenant column. TTLs: appointments 60s, patients 24h, claims 5m. On webhook → invalidate matching rows. On query → read cache first; on miss/expired → refetch and upsert. The agent never calls Open Dental synchronously in the request path; it queries Postgres and a background refresher keeps the mirror warm. This is how we honor the throttle and still feel instant.
-
-**Fallback.** If the dev API is offline (Open Dental HQ outage or the dev key is rate-limited), a banner appears: "Open Dental connection paused — showing last-synced data from 4 min ago." Seed mode is only used in unit tests, never in the running demo.
-
-**C2. QuickBooks Online sandbox (real).** Developer account at developer.intuit.com → app scope `com.intuit.quickbooks.accounting` → OAuth 2.0 flow against `https://appcenter.intuit.com/connect/oauth2`, tokens from `https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer`. Base `https://sandbox-quickbooks.api.intuit.com/v3/company/{realmId}/`. SDK: `python-quickbooks` 0.9.x with `intuitlib.AuthClient`; minor version pinned ≥75 (per Intuit Developer Community Blog Jan 21 2025: minor versions 1–74 deprecated Aug 1 2025, all requests now default to minor version 75 with prior versions ignored).
-
-**Dental → QBO entity mapping:**
-- Per-CDT procedure → `Item` (Service) with income account "Production Income:<provider>"
-- Patient → `Customer`
-- Day's collected revenue → `SalesReceipt` (cash basis) OR `Invoice` (accrual) per practice setting
-- Insurance check → `Payment` linked to outstanding `Invoice`(s) + `Deposit`
-- Patient payment → `Payment` + `Deposit`
-- Payroll run (from Gusto preview or QBO Payroll JE) → `JournalEntry` debit Wages Expense / Payroll Tax Expense, credit Payroll Liability + Bank
-- PPO write-off → line-level discount or `CreditMemo`
-- Lab fee → `Bill` against vendor
-
-**Month-close packet:** `report_pnl(method='cash'|'accrual')`, `report_balance_sheet`, `report_aged_receivables`, `report_deposit_reconciliation(start, end)` — each via `/reports/{ReportName}`. Generates a single PDF + raw JSON; the Reporting agent posts the daysheet JEs with HITL approval and emits a per-account proof.
-
-**C3. Gusto.** Demo keys at `https://api.gusto-demo.com` are accessible immediately on developer signup. We integrate the demo for Employees, PaySchedules, Compensations, TimeEntries reads. Production scope requires Gusto Partnerships QA review; until then, Payroll write actions are gated behind the Preview Agent (Part E3) with the honest banner. Dental payroll nuances modeled but not executed: hourly hygienists with production bonuses (computed from OD `procedurelogs.ProvNum`), dentists on % of collections (from `claimprocs.InsPayAmt` + patient payments), salaried front desk, TC commission as % of treatment-plan-acceptance dollars.
-
-**C4. Unified semantic layer.** `packages/semantic/` ships a YAML registry that names every metric with its source binding:
+### 2A. App Shell (shared across all product pages)
 
 ```
-collection_rate:
-  description: "Collections / Net Production (adjusted)"
-  numerator: { source: opendental, sql: "sum(payments.PayAmt) + sum(claimprocs.InsPayAmt where DateCP in window)" }
-  denominator: { source: opendental, sql: "sum(procedurelogs.ProcFee where ProcStatus='C') - sum(adjustments.AdjAmt)" }
-  cross_source: false
-  grain: [date, location, provider]
-production_per_chair_hour:
-  numerator: { source: opendental }
-  denominator: { source: opendental, derived: chair_hours_scheduled }
-ar_aging_bucket:
-  source: opendental
-  optionally_reconciles_to: { source: quickbooks, entity: AgedReceivables }
-labor_cost_pct:
-  numerator: { source: gusto_or_qbo_je, metric: gross_wages }
-  denominator: { source: opendental, metric: collections }
-  cross_source: true
-  freshness_sla: 24h
+┌─────────────────────────────────────────────────────────────────────┐
+│ ◉ Denta          [Location ▾]    [⌘K]    [🔔]    [Avatar ▾]       │
+├──────────┬──────────────────────────────────────────┬───────────────┤
+│ Nav 200px│           Main Content                   │ Copilot 360px │
+│          │                                          │               │
+│ Dashboard│  (varies per page — see below)           │ [💬 Agent]    │
+│ Schedule │                                          │               │
+│ Patients │                                          │ Streaming     │
+│ Claims   │                                          │ tool cards    │
+│ Recall   │                                          │ HITL cards    │
+│ Reports  │                                          │ citations     │
+│ Inventory│                                          │               │
+│ Payroll  │                                          │ [Voice 🎙]    │
+│ Voice    │                                          │               │
+│ Settings │                                          │ [Input ____]  │
+│          │                                          │ [Send]        │
+├──────────┴──────────────────────────────────────────┴───────────────┤
+│ Status bar: "Connected to Open Dental ✓  QuickBooks ✓  Agent idle" │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-Every agent answer cites the semantic layer key + source + run timestamp. No metric is computed inline in the LLM.
+Key rules:
+- Left nav: 200px, icon+label, collapsible to 56px icon-only. Active item has accent bg, not bold text.
+- Main content: fluid. Never wider than 1200px centered. Always has breadcrumb.
+- Right copilot: 360px fixed. Collapsible to 48px icon strip. Toggle via ⌘K or click. The copilot shares the agent thread — conversations persist across page changes. When copilot is collapsed, the main content takes the full width.
+- Status bar at bottom: connection health for Open Dental, QuickBooks, Sarvam. Agent status (idle/thinking/waiting-for-approval).
+- NO floating chat bubbles. NO bottom-right circles. The copilot is structural, not a widget.
 
----
+### 2B. Dashboard
 
-### PART D — Full-Build Feature Specs
+The dashboard is the MOST IMPORTANT screen. v1's was "sparse and worst." Fix:
 
-**D1. Automated Scheduling.** Inputs: chair-time available (per operatory, per provider, per appointment type from `appointmenttype.Pattern`), production goal gap, recall pool (patients with `recall.DateDue ≤ today + 30d` and no future appointment). Gap-finding algorithm: bin today's day into 5-min slots; mark slots blocked by existing appointments using OD's `Pattern` 'X'/'/' encoding; for each candidate procedure type compute "fitness" = procedure_value × match(provider_skill) × match(chair_constraint) × patient_lift_score. Recall scoring rubric: 0.4·time_since_last_recall_due + 0.2·unscheduled_tp_value/practice_avg + 0.2·prior_show_rate + 0.1·has_active_insurance + 0.1·last_contact_recency. HITL approval card design: patient, slot, provider, procedure, fee, insurance estimate, recall reason. One-click Approve fires `appointments POST` with `pattern`, `AppointmentTypeNum`, `OpNum`, `ProvNum`. Audit row: `actor_id, agent_run_id, tool_call_id, before_state, after_state`. Write-back idempotency via `Idempotency-Key` header (client-side dedupe; OD ignores but our middleware checks).
-
-**D2. Outbound Voice (WebRTC simulation).** Two-tab architecture: operator tab `/voice/desk` mounts `LiveKitClient` and subscribes to room `call-{call_id}` with role `agent_observer`; simulated patient tab `/voice/patient/{call_id}` joins same room with role `patient`. Server uses `livekit-server-sdk` to mint tokens. Conversation graph (LangGraph): nodes `greet → identify → reason_for_call → propose_slot → handle_objection → confirm → close`, edges conditional on `intent_classifier.next`. Sarvam pipeline parameters per LiveKit docs: STT `flush_signal=True`, `min_endpointing_delay=0.07`, `turn_detection="stt"` (Sarvam plugin handles VAD internally — do not pass `vad` to `AgentSession`); TTS `bulbul:v3` `voice="aditya"`, sample_rate 24000; LLM `livekit.plugins.sarvam.LLM(model="sarvam-30b")` for routing, `sarvam-105b-32k` for the first-sentence planner. Manual-takeover button publishes a `takeover` data message; agent pipeline pauses its TTS publisher; operator mic is unmuted on operator tab; on `hand_back`, agent resumes from the last persisted graph state. Transcript persistence: every utterance written to `voice_transcripts(call_id, speaker, text, t_start_ms, stt_conf)` plus `voice_audio_segments` blob in S3 (recording is local to demo, off in prod default). Audit: each tool call from the call has `call_id` and `turn_idx`.
-
-**D3. Accounting-Ready Reports.** Daysheet generator: pulls OD `procedurelogs` + `payments` + `claimprocs` for date X; categorizes by provider, op, payment type; computes production, collections, write-offs, deposits. Renders to a server-side PDF (Playwright print-to-PDF of an internal `/print/daysheet/{date}` page styled with the same design tokens — so the printed artifact is on-brand). Month-close packet: `MonthCloseRun` aggregates 4 daysheets/wk × 4–5 wks, runs QBO `/reports/ProfitAndLoss` + `BalanceSheet` + `AgedReceivables` (cash and accrual side-by-side), generates JE postings, holds them in `pending_journal_entries`, requests HITL approval card "Confirm 23 entries · $182,400 in production, $174,820 collected." On approve, posts via QBO `POST /journalentry` one at a time with idempotency keys and writes the QBO `Id` back to `pending_journal_entries.qbo_id`. Failure handling: any non-2xx pauses the run, surfaces the offending JE in the Ops Cockpit with the QBO error verbatim, lets the operator fix and retry.
-
----
-
-### PART E — Pipeline Preview Specs (the honest three)
-
-**E1. Inventory.** Screens: `InventoryHome` (empty state designed, not slop — illustration is a single line drawing of a supply drawer, no purple, no gradients), `SupplierList` (showing the supplier rows fetched from QBO `Vendor` as a real signal), `ReorderDraft` (where the agent can produce a draft against historical bill patterns). Agent dialog template: *"I'm not reading live operatory inventory counts yet — that needs a barcode scanner integration or a manual count flow. I can see you spent $4,820 with Patterson Dental in the last 90 days and your average reorder cadence is 31 days. Want me to draft this month's reorder?"* The honest dialog is the feature.
-
-**E2. Inbound Voice.** Screens: `InboundQueue` (empty real-time list with a "No live calls — telephony bridge not connected" banner that links to a `docs/inbound-telephony.md` explaining the Twilio path), `CallSimulator` (lets demo viewer initiate a simulated inbound call against the same Sarvam pipeline as outbound — proves the pipeline works), `ScheduledFollowups` (real data from OD). Agent dialog: *"I can answer simulated calls right now. Production telephony needs a Twilio number and a SIP bridge — that's a 2-day task documented in `docs/inbound-telephony.md`."*
-
-**E3. Payroll.** Screens: `PayrollPreview` (real Gusto demo company `Employees`, `PaySchedules`, `Compensations` reads), `RunBuilder` (dental-aware pre-fill: hygienist hours from OD `appointments.ProvHyg` × `Pattern` length, dentist collections share from `claimprocs.InsPayAmt`+`payments`, TC commission), `ApprovalGate` (the gate that does NOT post). Agent dialog: *"I've built the dental-specific payroll preview using your real Gusto demo data. Posting actual payroll requires Gusto's Partnerships approval — that's a 2-week review I haven't initiated. I can export this to a QBO JournalEntry instead so your books are right."*
-
-**E4. The honest-preview UX language (enforced by linter):**
-- "in our pipeline" — allowed; "coming soon" — allowed
-- "wired up" / "not wired up yet" — preferred
-- "I don't have X yet — here's what I CAN do" — required pattern
-- Banned: "We're working on it," "This feature is currently unavailable," any "🚧" / "🔧" emoji, any greyed-out screen with a "Premium" pill.
-
----
-
-### PART F — Design System V2
-
-**F1. Huddle-view aesthetic.** Density 3/10. Background atmospheric (not flat #000): a layered radial gradient of #0A0E0D → #0F1413 → #07090A. Type Fraunces 28pt for date, Inter Tight 14/16 for body, Geist Mono for numbers. One accent #0F6B5C (a deep teal — chosen because it's far from the #6366F1 indigo-purple "AI default" and reads as clinical-confident, not consumer-cheerful). Targets ≥56px (voice-first, glance-distance UX). Motion 200ms cubic-bezier(0.22,1,0.36,1) on enter, no scale, opacity+y-translate only.
-
-**F2. Ops-cockpit aesthetic.** Density 8/10. Tri-pane 220/center/336. Tabular nums everywhere. ⌘K is the only modal. Hover states explicit on every row. Borders 1px solid var(--line-1) — never shadow-based separators (shadows in dense UIs read as slop). Linear-grade typography rhythm: 13/16 body, 11/14 meta, 24/28 H1.
-
-**F3. Shared tokens** (`packages/tokens/`, exported as CSS vars + Tailwind preset):
-- font.display: Fraunces (founder voice and section heads only — used sparingly)
-- font.body: Inter Tight (NOT Inter — distinct, intentional)
-- font.mono: Geist Mono
-- color.accent: #0F6B5C
-- color.bg.0: #07090A · bg.1 #0A0E0D · bg.2 #0F1413
-- color.line.1: rgba(255,255,255,0.06)
-- radius: 8px (banned: 16/24 — too consumer)
-- motion.duration: 200ms · motion.ease: cubic-bezier(0.22,1,0.36,1)
-- grid: 4px
-
-**F4. The 60-second look-test rubric.** Codex captures a screenshot, opens it with `view_image` after every page change, self-grades against:
-1. Is there a single dominant color, not a gradient zoo?
-2. Is the page using Inter Tight + Fraunces + Geist Mono and NOT Inter/Roboto/system?
-3. Does every interactive element have a visible hover and focus ring?
-4. Are numbers in tabular-nums?
-5. Is the empty state authored, not a default illustration?
-6. Are there fewer than 3 icons per screen, each load-bearing?
-7. Is the layout asymmetric (not three-card-grid)?
-8. Are headings substantive ("Tuesday, May 19") not generic ("Welcome back, User")?
-9. Does the page survive without color (run it through a grayscale filter — does hierarchy hold)?
-10. Would a dentist say "this is mine" or "this is software"?
-
-Any "no" fails the goal. The rubric is the gate.
-
-**F5. Anti-AI-slop fingerprint catalog (linter enforced, eslint+stylelint+custom Playwright DOM walker):**
-1. Purple/indigo accent (#6366F1, #8B5CF6, #A855F7) → fail
-2. `bg-gradient-to-r from-purple-* to-blue-*` class → fail
-3. Inter (un-tightened) as primary → fail
-4. Three children with identical card heights inside a grid-cols-3 → warn (allowed if explicitly tagged `data-grid="intentional"`)
-5. Colored-left-border card (`border-l-4 border-l-{color}`) → fail
-6. Default shadcn shadow on cards (`shadow-sm` from default theme) → fail
-7. lucide-react icon without a sibling text label or `aria-label` and `data-icon-purpose` → fail
-8. `h-screen` instead of `min-h-[100dvh]` → fail
-9. Missing `:focus-visible` ring on interactive → fail
-10. `bg-white` + `text-slate-*` only (no committed theme) → fail
-11. Headline matches /built for the modern (team|workflow|practice)/i → fail
-12. `rounded-2xl` or larger on dense Ops surfaces → fail
-13. Empty state using stock illustration filename (e.g. `empty.svg`, `no-data.svg`) → fail
-14. Hero copy "Get Started Free" without a second specific verb → warn
-15. Emoji in production UI (✨ 🚀 ⚡️ 💎) → fail
-
----
-
-### PART G — Agent Architecture V2
-
-**G1. Topology.** LangGraph 1.2.x supervisor (`create_supervisor()`) over six subagents. Supervisor uses `sarvam-105b-32k` for routing reasoning, subagents use `sarvam-30b` (16k variant) except Reporting and Claims which use `sarvam-105b` for legal-tone drafting. State carries `(tenant_id, user_id, surface, semantic_layer_version)`. Each subagent is a Pydantic AI `Agent[Deps, Output]`.
-
-Subagents:
-- **InfoAgent** — read-only Q&A; tools `sql_query(semantic_metric, filters)`, `pgvector_search(query, k)`, `cite_source(ref)`. Output type `GroundedAnswer` (text + list of `Citation{source, ref, run_at}`).
-- **SchedulingAgent** — `slots_find`, `recall_score_batch`, `appointment_book`, `appointment_break`, `appointment_confirm`. All writes require `HITLToken`.
-- **VoiceAgent** — orchestrates calls; tools `call_start`, `call_takeover_request`, `call_end`, `call_transcript_get`, `schedule_book` (delegates to SchedulingAgent).
-- **ReportingAgent** — `daysheet_generate`, `month_close_build`, `qbo_post_je`, `qbo_post_payment`, `qbo_post_deposit`, `report_export_pdf`. All QBO writes HITL.
-- **ClaimsAgent** — `claim_get`, `claim_post`, `claim_appeal_draft`, `claim_post_appeal`, `claimproc_adjust`. All writes HITL.
-- **PreviewAgent** — `preview_explain(feature)`, `preview_draft_workflow(feature)`. Returns the honest dialog templates from E1–E3.
-
-**G2. Multi-source semantic layer YAML** (see C4) — single source of truth keyed by metric name; the agent loads it on startup; metrics reference it by key. No agent reads tables directly outside the layer.
-
-**G3. Tool catalogue (full list, Pydantic v2 typed args):**
 ```
-# Open Dental
-od_patient_get, od_patient_list, od_patient_search
-od_appointment_list, od_appointment_get, od_appointment_create,
-od_appointment_break, od_appointment_confirm, od_appointment_slots_find
-od_appointment_slots_websched
-od_procedurelog_list, od_procedurelog_get
-od_procedurecode_list
-od_claim_list, od_claim_get, od_claim_create, od_claim_update
-od_claimproc_list, od_claimproc_update, od_claimproc_insadjust
-od_payment_list, od_payment_create
-od_recall_list, od_recall_score
-od_provider_list, od_operatory_list, od_carrier_list, od_insplan_get
-od_subscription_create
-# QuickBooks
-qbo_customer_upsert, qbo_invoice_create, qbo_payment_create,
-qbo_deposit_create, qbo_journalentry_create, qbo_creditmemo_create,
-qbo_report_pnl, qbo_report_balance, qbo_report_ar_aging
-# Gusto (demo)
-gusto_employee_list, gusto_paystub_list, gusto_compensation_list,
-gusto_payroll_preview (read-only)
-# Semantic / Analytics
-sql_query, metric_compute, pgvector_search, cite_source
-# Voice
-call_start, call_end, call_takeover, call_transcript_get
-# HITL
-hitl_request, hitl_resolve
-# Audit
-audit_emit
+┌─ Dashboard ─────────────────────────────────────────────────────┐
+│                                                                 │
+│  Today: Tuesday, May 19, 2026                                   │
+│                                                                 │
+│  ┌─ Production ──────┐ ┌─ Collections ───────┐ ┌─ Patients ──┐ │
+│  │ $7,800 / $9,200   │ │ 96.2%  ↑ 1.4pp     │ │ 24 today    │ │
+│  │ [████████░░] 85%  │ │ Target: 98%         │ │ 3 new       │ │
+│  │ Gap: -$1,400      │ │ MTD: $142,800       │ │ 2 no-show   │ │
+│  └───────────────────┘ └─────────────────────┘ └─────────────┘ │
+│                                                                 │
+│  ┌─ Production Trend (30d) ────────────────────────────────────┐│
+│  │  [Area chart: daily production vs target, accent fill]      ││
+│  │  Hover: shows day + value + delta                           ││
+│  └─────────────────────────────────────────────────────────────┘│
+│                                                                 │
+│  ┌─ Provider Scorecards ─────┐ ┌─ Schedule Gaps Today ────────┐│
+│  │ Dr. Patel   $2,450  ████  │ │ 10:30 AM  Op 2  60min  hyg  ││
+│  │ Dr. Kim     $1,890  ███   │ │  2:15 PM  Op 1  45min  rest ││
+│  │ Hyg. Torres $1,200  ██   │ │ [Fill gaps →]               ││
+│  │ Hyg. Adams  $  940  █    │ │                              ││
+│  │ [View all →]              │ │                              ││
+│  └───────────────────────────┘ └──────────────────────────────┘│
+│                                                                 │
+│  ┌─ AR Aging ────────────────┐ ┌─ Open Claims ───────────────┐│
+│  │ 0-30   $42,100  [████]    │ │ 12 claims > 30d  $18,200    ││
+│  │ 31-60  $18,200  [██]      │ │  4 claims > 60d  $ 6,800    ││
+│  │ 61-90  $ 9,400  [█]       │ │  2 claims > 90d  $ 3,100    ││
+│  │ 90+    $ 4,200  [░]       │ │ [Review claims →]           ││
+│  └───────────────────────────┘ └──────────────────────────────┘│
+│                                                                 │
+│  ┌─ This Week ───────────────────────────────────────────────┐ │
+│  │ Mon $8,200 ✓ | Tue $7,800 ◉ | Wed $— | Thu $— | Fri $—  │ │
+│  │ Week target: $46,000  |  Pace: on track                   │ │
+│  └───────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────┘
 ```
-Every tool: Pydantic v2 args model + return model + Casbin policy `g, role, action, resource`. The supervisor refuses any tool call that fails policy and emits an audit row.
 
-**G4. HITL approval card variants per action class:**
-- `SingleWrite` — one row of "before → after," Approve / Edit / Deny
-- `BatchWrite` — collapsible list with per-item edit; "Approve All" requires the operator to type a count
-- `FinancialPost` — shows the JE/Invoice T-account preview; secondary "Show in QBO sandbox after post" toggle
-- `VoiceConfirm` — for outbound voice booking confirmations, fires after patient says yes; surfaces transcript snippet that triggered
+Dashboard rules:
+- TOP ROW: 3 KPI cards. Each: metric name (small), value (large, Geist Mono, tabular-nums), target, delta with directional arrow, mini progress bar or sparkline. Green/amber/red border-left (2px) based on target proximity. Not purple. Not gradient.
+- CHARTS: Recharts with custom theme. Area chart for production trend (accent fill at 8% opacity, not solid). No default Recharts colors — use the design tokens. Tooltips show exact values + source table.
+- PROVIDER SCORECARDS: horizontal bar chart or inline bars. Sorted by production. Clickable → opens `/providers/[id]`.
+- SCHEDULE GAPS: today's unfilled slots. Each row: time, operatory, duration, type (hyg/restorative). "Fill gaps" CTA → triggers the Scheduling Agent in the copilot.
+- AR AGING: stacked horizontal bar. Each bucket clickable → filters Claims page.
+- OPEN CLAIMS: counts by age bucket. Clickable → Claims page filtered.
+- WEEK VIEW: mini calendar strip. Past days show actual production (green check if ≥ target). Today is active. Future days show scheduled.
 
-**G5. Memory + grounding + citation.** AGENTS.md at repo root (immutable contract, ≤32 KiB). Per-tenant memories at `~/.codex/memory/denta-{tenant}.md` for Codex itself; runtime agent memory is Postgres rows (`agent_memories(tenant, key, value, created_at, last_used)`) NOT scraped from logs. Every grounded answer includes at minimum one `Citation` linking to the semantic-layer metric and the source query hash. Pgvector store for unstructured notes (op notes, EOB PDFs OCR'd, Jack Beecher's essays, Levin Group reference docs) embedded via `text-embedding-3-large`.
+### 2C. Schedule Page
+
+```
+┌─ Schedule ──────────────────────────────────────────────────────┐
+│ [← Prev]  Tuesday, May 19, 2026  [Next →]  [Day|Week] [+ New] │
+│                                                                 │
+│  Time   │ Op 1 (Dr. Patel)  │ Op 2 (Hyg. Torres)│ Op 3 (rest) │
+│  8:00   │ ██ Johnson, M     │ ██ Garcia, L       │             │
+│  8:30   │ ██ D2740 Crown    │ ██ D1110 Prophy    │             │
+│  9:00   │ ██                │ ██                  │ ██ Lee, K   │
+│  9:30   │ ░░ (available)    │ ██ Rivera, S        │ ██ D0120    │
+│  10:00  │ ██ Chen, W        │ ██ D1110 Prophy     │ ██          │
+│  10:30  │ ░░ GAP 60min      │ ░░ GAP 30min        │ ██ Park, J  │
+│  ...    │                   │                     │             │
+│                                                                 │
+│  Legend: ██ Booked  ░░ Available  🔴 No-show  🟡 Unconfirmed    │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+- Operatory columns. Color-coded by status. Click a slot → appointment detail sheet slides up from bottom (Vaul drawer pattern). Click a gap → copilot suggests recall patients to fill it.
+- Provider filter row at top. Multi-select.
+- Time column: 30-min increments. Scroll if needed. Current time has a red horizontal rule across all columns.
+
+### 2D. Claims Page
+
+```
+┌─ Claims ────────────────────────────────────────────────────────┐
+│ [All | Draft | Submitted | Paid | Denied | Appealed] [Search]  │
+│ [Carrier ▾] [Provider ▾] [Age ▾] [Date range]                  │
+│                                                                 │
+│  Claim #  │ Patient     │ Provider  │ Amount  │ Status │ Age    │
+│  4471     │ Johnson, M  │ Dr. Patel │ $1,240  │ ⬤ Paid │ 18d   │
+│  4472     │ Garcia, L   │ Hyg.Torres│ $  380  │ ⬤ Sub  │ 12d   │
+│  4473     │ Lee, K      │ Dr. Kim   │ $2,100  │ 🔴 Den │ 64d   │
+│  4474     │ Rivera, S   │ Hyg.Adams │ $  280  │ ⬤ Draft│  2d   │
+│  ...      │             │           │         │        │        │
+│                                                                 │
+│  [Post selected claims]  [Appeal denied]  [Export]              │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+- Data table with sortable columns, fixed header, row hover highlight, batch selection checkboxes.
+- Status pills: Draft (gray), Submitted (blue), Paid (green), Denied (red), Appealed (amber). NOT emoji — small colored dots + text.
+- "Post selected claims" → triggers Claims Agent in copilot → HITL approval card appears in copilot panel.
+- Click a row → detail sheet with claim line items, CDT codes, insurance info, EOB if available, timeline of status changes.
+
+### 2E. Copilot Panel (RIGHT SIDE — the most important UX element)
+
+```
+┌─ Copilot ──────────────────────────┐
+│ Denta AI                    [─] [×]│
+│────────────────────────────────────│
+│                                    │
+│ ┌─ Agent message ───────────────┐  │
+│ │ Your collection rate for L3   │  │
+│ │ dropped to 92% this month.    │  │
+│ │ I found 8 unpaid claims from  │  │
+│ │ Delta Dental, all 60+ days.   │  │
+│ │                               │  │
+│ │ ┌─ Citation ────────────────┐ │  │
+│ │ │ claims #4473, #4481...    │ │  │
+│ │ │ Source: claims table      │ │  │
+│ │ └───────────────────────────┘ │  │
+│ └───────────────────────────────┘  │
+│                                    │
+│ ┌─ Tool Call Card ──────────────┐  │
+│ │ 🔧 sql_query                  │  │
+│ │ metric: open_claims_aging     │  │
+│ │ filter: carrier="Delta Dental"│  │
+│ │ Status: ✓ Complete (0.8s)     │  │
+│ │ [Expand result →]             │  │
+│ └───────────────────────────────┘  │
+│                                    │
+│ ┌─ HITL Approval Card ─────────┐  │
+│ │ ⚠ Post 3 claims to Delta     │  │
+│ │                               │  │
+│ │ Claim #4473  $2,100  Lee, K   │  │
+│ │ Claim #4481  $1,680  Park, J  │  │
+│ │ Claim #4489  $  940  Chen, W  │  │
+│ │                               │  │
+│ │ Total: $4,720                 │  │
+│ │                               │  │
+│ │ [✓ Approve]  [✏ Edit]  [✗ Deny]│ │
+│ └───────────────────────────────┘  │
+│                                    │
+│ ┌─ Voice Mode ─────────────────┐  │
+│ │ [🎙 Tap to speak]            │  │
+│ │ Or type below                 │  │
+│ └───────────────────────────────┘  │
+│                                    │
+│ ┌──────────────────────────────┐  │
+│ │ Ask about your practice...   │  │
+│ └──────────────────────────────┘  │
+│ [Send]                             │
+└────────────────────────────────────┘
+```
+
+Copilot rules:
+- **Page-aware context**: when user is on `/claims`, the copilot auto-shows a prompt like "I can see 4 denied claims. Want me to draft appeals?" When on `/schedule`, it shows gaps. When on `/dashboard`, it offers to explain any KPI.
+- **Streaming**: tokens appear one by one. Tool call cards appear inline as the agent works. They show tool name, arguments, status (running/complete/failed), duration. Clicking expands to show raw result.
+- **HITL cards**: for any write action. Shows before/after diff. Three buttons: Approve (green), Edit (opens inline editor), Deny (red). After action: card collapses to one line "✓ 3 claims posted · audit #a4f2c1".
+- **Voice toggle**: bottom of copilot. Tap mic → VAD activates → speaks to Sarvam STT → response via Sarvam TTS → plays in browser. Transcript appears as chat messages.
+- **Slash commands**: `/schedule fill-gaps`, `/claims post-denied`, `/report daysheet`, `/report month-close`, `/recall score`. These route to the correct subagent.
+- **Citations**: every numerical answer has a small citation chip. Clicking it highlights the source row in the main content area (if on the relevant page) or opens a mini data viewer.
+
+### 2F. Marketing Home (`/`)
+
+NOT a generic SaaS landing page. This is what Jack Beecher would ship:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ Denta     [Product ▾]  [Pricing]  [Blog]  [About]    [Log in]  │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  Know your practice.                                            │
+│  Grow your practice.                                            │
+│                                                                 │
+│  The only platform that connects your clinical,                 │
+│  accounting, and payroll data — then puts an AI                 │
+│  agent on top that actually does the work.                      │
+│                                                                 │
+│  [Get started]  [See the dashboard →]                           │
+│                                                                 │
+│  ┌─ REAL PRODUCT SCREENSHOT ──────────────────────────────────┐ │
+│  │ (actual screenshot of the dashboard with real data)        │ │
+│  └────────────────────────────────────────────────────────────┘ │
+│                                                                 │
+│  Connected to:  [Open Dental logo]  [QuickBooks logo]  [Gusto] │
+│                                                                 │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  "Show me last month's P&L"                                     │
+│                                                                 │
+│  ┌─ AI Chat Demo Strip ──────────────────────────────────────┐  │
+│  │ (animated demo of agent answering a real query with       │  │
+│  │  tool calls, citations, and a chart — NOT a fake mockup)  │  │
+│  └───────────────────────────────────────────────────────────┘  │
+│                                                                 │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  What Denta automates                                           │
+│                                                                 │
+│  ┌─ Insurance Claims ──┐  ┌─ Scheduling ──────┐                │
+│  │ Auto-post claims    │  │ Fill gaps from    │                │
+│  │ Track denials       │  │ recall. AI calls  │                │
+│  │ Draft appeals       │  │ patients to book. │                │
+│  │ [Learn more →]      │  │ [Learn more →]    │                │
+│  └─────────────────────┘  └───────────────────┘                │
+│                                                                 │
+│  ┌─ Reports ───────────┐  ┌─ Voice Agent ─────┐                │
+│  │ Daysheet, P&L,      │  │ Outbound recall   │                │
+│  │ month-close. Posts   │  │ calls. Reschedule │                │
+│  │ to QuickBooks.       │  │ no-shows. Inbound │                │
+│  │ [Learn more →]       │  │ coming soon.      │                │
+│  └──────────────────────┘  └───────────────────┘                │
+│                                                                 │
+│  ┌─ Inventory ─────────┐  ┌─ Payroll ─────────┐                │
+│  │ Pipeline preview    │  │ Pipeline preview  │                │
+│  │ Track par levels    │  │ Dental-aware runs │                │
+│  │ [Join waitlist →]   │  │ [Join waitlist →] │                │
+│  └─────────────────────┘  └───────────────────┘                │
+│                                                                 │
+├─────────────────────────────────────────────────────────────────┤
+│  Pricing: Basic (free) | Pro ($X/mo) | Custom                   │
+├─────────────────────────────────────────────────────────────────┤
+│  Footer: About | Team | Blog | Careers | Legal | © 2026 Denta  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+Marketing rules:
+- Hero has REAL product screenshot, not an illustration. Capture via Playwright from the running dashboard.
+- AI chat demo strip is an ANIMATED replay of a real agent session (recorded tool calls + streaming text), not a static mockup.
+- Feature grid is 2×3, not 3×1. Each card: headline, 2-line description, CTA. Pipeline features are honest: "Pipeline preview" label + "Join waitlist" CTA instead of "Get started."
+- NO purple gradients. NO stock photography. NO emoji bullets. NO "revolutionize your practice."
+- Integrations strip shows REAL logos of Open Dental, QuickBooks, Gusto. Use official SVG marks, not stock icons.
+
+### 2G. Other Pages (wireframe briefly, build fully)
+
+- `/schedule` — calendar grid per §2C
+- `/patients` — searchable data table, click → patient detail with visit history, treatment plans, insurance, recall status
+- `/claims` — per §2D
+- `/recall` — scored recall list, batch select, "Run outbound block" button → Voice Agent
+- `/reports` — report builder: Daysheet, Month-Close, P&L, AR Aging, Provider Scorecards. Each generates PDF + optional QBO posting
+- `/inventory` — HONEST PREVIEW: real screen design, honest "pipeline" agent dialog, QBO vendor spend data
+- `/payroll` — HONEST PREVIEW: real screen with Gusto demo reads, honest "pipeline" agent dialog
+- `/voice` — voice agent control panel: call queue, live transcript, manual takeover, call history
+- `/settings` — integrations (OD/QBO/Gusto connection status), users, roles, locations, agent preferences
+- `/login` — clean, single-card, no illustration, just logo + email + password + "Sign in"
 
 ---
 
-### PART H — Phased Build Plan (13 goals)
+## 3. DESIGN SYSTEM TOKENS
 
-Each goal is a `/goal` sub-objective with: deliverables, files touched, acceptance tests, screenshot+screencast diff requirement, definition of done, anti-mock check, 60-second look-test pass.
+Write to `packages/ui/tokens.css` and wire into Tailwind v4 `@theme`:
 
-**Goal 1 — Design before code.** Storyboards B1/B2/B3 written into `docs/storyboards/*.md`; design tokens `packages/tokens/`; look-test rubric in `docs/rubric.md`; antislop linter spec in `tools/antislop/spec.md`. DoD: rubric file referenced by every later goal's acceptance.
+```css
+:root {
+  /* Background */
+  --bg-0: #FAFAF8;      /* warm near-white, not pure #FFF */
+  --bg-1: #F3F3F0;      /* subtle section bg */
+  --bg-2: #E8E8E4;      /* card hover */
+  --bg-surface: #FFFFFF; /* cards, modals */
 
-**Goal 2 — Storybook wireframes.** Every screen in B1/B2/B3 rendered in Storybook 8 with the v2 tokens and *no* lorem text — values are typed placeholders ("[production goal]") clearly marked. Anti-mock check: zero numeric literals outside `__fixtures__` files.
+  /* Dark mode */
+  --dark-bg-0: #0B0C0E;
+  --dark-bg-1: #13141A;
+  --dark-bg-2: #1C1D24;
+  --dark-bg-surface: #1A1B22;
 
-**Goal 3 — Auth + RBAC + tenant skeleton.** Audit what survives from commit 55124fb. Per-file survival rule: if a file has zero shadcn-default classes AND passes the antislop linter AND has tests, it stays. Otherwise rewrite. Casbin policy file shipped. NextAuth (Auth.js v5) with tenant scoping. Acceptance: cross-tenant access denied test passes.
+  /* Foreground */
+  --fg-0: #0E0F11;      /* primary text */
+  --fg-1: #4B4D52;      /* secondary */
+  --fg-2: #8B8D93;      /* tertiary/placeholder */
 
-**Goal 4 — Open Dental client + cache.** `packages/opendental_client/` with all endpoints in Part C1, `apps/api/services/od_cache.py` for write-through Postgres, webhook subscriber. Acceptance: hitting `/api/practices/{id}/appointments?date=today` returns identical JSON whether OD is reachable or the cache is warm; throttle never tripped during a 60s soak test.
+  /* Accent — one only, clinical teal */
+  --accent: #0D7C66;
+  --accent-hover: #0A6B58;
+  --accent-subtle: rgba(13, 124, 102, 0.08);
 
-**Goal 5 — QuickBooks Sandbox client.** OAuth round-trip, entity mappings in Part C2, idempotent JE poster. Acceptance: create a real `JournalEntry` in a real sandbox company and verify via QBO UI.
+  /* Semantic */
+  --positive: #1A7F4C;
+  --warning: #B8860B;
+  --danger: #C03030;
 
-**Goal 6 — Gusto demo client OR preview.** Demo client implements reads; PreviewAgent implements write screens. Acceptance: payroll preview shows real demo employees AND the honest dialog renders verbatim from E4.
+  /* Borders */
+  --line-1: rgba(0, 0, 0, 0.06);
+  --line-2: rgba(0, 0, 0, 0.12);
 
-**Goal 7 — Marketing site + Huddle View + Ops Cockpit.** Two-surface app with REAL data from goals 4–6. Marketing has only two teaser screens. Acceptance: load Huddle View on a freshly-onboarded tenant pointed at OD test database — production, collections, recall list all populate from live API; antislop linter passes on every route.
+  /* Typography */
+  --font-body: 'Inter Tight', system-ui;
+  --font-mono: 'Geist Mono', 'SF Mono', monospace;
+  --font-display: 'Fraunces', Georgia, serif;
 
-**Goal 8 — Agent v2 supervisor + InfoAgent.** LangGraph supervisor wired; semantic layer loaded; InfoAgent answers KPI questions with citations. Acceptance: "why is L3 collection rate down?" returns a grounded answer in <3s with at least 2 citations pointing to real OD ClaimNums.
+  /* Spacing: 4px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
 
-**Goal 9 — SchedulingAgent + automated scheduling.** Full B1 flow operational. Acceptance: from a clean OD test DB state, the agent can fill one of two open slots end-to-end with HITL; OD shows the appointment.
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 
-**Goal 10 — ReportingAgent + accounting-ready reports.** Daysheet PDF + month-close packet + QBO posting. Acceptance: a full month-close run produces a PDF that opens, posts ≥10 JEs visible in QBO sandbox, and reconciles to within $0.01.
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration: 200ms;
 
-**Goal 11 — VoiceAgent + WebRTC outbound.** Full B3 flow. Acceptance: a recorded simulated call books an appointment; takeover and hand-back both work; transcripts persisted; audit trail complete.
+  /* Row density */
+  --row-height: 32px;
+  --row-height-compact: 28px;
+}
+```
 
-**Goal 12 — PreviewAgent + 3 honest screens.** E1/E2/E3 ship with the exact dialog language. Acceptance: linter passes for honest-preview phrasing on every screen.
-
-**Goal 13 — Eval harness, observability, deploy, demo film.** Logfire wired to every agent run; pgvector eval suite (50 graded Q/A pairs across the semantic layer); Playwright records the demo film unattended; ffmpeg composites narration over the screencast. Acceptance: `make demo` runs end-to-end with zero manual input, produces `dist/demo.mp4` ≤3 min, every rubric question is `yes` on every captured frame, no antislop lint failure anywhere in the bundle.
-
----
-
-### PART I — The MISSION.md /goal Prompt (paste into Codex)
-
-````
-/goal Build Denta v2 to the felt-experience target paragraph below. Resume from
-repo root /Users/mohanganesh/trydenta/denta at commit 55124fb. Replace any file
-that fails the "real dentist would trust this" test in Part F4; keep any file
-that passes. Run for as many turns as needed; do not stop until STATUS:
-COMPLETE conditions are all true.
-
-# FELT EXPERIENCE TARGET
-[Embed Part A2 verbatim.]
-
-# STORYBOARDS (CANONICAL — these are acceptance fixtures)
-[Embed Part B1, B2, B3 verbatim.]
-
-# HARD RULES
-- No mock data anywhere outside __fixtures__/. Every number on every screen
-  must trace to Open Dental, QuickBooks Online sandbox, Gusto demo, or
-  pgvector — and cite its source. If a metric has no real source, the agent
-  must say so out loud using the honest-preview phrasing in Part E4.
-- No AI slop. The antislop linter in tools/antislop/ runs in CI and blocks
-  merges. Catalog in Part F5.
-- No fake capability. Inventory, Inbound Voice, Payroll are honest previews.
-  The agent must NEVER imply it has live inventory counts, live inbound calls,
-  or write access to payroll.
-- The agent ALWAYS cites its sources. A GroundedAnswer without Citation[] is
-  a bug.
-- HITL is mandatory for every write to Open Dental, QBO, or Gusto. No
-  exceptions. HITLToken is non-forgeable (signed, scoped, single-use).
-
-# AGENTS.md CONTENT (write to repo root, then never edit)
-[Embed: stack, conventions, file layout, naming, ban list, semantic layer
-contract, tool registration rules, HITL token contract, audit row schema.]
-
-# 13 GOALS WITH FULL ACCEPTANCE TESTS
-[Embed Part H verbatim, including per-goal screenshot diff requirement and
-60-second look-test pass.]
-
-# DEMO FILM SCRIPT (the final acceptance test)
-[0:00–0:30] Sara opens Huddle View on a fresh OD test DB. Production gap
-$1,400 visible. Agent volunteers fill suggestions. Sara approves one. OD
-write-back confirmed visually in a side-by-side OD UI screenshot.
-
-[0:30–1:30] Outbound call to simulated patient (browser tab). Sarvam voice,
-real STT/TTS, real LangGraph conversation. Reschedule confirmed. HITL
-approval posts to OD. Open Dental UI shows updated appointment.
-
-[1:30–2:15] Marcus opens Ops Cockpit. ⌘K "why is L3 collection rate down?"
-InfoAgent answers with SQL grounding and at least 2 citations to real
-ClaimNums. Marcus says "draft appeal letters." BatchWrite HITL. Approves.
-ClaimsAgent posts to OD. QBO sandbox shows nothing yet (claims are OD-side).
-
-[2:15–3:00] End of day. ReportingAgent generates daysheet PDF. Posts 8+
-JournalEntries to QBO sandbox with HITL. Side-by-side QBO UI before/after.
-Final shot: agent generates month-close packet PDF; the PDF opens; cash and
-accrual P&Ls reconcile within $0.01.
-
-Codex captures this via Playwright video + ffmpeg audio overlay. The output
-file is dist/demo.mp4. No manual intervention. No broken steps. No AI-slop
-frame.
-
-# 60-SECOND LOOK-TEST RUBRIC
-[Embed Part F4 verbatim — 10 yes/no questions; Codex captures screenshot,
-runs view_image, self-grades, fails the goal if any answer is "no".]
-
-# ANTISLOP LINTER SPEC
-[Embed Part F5 verbatim. tools/antislop/ implements: eslint plugin for class
-strings, stylelint plugin for color tokens, Playwright DOM walker for
-runtime checks (focus rings, hover states, computed colors). CI gate.]
-
-# RESUME-FROM-55124fb INSTRUCTIONS
-- Diff every file in apps/web/ against the antislop linter. If any fail,
-  rewrite to the v2 design system.
-- Diff every API route against the "real source" rule. If any returns
-  seed-only data, rewrite to hit Open Dental cache.
-- Keep the auth/RBAC skeleton if it passes; otherwise rewrite per Goal 3.
-- The old MISSION.md is dead. This one is the contract.
-
-# COMPACTION PROTOCOL
-After every /compact: re-read MISSION.md, AGENTS.md, PLAN.md, STATUS.md, and
-the last 30 commits. Re-affirm felt-experience target. Re-check rubric on
-the most recently changed surface before continuing.
-
-# STOP CONDITIONS — STATUS: COMPLETE only when ALL are true
-(a) All 13 goals report green in STATUS.md
-(b) dist/demo.mp4 plays start-to-finish; ffprobe confirms 3:00 ± 5s
-(c) Every page passes the 60-second look-test (screenshot rubric green)
-(d) Antislop linter, secret scanner (trufflehog), and audit-row schema
-    validator all green in CI
-(e) `make demo` runs unattended from a fresh clone + .env with real OD,
-    QBO sandbox, Gusto demo, Sarvam keys
-(f) No occurrence of banned phrases (Part E4) anywhere in built JS bundle
-(g) Honest-preview screens render with their canonical agent dialog
-````
+Typography rules:
+- Inter Tight (NOT Inter) for all body/UI via `next/font/local`
+- Geist Mono for ALL numbers, claim IDs, amounts, dates, KPIs — `font-variant-numeric: tabular-nums`
+- Fraunces for the marketing hero and founder letter ONLY — never inside the product app
+- Display sizes: 32/36 H1, 24/28 H2, 18/22 H3, 14/18 body, 12/16 meta
+- Letter-spacing: -0.02em on display, 0 on body, +0.04em on uppercase labels
 
 ---
 
-### PART J — Pre-flight Checklist (run before pasting MISSION.md)
+## 4. ANTI-AI-SLOP LINTER (`tools/antislop/`)
 
-1. **Open Dental dev key**: Email vendor.relations@opendental.com with company name, contact, mailing address, the API resources requested (read/create/update for patients, appointments, procedurelogs, claims, claimprocs, payments, recalls, subscriptions), and "Solo developer building dental analytics + agent product, see trydenta.com for the analytics surface, building agentic layer on top." Lead time 1–3 business days. For demo, use the published test credentials immediately: `Authorization: ODFHIR NFF6i0KrXrxDkZHt/VzkmZEaUWOjnQX2z` against `https://api.opendental.com/api/v1`.
-2. **QuickBooks Online sandbox**: developer.intuit.com → create account → app "Denta Dev" with scope `com.intuit.quickbooks.accounting` → copy Client ID + Client Secret → set redirect URI `http://localhost:3000/api/auth/intuit/callback` → run OAuth flow once → store refresh_token + realmId in `.env`. Pin `minorversion=75` per Intuit's Aug 2025 deprecation notice.
-3. **Gusto demo**: docs.gusto.com signup → create Organization "Denta Dev" → create Application with redirect `http://localhost:3000/api/auth/gusto/callback` → POST `/oauth/token` with `grant_type=system_access` → POST `/v1/partner_managed_companies` to spawn a demo company → store `company_uuid`, access_token, refresh_token. Do NOT request production keys until after MVP demo.
-4. **Sarvam keys**: dashboard.sarvam.ai → API Keys → create key → verify against `wss://api.sarvam.ai/speech-to-text-streaming` with `saaras:v3` and `wss://api.sarvam.ai/text-to-speech/stream` with `bulbul:v3 voice=aditya`.
-5. **GitHub Actions secrets**: `OPENDENTAL_DEV_KEY`, `OPENDENTAL_CUST_KEY`, `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `QBO_REFRESH_TOKEN`, `QBO_REALM_ID`, `GUSTO_CLIENT_ID`, `GUSTO_CLIENT_SECRET`, `GUSTO_COMPANY_TOKEN`, `SARVAM_API_KEY`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `OPENAI_API_KEY` (for embeddings only), `DATABASE_URL`, `LOGFIRE_TOKEN`.
-6. **Codex config** (`~/.codex/config.toml`):
-   ```
-   [features]
-   goals = true
-   memories = true
+Build this as a real ESLint plugin + Playwright DOM checker. `pnpm antislop` runs it. Must pass before any goal is marked done.
 
-   [memories]
-   disable_on_external_context = false
-   min_rate_limit_remaining_percent = 20
+**Forbidden patterns (auto-fail):**
+1. `from-purple-*`, `to-pink-*`, `bg-gradient-to-*` in any product page
+2. `text-gradient` or any CSS `background-clip: text` gradient
+3. Three sibling cards with identical structure inside `grid-cols-3` without `data-grid="intentional"`
+4. Default shadcn shadows (`shadow-sm`, `shadow-md` from default config)
+5. `lucide-react` icon without adjacent text label or `aria-label` + `data-icon-purpose`
+6. `h-screen` (use `min-h-dvh`)
+7. Missing `:focus-visible` ring on any interactive element
+8. Headline matching `/built for the modern|supercharge|unleash|revolutionize|seamlessly/i`
+9. Emoji in product UI copy (✨ 🚀 ⚡ 💎 🎉 💡 🔧 🚧)
+10. `rounded-2xl` or `rounded-3xl` on dense data surfaces
+11. Stock illustration URLs (`undraw.co`, `storyset.com`, `unsplash.com`)
+12. Missing `font-variant-numeric: tabular-nums` on elements containing `$` or `%`
+13. `Inter` without `Tight` variant (catch `font-family: 'Inter'` without `Tight`)
+14. Any `color: purple` or `color: violet` or `#6366F1` or `#8B5CF6`
+15. Generic empty state text ("No data available" — must be contextual: "No claims match these filters")
 
-   [mcp_servers.playwright]
-   command = "npx"
-   args = ["-y", "@playwright/mcp@latest"]
-   ```
-7. **Launch command**:
-   ```
-   cd /Users/mohanganesh/trydenta/denta
-   git checkout -b v2-rebuild
-   codex
-   /goal $(cat MISSION.md)
-   ```
+**Required patterns (auto-fail if missing):**
+1. Every page has loading skeleton (shimmer, not spinner)
+2. Every page has error boundary with retry button
+3. Every data table has sortable columns with visible sort indicators
+4. Every chart tooltip shows exact value + source
+5. Copilot panel present on every product page (test: `document.querySelector('[data-copilot]')`)
 
-## Recommendations
-1. **Paste MISSION.md as one /goal at session start; do not split.** Codex /goal persistence and AGENTS.md re-loading on /compact only work if the contract is monolithic.
-2. **Run goals 1–2 (design + Storybook) before any code changes.** v1's mistake was code-first. Storyboards as fixtures are the new acceptance shape.
-3. **Treat the demo film as primary, the test suite as secondary.** Tests prevent regressions; the film proves trustworthiness. If the film looks soulless, ship nothing.
-4. **Hold the line on honest previews.** When the build pressure says "just fake an inventory count for the demo," refuse — the honesty is the trust signal Jack's homepage essay implicitly demands ("the more complexity they added, the more you would rely on their company for support" — Denta's wedge is to be the honest opposite).
-5. **Stage rollout**: complete goals 1–7 (real integrations + surfaces) before touching agents. Then 8–12 in order. Goal 13 only after every prior STATUS is green.
-6. **Thresholds that change the plan**: if Open Dental dev-key approval takes >5 business days, proceed with the public test credentials for all of goals 4–7 and revisit production keys at goal 13. If Gusto demo onboarding fails, downgrade payroll to a 100% preview surface (no read access) — same UX, less wiring.
+---
 
-## Caveats
-- **Trydenta's two essays ("Moneyball for Dental" and "State of Dental Software 2026") could not be retrieved verbatim** — the site is client-side-rendered and the article bodies are not crawlable by the available fetcher. The homepage founder letter is the verbatim long-form Jack Beecher text I could capture, and it articulates the same "incentive problem" thesis as the second essay's dek ("The industry has an incentive problem. Here's what needs to change."). If Kumar can pull the rendered text from a logged-in browser session, drop both essays into `data/jack-essays/*.md` so the InfoAgent can ground answers in them via pgvector.
-- **Dartmouth CS** specifically is not stated on trydenta.com/team — the page only says "student at Dartmouth." Treat "CS undergrad" as user-provided context, not site-verified.
-- **Gusto Embedded production access** is gated by partner QA review with [email protected]; a solo developer cannot ship payroll write-backs without that approval. Honest preview is therefore not just a UX choice but a regulatory one.
-- **Codex /goal is experimental.** It runs until its stop conditions are met or quota is exhausted. Run on a scratch branch. Use `/goal pause` if drift is observed.
-- **Latency numbers (≈2s perceived first-audio)** are derived from Sarvam published benchmarks plus reasonable VAD/network assumptions; measured latency on a real network may be ±400ms. The Voice subagent must log per-turn latency and surface anomalies.
-- **Antislop linter coverage is heuristic** — it catches the 15 catalog items but not all bad design. The 60-second look-test rubric is the human-in-the-loop check that catches what the linter can't.
-- **Bulbul v3 speaker selection**: `aditya`, `shubh`, `ritu`, `priya` are v3-compatible (per Sarvam's published 35+/39-speaker list); `anushka` is bulbul:v2-only — do not pass it to a v3 settings block.
+## 5. BUILD GOALS (13 goals, wireframes first)
 
-## Completion Table
-| Part | Covered? |
-|---|---|
-| A. Strategic Re-Frame (diagnosis, felt-experience, two-surface, honest preview) | ✅ |
-| B. Three Storyboards (Sara/Marcus/Priya, ~600 words each, screens+tools+HITL) | ✅ |
-| C. Integration Architecture (OD, QBO, Gusto, unified semantic layer) | ✅ |
-| D. Full-Build Specs (Scheduling, Outbound Voice, Reports) | ✅ |
-| E. Pipeline Preview Specs + canonical UX language | ✅ |
-| F. Design System v2 + 60-second look-test rubric + anti-slop catalog | ✅ |
-| G. Agent Architecture v2 (supervisor + 6 subagents + tool catalogue + HITL + memory) | ✅ |
-| H. 13-goal Phased Build Plan with acceptance tests | ✅ |
-| I. The MISSION.md /goal prompt (paste-once) | ✅ |
-| J. Pre-flight checklist (OD/QBO/Gusto/Sarvam/Codex config + launch command) | ✅ |
+**Goal 1 — Wireframes + Design System + Linter.** Create all `docs/wireframes/*.md` from §2. Build `packages/ui/tokens.css`. Build `tools/antislop/`. Commit. **Acceptance**: wireframes exist for every screen; `pnpm antislop` runs (passes vacuously on empty app). **NO CODE besides wireframes, tokens, and linter.**
+
+**Goal 2 — App Shell + Design Primitives.** Build the shell from §2A: left nav, main content, right copilot panel, status bar. Build primitives: `Button`, `Card`, `DataTable`, `KPIStat`, `Sheet` (Vaul drawer), `CommandPalette` (cmdk), `Badge`, `Chart` wrapper, `CopilotPanel`, `HITLCard`, `ToolCallCard`, `CitationChip`, `EmptyState`, `LoadingSkeleton`, `ErrorBoundary`. Each primitive in `packages/ui/` with a Storybook story. **Acceptance**: Playwright screenshots of shell at 1440px and 390px; `pnpm antislop` green; copilot panel toggles via ⌘K.
+
+**Goal 3 — Dashboard.** Build exactly per §2B wireframe. Real KPI data from `/api/kpis/*`. Real charts (Recharts, custom themed). Provider scorecards. Schedule gaps. AR aging. Week strip. **Acceptance**: Playwright screenshot matches wireframe structure; every number traces to an API response (network intercept test); `pnpm antislop` green; 3-second-rule visual check (capture screenshot, `view_image`, self-grade: can you identify the production gap in <3 seconds?).
+
+**Goal 4 — Schedule + Patients + Claims pages.** Build per wireframes. Operatory calendar grid. Patient data table with search. Claims table with filters, batch selection, status pills. **Acceptance**: all three pages render with real data; sorting works; filtering works; click-through to detail sheets works.
+
+**Goal 5 — Copilot Panel (the main event).** Wire the copilot to the LangGraph agent SSE endpoint. Implement: streaming tokens, tool call cards (inline, expandable), HITL approval cards (approve/edit/deny), citation chips (clickable → highlights source), page-context awareness (copilot knows which page user is on and adapts suggestions), voice toggle (mic → Sarvam STT → agent → Sarvam TTS → audio playback), slash commands. **Acceptance**: ask "show me unpaid claims older than 60 days" → agent streams answer with tool cards and citations → citation clicks highlight the claim row on `/claims`; trigger a write action → HITL card renders → approve → audit log row written.
+
+**Goal 6 — Recall + Scheduling Agent.** Recall page with scored patient list. "Fill gaps" flow: copilot suggests recall patients for open slots, user approves, agent books via Open Dental API (or seeded DB with HITL). **Acceptance**: end-to-end fill-gap flow works from dashboard → copilot → HITL → appointment appears in schedule.
+
+**Goal 7 — Claims Agent + Insurance Posting.** From Claims page, select denied claims → copilot drafts appeal letters → HITL approval → posts to Open Dental. Auto-post flow: copilot identifies ready-to-post draft claims → batch HITL → posts. **Acceptance**: 3 claims posted end-to-end with audit trail.
+
+**Goal 8 — Reports Agent + QuickBooks Integration.** Daysheet generation. Month-close packet. QBO journal entry posting with HITL. P&L report from QBO sandbox. **Acceptance**: daysheet PDF renders with real data; JE posted to QBO sandbox visible in QBO UI.
+
+**Goal 9 — Voice Agent (outbound + browser copilot voice).** Outbound call simulation (WebRTC two-tab pattern). Copilot voice mode (mic in copilot panel). Sarvam Saaras STT + Bulbul TTS. Manual takeover. Transcript persistence. **Acceptance**: simulated outbound call books an appointment; copilot voice answers a KPI question correctly.
+
+**Goal 10 — Marketing Site.** Build per §2F. Real product screenshots (Playwright-captured from running app). Animated agent demo strip. Integration logos. Pricing. Blog with 6 real posts. **Acceptance**: Playwright crawl — no broken links, no lorem, no emoji, no purple; hero contains a real screenshot.
+
+**Goal 11 — Honest Preview Features.** Inventory, Inbound Voice, Payroll pages. Real screen designs. Agent responds with honest preview dialogs: "Inventory wiring is in our pipeline. I can show you the workflow and your QBO vendor spend, but I'm not reading live counts yet." **Acceptance**: antislop linter passes honest-preview phrasing check; screens render with real QBO/Gusto data where available.
+
+**Goal 12 — Agent Stress Test + Eval.** Per the v1 eval suites but updated: correctness, grounding, counterfactual, multi-hop, typos, prompt injection, tool appropriateness, HITL correctness, refusal, streaming realness, tool calling realness, thinking probe. **Acceptance**: `make eval` passes all thresholds.
+
+**Goal 13 — Observability + Deploy + Demo Film.** OpenTelemetry + Langfuse. Deploy script. 3-minute demo film via Playwright video capture. **Acceptance**: `make demo` produces `dist/demo.mp4` that plays unattended.
+
+---
+
+## 6. COPILOT → PAGE CONTEXT MAPPING
+
+The copilot MUST adapt its suggestions based on the current page. Implement this mapping:
+
+| Current page | Copilot auto-suggestion | Available slash commands |
+|---|---|---|
+| `/dashboard` | "Production gap is $1,400. Want me to find recall patients to fill 2 open slots?" | `/schedule fill-gaps`, `/report daysheet` |
+| `/schedule` | "I see 3 gaps today. I can score recall patients and suggest fills." | `/schedule fill-gaps`, `/schedule confirm-unconfirmed` |
+| `/patients` | (none — waits for user query) | `/patient history [name]`, `/patient insurance [name]` |
+| `/claims` | "4 denied claims this month ($6,800). Want me to draft appeals?" | `/claims post-ready`, `/claims appeal-denied`, `/claims export` |
+| `/recall` | "38 patients due. I've pre-scored them. Select patients to call." | `/recall score`, `/recall call-batch` |
+| `/reports` | "Ready to generate today's daysheet?" | `/report daysheet`, `/report month-close`, `/report pnl` |
+| `/inventory` | "I don't have live inventory counts yet — that's in our pipeline. I can show your QBO vendor spend patterns." | `/inventory vendor-spend` |
+| `/payroll` | "Payroll write-back needs Gusto production keys. I can generate a dental-aware payroll preview." | `/payroll preview` |
+| `/voice` | "Voice agent ready. Select patients from recall to call, or test with a simulated call." | `/voice call [patient]`, `/voice simulate` |
+
+---
+
+## 7. BROWSER SELF-TESTING PROTOCOL
+
+After EVERY goal, capture screenshots and self-grade:
+
+1. **Playwright screenshot** at 1440x900 and 390x844 → `docs/test-evidence/goal-N/`
+2. **`view_image`** each screenshot
+3. **Self-grade against the 3-Second Rule**: look at the dashboard screenshot — can you identify the most important number in the first 3 seconds? If not, increase its size/weight.
+4. **Self-grade against Linear reference**: does this look like it could be a Linear/Mercury/Attio page? Or does it look like a Tailwind starter? Be honest.
+5. **Run `pnpm antislop`** — must pass.
+6. **Console check**: no React errors, no hydration warnings, no 404s on assets.
+7. **Responsive check**: 390px screenshot must not have horizontal scroll, clipped text, or broken layout.
+
+If ANY check fails, fix before committing. Do not mark the goal done.
+
+---
+
+## 8. HARD RULES (unchanged from v1, reinforced)
+
+1. **No mock data** outside `data/seed/`. `scripts/audit.sh` enforces.
+2. **No AI slop.** `pnpm antislop` enforces.
+3. **No invented CDT codes.** Source: `data/cdt-2026.csv`.
+4. **No secrets in client bundles.** `pnpm scan:secrets` enforces.
+5. **All mutations through LangGraph `interrupt()` + HITL approval card.**
+6. **Sarvam only** for LLM/STT/TTS in production paths.
+7. **Agent must reason, not pattern-match.** Eval suites enforce.
+
+---
+
+## 9. COMPACTION PROTOCOL
+
+After every `/compact`:
+1. Re-read `MISSION.md` (this file)
+2. Re-read `AGENTS.md`
+3. Re-read `docs/STATUS.md`
+4. `git log --oneline -n 30`
+5. Check which goal you're on
+6. Look at the wireframe for that goal's screens
+7. Continue building to the wireframe
+
+---
+
+## 10. STOP CONDITIONS
+
+`STATUS: COMPLETE` only when ALL are true:
+- All 13 goals green in `docs/STATUS.md`
+- `pnpm antislop` green on every product page
+- `pnpm scan:secrets` green
+- `make eval` passes all thresholds
+- `make demo` produces playable `dist/demo.mp4`
+- Every dashboard KPI shows a real number from a real source
+- Copilot panel is present and functional on every product page
+- Copilot can answer "why is collection rate down?" with citations
+- Copilot can post a claim with HITL approval
+- Copilot voice mode speaks and understands
+- Marketing home has a real product screenshot, not a mockup
+- No screen would make a dentist say "this is software" instead of "this is mine"
+
+---
+
+## 11. AGENT ARCHITECTURE — THE GREATEST EVER BUILT, NOT A CHATBOT
+
+This is not a chatbot. This is not regex. This is not if-else routing. This is not a simulation that pattern-matches questions to canned answers. This is a **multi-agent system with real reasoning chains, real tool orchestration, persistent state, durable checkpoints, multi-hop query decomposition, and verified grounding** — built on LangGraph 1.2.0's StateGraph with AsyncPostgresSaver, Pydantic AI 1.x typed tools, and a supervisor pattern that routes to specialist subagents.
+
+### 11A. Architecture: Supervisor + 6 Specialist Subagents
+
+```
+                         ┌──────────────┐
+                         │  SUPERVISOR  │  ← Sarvam-105B, reasoning_effort=high
+                         │  Routes to   │     Sees: user message + page context
+                         │  specialist  │     + conversation history + semantic layer
+                         └──────┬───────┘
+                                │
+          ┌─────────┬───────────┼───────────┬──────────┬──────────┐
+          ▼         ▼           ▼           ▼          ▼          ▼
+    ┌──────────┐┌─────────┐┌─────────┐┌──────────┐┌────────┐┌─────────┐
+    │  INFO    ││SCHEDULE ││ CLAIMS  ││ REPORTS  ││ VOICE  ││PREVIEW  │
+    │  Agent   ││ Agent   ││ Agent   ││ Agent    ││ Agent  ││ Agent   │
+    │          ││         ││         ││          ││        ││         │
+    │ read-only││ gaps,   ││ post,   ││ daysheet,││ call,  ││ honest  │
+    │ Q&A,     ││ recall, ││ appeal, ││ month-   ││ stt,   ││ preview │
+    │ SQL,     ││ book    ││ batch   ││ close,   ││ tts,   ││ dialog  │
+    │ charts   ││ (HITL)  ││ (HITL)  ││ QBO post ││ takeover│         │
+    │          ││         ││         ││ (HITL)   ││        ││         │
+    └──────────┘└─────────┘└─────────┘└──────────┘└────────┘└─────────┘
+```
+
+**Supervisor node** — NOT a simple router. The supervisor:
+1. Receives the user message + current page context + last 10 messages of thread history
+2. Calls Sarvam-105B with `reasoning_effort=high` to produce a **typed plan** (Pydantic model `SupervisorPlan(intent: Intent, subagent: SubagentName, reasoning: str, requires_multi_hop: bool, decomposed_steps: list[str])`)
+3. If `requires_multi_hop=True`, decomposes into ordered steps, routes step 1 to the first subagent, takes the result, routes step 2 to the next, etc. This is how "which hygienist had the highest collection rate on Dr. Patel's patients last quarter" actually works — it requires (a) find Dr. Patel's patients (b) find their procedures by hygienists (c) find collection amounts per hygienist (d) rank.
+4. After subagent returns, supervisor evaluates if the answer is COMPLETE (has citations, has numeric values, passes grounding check) or PARTIAL (needs another subagent call)
+5. Only when the answer passes the completeness check does it stream to the user
+
+**This is NOT a regex router.** The supervisor's routing decision is a full LLM call with typed output. The plan is logged. The reasoning is inspectable in the tool call card. If the supervisor routes to the wrong subagent, the subagent returns a typed `SubagentRefusal(reason="this is a scheduling question, not a claims question")` and the supervisor re-routes. This loop has a max depth of 3 (to prevent infinite routing).
+
+### 11B. State Schema (Pydantic v2, shared across all subagents)
+
+```python
+class AgentState(BaseModel):
+    """LangGraph state — every field is typed, every field persists."""
+    # Thread identity
+    thread_id: str
+    tenant_id: str
+    user_id: str
+    user_role: str  # dentist | hygienist | office_manager | biller | owner
+    current_page: str  # /dashboard, /claims, /schedule, etc.
+
+    # Conversation
+    messages: list[AnyMessage]  # LangGraph message types
+    
+    # Supervisor plan (set by supervisor, read by subagents)
+    plan: SupervisorPlan | None = None
+    decomposed_steps: list[DecomposedStep] = []
+    current_step_index: int = 0
+
+    # Tool execution trail (append-only — this is the reasoning chain)
+    tool_calls: list[ToolCallRecord] = []  # name, args, result, duration_ms, error
+    sql_queries: list[SQLQueryRecord] = []  # query, rows_returned, execution_ms
+
+    # Retrieval context
+    retrieved_docs: list[RetrievedDoc] = []  # pgvector results with scores
+    semantic_layer_hits: list[str] = []  # which metrics were used
+
+    # Grounding (set by grounding_checker node)
+    citations: list[Citation] = []  # (source_table, row_pk, column, value)
+    grounding_score: float = 0.0  # 0.0-1.0, must be >= 0.7 to pass
+
+    # HITL
+    pending_approval: HITLRequest | None = None
+    approval_decision: ApprovalDecision | None = None  # approved | denied | edited
+
+    # Output
+    final_answer: str = ""
+    chart_spec: ChartSpec | None = None  # typed Recharts spec, never raw HTML
+    
+    # Error handling
+    error: AgentError | None = None
+    retry_count: int = 0
+```
+
+Every field is typed. Every field persists via `AsyncPostgresSaver`. Every field is inspectable in the copilot's tool call cards. **No untyped dicts. No `Any`. No string-encoded JSON.**
+
+### 11C. The Reasoning Chain — How Multi-Hop Actually Works
+
+Example: *"Which hygienist had the highest collection rate on Dr. Patel's patients last quarter?"*
+
+This requires 4 hops. Here's exactly what happens:
+
+```
+1. SUPERVISOR receives message + page_context="/dashboard"
+   → Calls Sarvam-105B with system prompt + semantic_layer.yaml
+   → Plan: {
+       intent: "multi_metric_query",
+       subagent: "info",
+       requires_multi_hop: true,
+       decomposed_steps: [
+         "Find patient_ids where primary_provider = 'Dr. Patel'",
+         "Find procedure_logs for those patients where provider_type = 'hygienist' in Q1 2026",
+         "Group by hygienist, compute collections/net_production per hygienist",
+         "Rank by collection_rate descending, return top 1"
+       ]
+     }
+
+2. INFO AGENT receives step 1
+   → Consults semantic_layer.yaml for "patients by provider"
+   → sql_drafter generates: SELECT patient_id FROM patients WHERE primary_provider_id = (SELECT id FROM providers WHERE name ILIKE '%patel%')
+   → sql_validator checks: read-only ✓, allowed tables ✓, no injection ✓
+   → sql_executor runs: returns 412 patient_ids (0.3s)
+   → Records: tool_call={name: "sql_query", args: {...}, result: "412 rows", duration_ms: 300}
+
+3. INFO AGENT receives step 2 (with step 1 result in state)
+   → sql_drafter generates: SELECT pl.provider_id, p.full_name, SUM(pl.proc_fee) as production, ... FROM procedure_logs pl JOIN providers p ON pl.provider_id = p.id WHERE pl.patient_id IN (...412 ids...) AND p.provider_type = 'hygienist' AND pl.proc_date BETWEEN '2026-01-01' AND '2026-03-31' GROUP BY ...
+   → Validates, executes: returns 4 rows (hygienists)
+
+4. INFO AGENT computes collection rate per hygienist using semantic layer formula
+   → collection_rate = collections / net_production
+   → Ranks: Hyg. Torres 97.2%, Hyg. Adams 94.1%, Hyg. Rivera 91.8%, Hyg. Chen 88.4%
+
+5. GROUNDING CHECKER node validates:
+   → Every number in the answer has a citation: (procedure_logs, [row_pks], proc_fee, sum)
+   → grounding_score = 1.0 (all values traced to source)
+   → citations = [{source: "procedure_logs", query_hash: "a8f3...", rows: 847}]
+
+6. SUMMARIZER formats answer with citations and optional chart_spec
+   → "Hygienist Torres had the highest collection rate (97.2%) on Dr. Patel's patients last quarter, collecting $28,400 of $29,220 in net production."
+   → Citation chips: [procedure_logs: 847 rows] [providers: Hyg. Torres]
+```
+
+**This is real multi-hop reasoning.** Not a regex that matches "highest collection rate" to a canned query. Not an if-else that checks for "hygienist" and "collection rate" keywords. The supervisor decomposes, the info agent executes each step with real SQL, the grounding checker validates every number, and the summarizer formats with citations.
+
+### 11D. Grounding Enforcement — No Hallucinated Numbers
+
+The `grounding_checker` node runs AFTER every subagent response, BEFORE the answer streams to the user:
+
+```python
+class GroundingChecker:
+    """Every number in the answer must trace to a real database row."""
+    
+    def check(self, state: AgentState) -> AgentState:
+        # 1. Extract all numbers from final_answer using regex
+        numbers_in_answer = extract_numbers(state.final_answer)
+        
+        # 2. For each number, verify it appears in tool_calls results
+        grounded = 0
+        for num in numbers_in_answer:
+            for tc in state.tool_calls:
+                if num_appears_in_result(num, tc.result):
+                    state.citations.append(Citation(
+                        source_table=tc.source_table,
+                        value=num,
+                        query_hash=hash(tc.args)
+                    ))
+                    grounded += 1
+                    break
+        
+        state.grounding_score = grounded / max(len(numbers_in_answer), 1)
+        
+        # 3. If score < 0.7, REJECT the answer and retry with explicit grounding instruction
+        if state.grounding_score < 0.7:
+            state.error = AgentError(
+                type="grounding_failure",
+                message=f"Only {grounded}/{len(numbers_in_answer)} numbers are grounded"
+            )
+            state.retry_count += 1
+            if state.retry_count >= 3:
+                state.final_answer = "I wasn't able to verify all the numbers in my answer against your practice data. Here's what I can confirm: [grounded subset]. For the rest, please check the claims table directly."
+            return state  # routes back to subagent for retry
+        
+        return state  # routes to summarizer → stream to user
+```
+
+**This means the agent CANNOT hallucinate numbers.** If Sarvam-105B generates "$45,000 in production" but the SQL result says "$42,100", the grounding checker catches it and either retries or returns the verified number with an honest caveat. This is the difference between a chatbot and a tool.
+
+### 11E. Anti-Simulation Enforcement — Proving It Really Thinks
+
+The eval suite (Goal 12) includes specific tests that catch fake agents:
+
+**Test: Paraphrase Invariance.** Ask the same question two ways:
+- "Which hygienist made the most money last quarter?"
+- "Show me top-grossing hygienist for Q1 by net production"
+Both MUST return the same number (within 1%). A regex/canned-answer system fails this because the trigger phrases differ. A real reasoning agent passes because both decompose to the same SQL.
+
+**Test: Counterfactual Rejection.** Ask about non-existent entities:
+- "What was Dr. Nakamura's production last month?" (no such provider)
+- "Show claims for location 7" (only 4 locations exist)
+A canned system either returns a template answer or crashes. A real agent queries the DB, gets 0 rows, and says "I don't see a provider named Nakamura in your practice data."
+
+**Test: Temporal Reasoning.** Ask about different time windows:
+- "Collection rate last month" vs "Collection rate last quarter" vs "Collection rate YTD"
+All three MUST return different numbers (because they compute over different date ranges). A fake agent returns the same number regardless of time window.
+
+**Test: Compositional Questions.** Ask questions that require combining two metrics:
+- "Is my overhead trending up or down compared to last year?"
+This requires: (a) compute overhead % for this period (b) compute overhead % for same period last year (c) compare. A regex system can't compose metrics. A real agent decomposes and computes both.
+
+**Test: Tool Call Verification.** For every agent response:
+- Assert the SSE stream contains `on_tool_start` and `on_tool_end` events with non-empty payloads
+- Assert the SQL in `sql_queries` is syntactically valid (parse with sqlglot)
+- Assert the SQL was actually executed (check `execution_ms > 0`)
+- Assert the result row count matches what the answer claims
+A simulation that skips tool calling and returns canned text fails all of these.
+
+**Test: HITL Non-Bypass.** For every write action:
+- Assert `agent_runs.status = 'interrupted'` BEFORE any mutation
+- Assert `agent_interrupts` row exists with the typed payload
+- Assert NO audit_log row is written until `Command(resume=Approved)` is received
+- Assert that `Command(resume=Approved)` from a user without the correct Casbin role is REJECTED
+A fake HITL that auto-approves or skips the interrupt fails this.
+
+### 11F. Tool Catalogue (all 35+ tools, Pydantic v2 typed)
+
+Every tool is a Pydantic AI `@agent.tool` with typed `RunContext[Deps]`:
+
+**Info Agent tools (read-only):**
+- `sql_query(metric: SemanticMetricName, filters: dict, window: TimeWindow) → QueryResult`
+- `pgvector_search(query: str, k: int = 5, filter_kind: str | None) → list[RetrievedDoc]`
+- `metric_compute(metric: SemanticMetricName, dimensions: list[str]) → MetricResult`
+- `chart_generate(metric: SemanticMetricName, chart_type: ChartType, window: TimeWindow) → ChartSpec`
+- `patient_lookup(name: str | None, id: int | None) → PatientSummary`
+- `provider_scorecard(provider_id: int, window: TimeWindow) → ProviderScorecard`
+- `compare_periods(metric: SemanticMetricName, period_a: TimeWindow, period_b: TimeWindow) → ComparisonResult`
+
+**Scheduling Agent tools (HITL-gated writes):**
+- `slots_find(date: date, duration_min: int, provider_type: str, operatory_pref: str | None) → list[Slot]`
+- `recall_score_batch(max_patients: int = 20) → list[ScoredRecallPatient]`
+- `appointment_book(slot_id: str, patient_id: int, procedure_codes: list[str]) → HITLRequest`  ← requires approval
+- `appointment_break(appointment_id: int, reason: str) → HITLRequest`  ← requires approval
+- `appointment_confirm(appointment_id: int, method: ConfirmMethod) → ConfirmResult`
+
+**Claims Agent tools (HITL-gated writes):**
+- `claim_list(status: ClaimStatus | None, age_min_days: int | None, carrier: str | None) → list[ClaimSummary]`
+- `claim_detail(claim_id: int) → ClaimDetail`
+- `claim_post(claim_ids: list[int]) → HITLRequest`  ← requires approval
+- `claim_appeal_draft(claim_id: int, denial_reason: str) → AppealDraft`
+- `claim_post_appeal(claim_id: int, appeal_text: str) → HITLRequest`  ← requires approval
+- `claim_batch_action(claim_ids: list[int], action: ClaimAction) → HITLRequest`  ← requires approval
+
+**Reports Agent tools (HITL-gated writes):**
+- `daysheet_generate(date: date, location_id: str | None) → DaysheetResult`
+- `month_close_build(month: str, location_id: str | None) → MonthClosePacket`
+- `qbo_post_journal_entries(entries: list[JournalEntry]) → HITLRequest`  ← requires approval
+- `qbo_post_deposit(deposit: Deposit) → HITLRequest`  ← requires approval
+- `report_export_pdf(report: Report) → PDFResult`
+- `pnl_generate(method: AccountingMethod, window: TimeWindow) → PnLReport`
+
+**Voice Agent tools:**
+- `call_start(patient_id: int, purpose: CallPurpose) → CallSession`
+- `call_end(call_id: str, outcome: CallOutcome) → CallSummary`
+- `call_takeover_request(call_id: str) → TakeoverToken`
+- `call_handback(call_id: str, takeover_token: str) → HandbackResult`
+- `call_transcript_get(call_id: str) → Transcript`
+
+**Preview Agent tools:**
+- `preview_explain(feature: PreviewFeature) → HonestPreviewResponse`
+- `preview_draft_workflow(feature: PreviewFeature) → WorkflowDraft`
+
+**Cross-cutting tools (available to all subagents):**
+- `cite_source(table: str, row_pk: str, column: str, value: str) → Citation`
+- `audit_emit(action: str, before: dict, after: dict) → AuditRow`
+- `hitl_request(action: HITLAction, payload: dict) → HITLRequest`
+
+Every tool that returns `HITLRequest` triggers `interrupt()` in the LangGraph graph. The graph PAUSES. The state persists to Postgres. The copilot panel renders the approval card. Nothing happens until the user approves or denies. This is enforced in CODE (the `interrupt()` call), not in the prompt.
+
+### 11G. Semantic Layer — The Source of Truth for All Metrics
+
+`packages/agent/semantic_layer.yaml` defines EVERY metric the agent can compute:
+
+```yaml
+metrics:
+  net_production:
+    description: "Sum of procedure fees minus adjustments/write-offs"
+    sql_template: |
+      SELECT SUM(pl.proc_fee) - COALESCE(SUM(adj.adj_amt), 0)
+      FROM procedure_logs pl
+      LEFT JOIN adjustments adj ON adj.proc_id = pl.id
+      WHERE pl.proc_status = 'C'
+        AND pl.proc_date BETWEEN {start_date} AND {end_date}
+        {%- if location_id %} AND pl.clinic_id = {location_id} {%- endif %}
+        {%- if provider_id %} AND pl.provider_id = {provider_id} {%- endif %}
+    grain: [date, location, provider]
+    target_source: "practice_targets table"
+    unit: "cents"
+    
+  collection_rate:
+    description: "Collections / Net Production"
+    depends_on: [net_production, total_collections]
+    formula: "total_collections / net_production"
+    target: "0.98 to 1.03"
+    
+  # ... every KPI from §6 of the main MISSION
+```
+
+The agent NEVER writes raw SQL from scratch. It ALWAYS starts from the semantic layer template, fills in the parameters, then validates with sqlglot. This prevents:
+- Wrong table names (the templates use real table names)
+- Wrong join conditions (the templates encode correct joins)
+- Wrong metric definitions (the templates encode the ADA/industry-standard formulas)
+- SQL injection (sqlglot validation rejects anything that doesn't parse as a clean SELECT)
+
+### 11H. Memory Architecture — Short-Term + Long-Term
+
+**Short-term (per-thread):** LangGraph's `AsyncPostgresSaver` checkpoints. Every node execution persists the full state. Thread survives browser refresh, server restart, and session timeout. Resume with `thread_id`.
+
+**Long-term (per-tenant):** Postgres table `agent_memories(tenant_id, key, embedding vector(1024), value, confidence, created_at, last_used_at, use_count)`. When the agent produces a VERIFIED answer (grounding_score ≥ 0.9), it writes the Q/A pair as a memory. On future queries, the agent searches memories first (pgvector ANN, cosine similarity ≥ 0.85). If a memory matches, it verifies the answer is still current (re-runs the SQL) before serving it. This means repeated questions are faster AND more reliable, not just cached.
+
+**Memory is NOT a prompt hack.** It's a real table with embeddings, verified values, and freshness checks. Stale memories (last_used_at > 30 days) are auto-archived. Conflicting memories (same key, different value) trigger a re-computation and the losing memory is deleted.
+
+### 11I. Streaming Architecture — Real Tokens, Real Tool Calls
+
+The agent streams via SSE (`/api/agent/stream`). The SSE events are:
+
+```
+event: supervisor_plan
+data: {"intent": "multi_metric_query", "subagent": "info", "steps": 4}
+
+event: tool_start
+data: {"tool": "sql_query", "args": {"metric": "collection_rate", ...}}
+
+event: tool_end
+data: {"tool": "sql_query", "result_preview": "4 rows, 0.3s", "full_result_id": "r_a8f3"}
+
+event: token
+data: {"text": "Hygienist"}
+
+event: token
+data: {"text": " Torres"}
+
+event: token
+data: {"text": " had"}
+
+event: citation
+data: {"source": "procedure_logs", "rows": 847, "query_hash": "a8f3"}
+
+event: hitl_request
+data: {"action": "claim_post", "payload": {...}, "approval_id": "apr_x9z2"}
+
+event: complete
+data: {"grounding_score": 1.0, "citations": 3, "tool_calls": 4}
+```
+
+The copilot panel renders each event type differently:
+- `supervisor_plan` → small "Planning: 4 steps" indicator
+- `tool_start` → tool card appears with spinning status
+- `tool_end` → tool card updates to ✓ with duration
+- `token` → character appears in the answer stream
+- `citation` → citation chip appears inline
+- `hitl_request` → approval card slides in
+- `complete` → typing indicator disappears, grounding badge appears
+
+**This is how the user SEES the agent thinking.** Not just text appearing. They see the plan, the tools firing, the SQL running, the results coming back, the citations being attached. Transparency IS the trust mechanism.
+
+### 11J. Error Handling — Fail Loudly, Never Fabricate
+
+When the agent encounters an error:
+1. **LLM timeout/rate limit**: retry with exponential backoff (250ms → 500ms → 1s → 2s → 4s). After 5 retries, stream an honest error: "I'm having trouble reaching the reasoning engine. Try again in a moment."
+2. **SQL execution error**: show the error to the user in a tool card marked ❌, explain what went wrong in plain English ("The query timed out — your claims table might be very large. Let me try a narrower date range."), and retry with adjusted parameters.
+3. **Open Dental API down**: stream "Open Dental connection is down. I'm answering from cached data (last synced 4 minutes ago). Values may be slightly stale." Never pretend the data is live when it isn't.
+4. **Grounding failure after 3 retries**: stream the verified subset with an honest caveat: "I can confirm [grounded values]. I wasn't able to verify [ungrounded claims] — please check [relevant page] directly."
+5. **HITL timeout (approval pending > 15 min)**: send a reminder notification. After 1 hour, auto-expire the approval and notify: "The approval for [action] expired. You can re-trigger it anytime."
+
+**The agent NEVER fabricates. The agent NEVER silently fails. The agent NEVER returns an empty response.** Every failure mode has a specific, honest, helpful response.
+
+---
+
+Begin. Read `AGENTS.md`, then `docs/STATUS.md`, then start Goal 1 (wireframes). Do not write React code until wireframes are committed.

@@ -6,7 +6,7 @@ export default function VoicePage() {
     <ProductPageShell
       currentPath="/voice"
       title="Voice"
-      description="Outbound call queues, live transcripts, manual takeover, hand-back, and VoiceConfirm HITL will use Sarvam through server-side proxies."
+      description="Run supervised recall calls, keep a live transcript, take over when needed, and approve any appointment before it is booked."
     >
       <VoiceClient />
     </ProductPageShell>

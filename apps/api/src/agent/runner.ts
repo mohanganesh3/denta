@@ -47,7 +47,6 @@ export interface SseFrame {
 export interface AgentRunRequest {
   userText: string
   sessionId?: string
-  workflow?: string
   history?: Array<{ role: 'user' | 'assistant'; content: string }>
 }
 
@@ -121,7 +120,7 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
   db.prepare(
     `INSERT INTO agent_runs (id,session_id,user_text,workflow,status,tool_calls,started_at)
      VALUES (?,?,?,?, 'running', '[]', ?)`
-  ).run(runId, req.sessionId ?? null, req.userText, req.workflow ?? null, startedAt)
+  ).run(runId, req.sessionId ?? null, req.userText, null, startedAt)
 
   publish('agent-run-started', { runId, userText: req.userText }, req.sessionId)
 
@@ -130,7 +129,6 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
     runId,
     sessionId: req.sessionId,
     userQuestion: req.userText,
-    originalWorkflow: req.workflow as AskWorkflow | undefined,
   })
 
   const graph = buildDentaGraph()
@@ -268,7 +266,6 @@ async function classifyIntentNode(
 ): Promise<Partial<DentalPracticeState>> {
   const agentIntent = classifyIntent({
     text: state.userQuestion,
-    workflow: state.originalWorkflow,
   })
 
   if (agentIntent.riskLevel === 'blocked') {
@@ -307,7 +304,6 @@ async function executeReadsNode(
   const toolCalls = [...state.toolCalls]
   const intent = state.agentIntent ?? classifyIntent({
     text: state.userQuestion,
-    workflow: state.originalWorkflow,
   })
 
   const runCached = async (name: string, args: Record<string, unknown> = {}): Promise<unknown> => {
@@ -362,7 +358,6 @@ async function draftApprovalsNode(
   const toolCalls = [...state.toolCalls]
   const intent = state.agentIntent ?? classifyIntent({
     text: state.userQuestion,
-    workflow: state.originalWorkflow,
   })
   const evidence = buildEvidenceBundle(intent, state)
   const writeTools = planApprovalSteps(state, intent, evidence)
@@ -502,7 +497,6 @@ async function synthesizeAnswerNode(
 ): Promise<Partial<DentalPracticeState>> {
   const intent = state.agentIntent ?? classifyIntent({
     text: state.userQuestion,
-    workflow: state.originalWorkflow,
   })
   const answer = state.resolvedIntent === 'refused' && state.finalText
     ? state.finalText
@@ -522,7 +516,6 @@ async function formatCardNode(
 ): Promise<Partial<DentalPracticeState>> {
   const intent = state.agentIntent ?? classifyIntent({
     text: state.userQuestion,
-    workflow: state.originalWorkflow,
   })
   const evidence = buildEvidenceBundle(intent, state)
   const { cardKind, cardData } = createAgentCard(intent, evidence)

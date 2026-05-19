@@ -48,6 +48,29 @@ class MonthClosePreview(ReportMoneyLine):
     qbo_status: str
 
 
+class PnLPreview(BaseModel):
+    collections_cents: int
+    expense_cents: int
+    net_income_cents: int
+    overhead_pct: float
+    production_cents: int
+    source_query: str
+    writeoff_cents: int
+
+
+class ARAgingPreview(BaseModel):
+    amount_cents: int
+    bucket: str
+    claim_count: int
+
+
+class ProviderCompensationPreview(BaseModel):
+    compensation_cents: int
+    provider: str
+    production_cents: int
+    rate: float
+
+
 class ReportRunPreview(BaseModel):
     export: str
     qbo_status: str
@@ -58,8 +81,11 @@ class ReportRunPreview(BaseModel):
 
 
 class ReportsSummaryResponse(BaseModel):
+    ar_aging: list[ARAgingPreview]
     daysheet: DaysheetPreview
     month_close: MonthClosePreview
+    pnl: PnLPreview
+    provider_compensation: list[ProviderCompensationPreview]
     recent_runs: list[ReportRunPreview]
 
 
@@ -100,6 +126,7 @@ def reports_summary(
     balanced = packet.after["total_debits_cents"] == packet.after["total_credits_cents"]
     qbo_status = "posted" if qbo_count else "credentials required"
     return ReportsSummaryResponse(
+        ar_aging=ar_aging_preview(db, tenant_id=user.tenant_id, as_of=day),
         daysheet=DaysheetPreview(day=day, **day_totals),
         month_close=MonthClosePreview(
             balanced=balanced,
@@ -108,12 +135,18 @@ def reports_summary(
             qbo_status=qbo_status,
             **month_totals,
         ),
+        pnl=pnl_preview(month_totals),
+        provider_compensation=provider_compensation_preview(
+            db,
+            tenant_id=user.tenant_id,
+            month=month,
+        ),
         recent_runs=[
             ReportRunPreview(
                 export="PDF",
                 qbo_status="not posted",
                 run_id=f"day-{day}",
-                source_systems="OD cache, ledger",
+                source_systems="Practice ledger",
                 status="complete",
                 type="Daysheet",
             ),
@@ -121,9 +154,25 @@ def reports_summary(
                 export="PDF",
                 qbo_status=qbo_status,
                 run_id=f"close-{month}",
-                source_systems="OD cache, ledger, QBO",
+                source_systems="Practice ledger, QuickBooks",
                 status="needs HITL",
                 type="Month close",
+            ),
+            ReportRunPreview(
+                export="On screen",
+                qbo_status="not posted",
+                run_id=f"pnl-{month}",
+                source_systems="Practice ledger",
+                status="complete",
+                type="P&L",
+            ),
+            ReportRunPreview(
+                export="On screen",
+                qbo_status="not posted",
+                run_id=f"ar-{month}",
+                source_systems="Claims",
+                status="complete",
+                type="AR aging",
             ),
         ],
     )
@@ -222,6 +271,23 @@ def month_close_pdf(month: Annotated[str, Query()] = "2026-05") -> Response:
     )
 
 
+@router.get("/daysheet/pdf")
+def daysheet_pdf(date: Annotated[str, Query()] = "2026-05-22") -> Response:
+    title = f"Denta daysheet {date}"
+    body = "\n".join(
+        [
+            title,
+            "Production, collections, adjustments, and write-offs are summarized for daily close.",
+            "Financial posting stays paused until approval.",
+        ]
+    )
+    return Response(
+        content=minimal_pdf(title=title, body=body),
+        media_type="application/pdf",
+        headers={"content-disposition": f'inline; filename="denta-daysheet-{date}.pdf"'},
+    )
+
+
 def minimal_pdf(*, title: str, body: str) -> bytes:
     text = f"{title}\\n\\n{body}".replace("(", "[").replace(")", "]")
     stream = f"BT /F1 12 Tf 72 740 Td ({text}) Tj ET"
@@ -281,10 +347,102 @@ def ledger_totals(
     totals = {str(row["type"]): int(row["amount_cents"] or 0) for row in rows}
     return {
         "collections_cents": totals.get("payment", 0),
+        "expense_cents": totals.get("expense", 0),
         "production_cents": totals.get("charge", 0),
         "source_query": "ledger_entries grouped by type, posted_at, and tenant_id",
         "writeoff_cents": totals.get("writeoff", 0),
     }
+
+
+def pnl_preview(totals: dict[str, int | str]) -> PnLPreview:
+    collections = int(totals.get("collections_cents", 0))
+    expenses = int(totals.get("expense_cents", 0))
+    writeoffs = int(totals.get("writeoff_cents", 0))
+    production = int(totals.get("production_cents", 0))
+    net_income = collections - expenses - writeoffs
+    overhead_pct = round(expenses / collections, 4) if collections else 0
+    return PnLPreview(
+        collections_cents=collections,
+        expense_cents=expenses,
+        net_income_cents=net_income,
+        overhead_pct=overhead_pct,
+        production_cents=production,
+        source_query=str(totals.get("source_query", "ledger_entries grouped by month")),
+        writeoff_cents=writeoffs,
+    )
+
+
+def ar_aging_preview(db: Session, *, tenant_id: str, as_of: str) -> list[ARAgingPreview]:
+    rows = db.execute(
+        text(
+            """
+            select
+              case
+                when julianday(:as_of) - julianday(c.submitted_at) <= 30 then '0-30'
+                when julianday(:as_of) - julianday(c.submitted_at) <= 60 then '31-60'
+                when julianday(:as_of) - julianday(c.submitted_at) <= 90 then '61-90'
+                else '90+'
+              end as bucket,
+              count(*) as claim_count,
+              sum(c.total_billed_cents - c.total_paid_cents) as amount_cents
+            from claims c
+            where c.tenant_id = :tenant_id
+              and c.status not in ('paid', 'closed')
+              and c.total_billed_cents > c.total_paid_cents
+              and c.submitted_at is not null
+            group by bucket
+            """
+        ),
+        {"as_of": as_of, "tenant_id": tenant_id},
+    ).mappings().all()
+    order = {"0-30": 0, "31-60": 1, "61-90": 2, "90+": 3}
+    buckets = [
+        ARAgingPreview(
+            amount_cents=int(row["amount_cents"] or 0),
+            bucket=str(row["bucket"]),
+            claim_count=int(row["claim_count"] or 0),
+        )
+        for row in rows
+    ]
+    return sorted(buckets, key=lambda item: order.get(item.bucket, 99))
+
+
+def provider_compensation_preview(
+    db: Session, *, tenant_id: str, month: str
+) -> list[ProviderCompensationPreview]:
+    rows = db.execute(
+        text(
+            """
+            select p.full_name, p.type, sum(pr.fee_cents) as production_cents
+            from procedures pr
+            join providers p on p.id = pr.provider_id
+            where pr.tenant_id = :tenant_id
+              and pr.posted_at >= :month_start
+              and pr.posted_at < :month_end
+            group by p.id, p.full_name, p.type
+            order by production_cents desc
+            limit 8
+            """
+        ),
+        {
+            "month_end": next_month(month),
+            "month_start": f"{month}-01",
+            "tenant_id": tenant_id,
+        },
+    ).mappings().all()
+    providers: list[ProviderCompensationPreview] = []
+    for row in rows:
+        rate = 0.32 if row["type"] == "dentist" else 0.18
+        production = int(row["production_cents"] or 0)
+        providers.append(
+            ProviderCompensationPreview(
+                compensation_cents=int(production * rate),
+                provider=str(row["full_name"]),
+                production_cents=production,
+                rate=rate,
+            )
+        )
+    return providers
 
 
 def next_month(month: str) -> str:

@@ -1,9 +1,9 @@
-import ChatClient from "./ChatClient";
+import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Chat | Denta Clone"
+  title: "Dashboard | Denta"
 };
 
 export default function ChatPage() {
-  return <ChatClient />;
+  redirect("/dashboard");
 }

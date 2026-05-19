@@ -1,9 +1,9 @@
-import HuddleClient from "./HuddleClient";
+import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Huddle View | Denta"
+  title: "Dashboard | Denta"
 };
 
 export default function HuddlePage() {
-  return <HuddleClient />;
+  redirect("/dashboard");
 }

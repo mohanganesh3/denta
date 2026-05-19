@@ -6,13 +6,13 @@ export default function InventoryPage() {
     <ProductPageShell
       currentPath="/inventory"
       title="Inventory"
-      description="I don't have live inventory counts yet - that wiring is in our pipeline. I can show QBO vendor spend patterns and draft the reorder workflow."
+      description="Supplier spend is useful now; live operatory counts stay in the pipeline until scanner or count data is connected."
     >
       <PreviewSurface
         feature="inventory"
         kicker="Inventory Preview"
         screen="InventoryHome"
-        title="Inventory wiring stays honest until supplier spend and count sources are connected."
+        title="Supply spending and reorder workflow"
       />
     </ProductPageShell>
   );

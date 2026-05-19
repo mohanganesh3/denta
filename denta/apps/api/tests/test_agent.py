@@ -106,7 +106,9 @@ def test_agent_stream_emits_tool_and_token_events(tmp_path: Path) -> None:
         event["payload"]["content"] for event in events if event["type"] == "on_chat_model_stream"
     ]
     assert len(chunks) > 1
-    assert "Nora Singh RDH" in "".join(str(chunk) for chunk in chunks)
+    answer = "".join(str(chunk) for chunk in chunks)
+    assert "top-producing hygienist" in answer
+    assert "RDH" in answer
 
 
 def test_agent_persists_thread_run_and_messages(tmp_path: Path) -> None:

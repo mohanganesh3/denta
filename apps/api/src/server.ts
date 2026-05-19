@@ -417,7 +417,6 @@ api.post('/events/cancellation', async c => {
 // ── Agent run SSE ─────────────────────────────────────────
 const runBody = z.object({
   userText: z.string().min(1).max(4000),
-  workflow: z.string().optional(),
   sessionId: z.string().optional(),
 })
 
@@ -426,7 +425,6 @@ api.post('/agent/run', async c => {
   if (!parsed.success) return c.json({ error: 'bad_request', issues: parsed.error.issues }, 400)
   const req: AgentRunRequest = {
     userText: parsed.data.userText,
-    workflow: parsed.data.workflow as AgentRunRequest['workflow'],
     sessionId: parsed.data.sessionId,
   }
   const stream = new ReadableStream({
