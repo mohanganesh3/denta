@@ -175,7 +175,7 @@ export function DashboardOverview() {
     queryFn: () => api.get<{ name: string; reportingDate: string; ops?: string }>('/practice'),
   })
 
-  const userName = practice?.ops || 'Dr. Chen'
+  const userName = 'Dr. Chen'
   const todayStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
   return (
