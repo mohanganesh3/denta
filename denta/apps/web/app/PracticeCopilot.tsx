@@ -118,6 +118,7 @@ export function PracticeCopilot({
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [proactiveMessages, setProactiveMessages] = useState<ProactiveMessage[]>([]);
+  const [isStreaming, setIsStreaming] = useState(false);
   const proactiveKey = useRef<string>("");
   const sttSocket = useRef<WebSocket | null>(null);
   const ttsSocket = useRef<WebSocket | null>(null);
@@ -208,11 +209,14 @@ export function PracticeCopilot({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isStreaming) return;
     const command = commands.find((item) => item.label === input.trim());
     const typedSlash = input.trim() === "/schedule fill-gaps";
     const inferredMode = inferMode(command?.message ?? input);
+    const msg = command?.message ?? input;
+    setInput("");
     await runCommand(
-      command?.message ?? input,
+      msg,
       command?.mode ?? (typedSlash ? "scheduling" : inferredMode)
     );
   }
@@ -246,6 +250,7 @@ export function PracticeCopilot({
   }
 
   async function streamAnswer(message: string): Promise<string> {
+    setIsStreaming(true);
     setHistory((prev) => [...prev, { role: "user", content: message }]);
     resetResponseState();
     setStatus("Streaming grounded answer");
@@ -256,6 +261,7 @@ export function PracticeCopilot({
     });
     if (!response.ok || response.body === null) {
       setStatus("Agent stream unavailable");
+      setIsStreaming(false);
       return "";
     }
     const reader = response.body.getReader();
@@ -281,6 +287,7 @@ export function PracticeCopilot({
       }
     }
     setStatus("Complete");
+    setIsStreaming(false);
     if (finalAnswer) {
       setHistory((prev) => [...prev, { role: "assistant", content: finalAnswer }]);
     }
