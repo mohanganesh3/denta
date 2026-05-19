@@ -290,6 +290,7 @@ class HuddleSurfaceResponse(BaseModel):
 class AgentStreamRequest(BaseModel):
     message: str
     thread_id: str | None = None
+    current_page: str | None = None
 
 
 class AgentMutationRequest(BaseModel):

@@ -136,7 +136,7 @@ class DentalToolkit:
         if carrier:
             stmt = stmt.where(func.lower(InsuranceCarrier.name).like(f"%{carrier.lower()}%"))
         if age_min_days is not None:
-            stmt = stmt.where((func.julianday(now) - func.julianday(Claim.submitted_at)) >= age_min_days)
+            stmt = stmt.where((func.extract('epoch', now - Claim.submitted_at) / 86400) >= age_min_days)
         rows = []
         for row in self.db.execute(stmt.order_by(Claim.submitted_at.asc()).limit(limit)).all():
             age = (now - ensure_utc(row.submitted_at)).days if row.submitted_at else None
@@ -160,7 +160,7 @@ class DentalToolkit:
     def provider_scorecards(self, window: TimeWindow, *, provider_type: str | None = None) -> ToolResult:
         self.require_models()
         start, end = self.bounds_for(window)
-        duration_hours = (func.julianday(Appointment.scheduled_end) - func.julianday(Appointment.scheduled_start)) * 24
+        duration_hours = func.extract('epoch', Appointment.scheduled_end - Appointment.scheduled_start) / 3600
         stmt = (
             select(Provider.id, Provider.full_name, Provider.type, func.coalesce(func.sum(Procedure.fee_cents), 0), func.count(distinct(Appointment.id)), func.coalesce(func.sum(duration_hours), 0.0))
             .join(Appointment, Appointment.provider_id == Provider.id)
@@ -370,9 +370,9 @@ class DentalToolkit:
         rows = self.db.execute(
             select(
                 case(
-                    ((func.julianday(now) - func.julianday(Claim.submitted_at)) <= 30, "0-30"),
-                    ((func.julianday(now) - func.julianday(Claim.submitted_at)) <= 60, "31-60"),
-                    ((func.julianday(now) - func.julianday(Claim.submitted_at)) <= 90, "61-90"),
+                    ((func.extract('epoch', now - Claim.submitted_at) / 86400) <= 30, "0-30"),
+                    ((func.extract('epoch', now - Claim.submitted_at) / 86400) <= 60, "31-60"),
+                    ((func.extract('epoch', now - Claim.submitted_at) / 86400) <= 90, "61-90"),
                     else_="90+",
                 ),
                 func.count(Claim.id),
@@ -461,7 +461,7 @@ class DentalToolkit:
     def operatory_productivity(self) -> ToolResult:
         self.require_models()
         window = extract_time_window("this month")
-        duration_hours = (func.julianday(Appointment.scheduled_end) - func.julianday(Appointment.scheduled_start)) * 24
+        duration_hours = func.extract('epoch', Appointment.scheduled_end - Appointment.scheduled_start) / 3600
         rows = self.db.execute(
             select(Operatory.id, Operatory.name, func.coalesce(func.sum(Procedure.fee_cents), 0), func.coalesce(func.sum(duration_hours), 0.0))
             .join(Appointment, Appointment.operatory_id == Operatory.id)
@@ -532,7 +532,7 @@ class DentalToolkit:
 
     def target_cents(self, start: datetime, end: datetime) -> int:
         self.require_models()
-        hours = (func.julianday(Appointment.scheduled_end) - func.julianday(Appointment.scheduled_start)) * 24
+        hours = func.extract('epoch', Appointment.scheduled_end - Appointment.scheduled_start) / 3600
         stmt = (
             select(func.coalesce(func.sum(hours * Provider.hourly_target_production_cents), 0))
             .select_from(Appointment)

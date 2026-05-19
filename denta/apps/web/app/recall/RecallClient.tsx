@@ -8,7 +8,7 @@ import {
   PracticeCopilot,
   sendCopilotCommand
 } from "../PracticeCopilot";
-import { productNavItems, productStatuses } from "../ProductPageShell";
+import { productNavItems, useIntegrationStatuses } from "../ProductPageShell";
 import styles from "./RecallClient.module.css";
 
 type Horizon = "due" | "next_30" | "treatment";
@@ -51,6 +51,7 @@ export function RecallClient() {
 }
 
 function RecallSurface() {
+  const statuses = useIntegrationStatuses();
   const [horizon, setHorizon] = useState<Horizon>("due");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<RecallRow | null>(null);
@@ -68,7 +69,7 @@ function RecallSurface() {
     <ProductShell
       currentPath="/recall"
       navItems={productNavItems}
-      statuses={productStatuses}
+      statuses={statuses}
       copilot={
         <PracticeCopilot
           context="Recall patients are scored from due date, unscheduled value, insurance, last visit, and last touch."

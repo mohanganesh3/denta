@@ -122,6 +122,7 @@ class AgentState(BaseModel):
     tenant_id: str
     thread_id: str
     user_id: str
+    current_page: str | None = None
     decision: SupervisorDecision | None = None
     metric_result: MetricQueryResult | None = None
     answer: str = ""
@@ -335,14 +336,14 @@ SEMANTIC_PROFILES: dict[MetricName, dict[str, object]] = {
 }
 
 
-def build_readonly_graph(deps: RuntimeDeps):
+def build_readonly_graph(deps: RuntimeDeps, *, checkpointer=None):
     builder = StateGraph(AgentState)
     builder.add_node("supervisor", lambda state: supervisor_node(state, deps))
     builder.add_node("info_agent", lambda state: info_agent_node(state, deps))
     builder.add_edge(START, "supervisor")
     builder.add_edge("supervisor", "info_agent")
     builder.add_edge("info_agent", END)
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)
 
 
 def run_readonly_agent(
@@ -354,9 +355,12 @@ def run_readonly_agent(
     user_id: str,
     sarvam_api_key: str | None = None,
     sarvam_base_url: str = "https://api.sarvam.ai/v1",
+    checkpointer=None,
+    current_page: str | None = None,
 ) -> dict[str, Any]:
     graph = build_readonly_graph(
-        RuntimeDeps(db=db, sarvam_api_key=sarvam_api_key, sarvam_base_url=sarvam_base_url)
+        RuntimeDeps(db=db, sarvam_api_key=sarvam_api_key, sarvam_base_url=sarvam_base_url),
+        checkpointer=checkpointer,
     )
     return graph.invoke(
         {
@@ -364,13 +368,14 @@ def run_readonly_agent(
             "tenant_id": tenant_id,
             "thread_id": thread_id,
             "user_id": user_id,
+            "current_page": current_page,
         },
         config={"configurable": {"thread_id": thread_id}},
     )
 
 
 def supervisor_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
-    decision = run_supervisor(state.question, deps)
+    decision = run_supervisor(state.question, deps, current_page=state.current_page)
     return {
         "decision": decision,
         "events": state.events
@@ -441,14 +446,29 @@ def info_agent_node(state: AgentState, deps: RuntimeDeps) -> dict[str, Any]:
     }
 
 
-def run_supervisor(question: str, deps: RuntimeDeps) -> SupervisorDecision:
+PAGE_CONTEXT_HINTS = {
+    "/dashboard": "The user is on the dashboard. You can reference production gap, denied claims, and schedule gaps.",
+    "/claims": "The user is on the claims page. Reference specific claim numbers and amounts.",
+    "/schedule": "The user is on the schedule page. Reference schedule gaps and suggest fill candidates.",
+    "/recall": "The user is on the recall page. Reference recall list and suggest outbound calls.",
+    "/reports": "The user is on the reports page. Help generate daysheet or month-close reports.",
+}
+
+
+def run_supervisor(question: str, deps: RuntimeDeps, *, current_page: str | None = None) -> SupervisorDecision:
+    page_hint = ""
+    if current_page:
+        page_hint = PAGE_CONTEXT_HINTS.get(current_page, f"The user is on the {current_page} page.")
+    instructions = (
+        "Route the dental practice question to exactly one subagent. Use the semantic metric "
+        "registry. Return only a SupervisorDecision."
+    )
+    if page_hint:
+        instructions += f" {page_hint}"
     agent = Agent(
         supervisor_model(deps),
         deps_type=RuntimeDeps,
-        instructions=(
-            "Route the dental practice question to exactly one subagent. Use the semantic metric "
-            "registry. Return only a SupervisorDecision."
-        ),
+        instructions=instructions,
         output_type=SupervisorDecision,
     )
     model_decision = cast(SupervisorDecision, agent.run_sync(question, deps=deps).output)
@@ -1082,7 +1102,7 @@ def open_claims_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[s
                end as claim_number,
                c.status,
                c.total_billed_cents - c.total_paid_cents as outstanding_cents,
-               cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
+               EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - c.submitted_at)::integer
                    as age_days,
                p.first_name || ' ' || p.last_name as patient_name,
                ic.name as carrier_name
@@ -1093,7 +1113,7 @@ def open_claims_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[s
         where c.tenant_id = :tenant_id
           and c.status not in ('paid', 'closed')
           and c.total_billed_cents > c.total_paid_cents
-          and cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
+          and EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - c.submitted_at)::integer
               > :min_age
         order by age_days desc, outstanding_cents desc
         limit 10
@@ -1114,7 +1134,7 @@ def denied_claims_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict
                  else substr(c.id, 1, 8)
                end as claim_number,
                c.total_billed_cents - c.total_paid_cents as outstanding_cents,
-               cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
+               EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - c.submitted_at)::integer
                    as age_days,
                p.first_name || ' ' || p.last_name as patient_name,
                ic.name as carrier_name
@@ -1139,7 +1159,7 @@ def schedule_gaps_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict
                count(a.id) as appointment_count,
                min(a.scheduled_start) as first_appointment,
                max(a.scheduled_end) as last_appointment,
-               sum((julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24 * 60)
+               sum(EXTRACT(EPOCH FROM (a.scheduled_end - a.scheduled_start)) / 60)
                    as booked_minutes
         from operatories o
         left join appointments a on a.operatory_id = o.id
@@ -1149,7 +1169,7 @@ def schedule_gaps_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict
           and a.status in ('scheduled', 'confirmed', 'arrived', 'completed')
         where o.tenant_id = :tenant_id
         group by o.id, o.name
-        having appointment_count > 0
+        having count(a.id) > 0
         order by o.name
         limit 6
         """,
@@ -1371,12 +1391,12 @@ def production_per_hour_compare_sql(
           sum(case when a.scheduled_start >= :start and a.scheduled_start < :end
             then pr.fee_cents else 0 end) as current_production_cents,
           sum(case when a.scheduled_start >= :start and a.scheduled_start < :end
-            then (julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24 else 0 end)
+            then EXTRACT(EPOCH FROM (a.scheduled_end - a.scheduled_start)) / 3600 else 0 end)
             as current_hours,
           sum(case when a.scheduled_start >= :prior_start and a.scheduled_start < :prior_end
             then pr.fee_cents else 0 end) as prior_production_cents,
           sum(case when a.scheduled_start >= :prior_start and a.scheduled_start < :prior_end
-            then (julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24 else 0 end)
+            then EXTRACT(EPOCH FROM (a.scheduled_end - a.scheduled_start)) / 3600 else 0 end)
             as prior_hours
         from appointments a
         join procedures pr on pr.appointment_id = a.id
@@ -1403,10 +1423,10 @@ def operatory_production_per_hour_sql(
         select o.id as operatory_id,
                o.name as operatory,
                sum(pr.fee_cents) as production_cents,
-               sum((julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24) as hours,
+               sum(EXTRACT(EPOCH FROM (a.scheduled_end - a.scheduled_start)) / 3600) as hours,
                round(
                  cast(sum(pr.fee_cents) as real)
-                 / nullif(sum((julianday(a.scheduled_end) - julianday(a.scheduled_start)) * 24), 0),
+                 / nullif(sum(EXTRACT(EPOCH FROM (a.scheduled_end - a.scheduled_start)) / 3600), 0),
                  2
                ) as production_per_hour_cents
         from operatories o
@@ -1447,7 +1467,7 @@ def denied_recovery_estimate_sql(
 def weekly_new_patients_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str, Any]]:
     return (
         """
-        select strftime('%Y-W%W', first_visit_at) as week, count(*) as patient_count
+        select to_char(first_visit_at, 'IYYY-\"W\"IW') as week, count(*) as patient_count
         from patients
         where tenant_id = :tenant_id
           and first_visit_at >= :start
@@ -1497,7 +1517,7 @@ def collection_down_drivers_sql(
         select c.id as claim_id,
                c.status,
                c.total_billed_cents - c.total_paid_cents as outstanding_cents,
-               cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
+               EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - c.submitted_at)::integer
                    as age_days,
                p.first_name || ' ' || p.last_name as patient_name,
                prov.full_name as provider_name
@@ -1509,7 +1529,7 @@ def collection_down_drivers_sql(
         where c.tenant_id = :tenant_id
           and c.status not in ('paid', 'closed')
           and c.total_billed_cents > c.total_paid_cents
-          and cast(julianday('2026-05-22 09:00:00') - julianday(c.submitted_at) as integer)
+          and EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - c.submitted_at)::integer
               > :min_age
         order by outstanding_cents desc, age_days desc
         limit 8
@@ -1525,11 +1545,11 @@ def ar_aging_sql(tenant_id: str, filters: MetricFilters) -> tuple[str, dict[str,
         from (
           select
             case
-              when cast(julianday('2026-05-22 09:00:00') - julianday(submitted_at) as integer)
+              when EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - submitted_at)::integer
                 <= 30 then '0-30'
-              when cast(julianday('2026-05-22 09:00:00') - julianday(submitted_at) as integer)
+              when EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - submitted_at)::integer
                 <= 60 then '31-60'
-              when cast(julianday('2026-05-22 09:00:00') - julianday(submitted_at) as integer)
+              when EXTRACT(DAY FROM TIMESTAMP '2026-05-22 09:00:00' - submitted_at)::integer
                 <= 90 then '61-90'
               else '90+'
             end as bucket,

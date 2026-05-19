@@ -404,7 +404,7 @@ def claims_workbench(
     age_thresholds = {"31-60": (31, 60), "61-90": (61, 90), "90+": (91, None)}
     if age in age_thresholds:
         lower, upper = age_thresholds[age]
-        age_days = func.julianday(age_anchor) - func.julianday(Claim.submitted_at)
+        age_days = func.extract('epoch', age_anchor - Claim.submitted_at) / 86400
         stmt = stmt.where(age_days >= lower)
         if upper is not None:
             stmt = stmt.where(age_days <= upper)

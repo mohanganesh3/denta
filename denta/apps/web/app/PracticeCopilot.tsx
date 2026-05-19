@@ -102,6 +102,7 @@ export function PracticeCopilot({
   selectedResourceId?: string | null;
   selectedResourceLabel?: string | null;
 }) {
+  type HistoryMessage = { role: "user" | "assistant"; content: string };
   const [input, setInput] = useState(defaultPrompt(currentPath));
   const [answer, setAnswer] = useState("");
   const [events, setEvents] = useState<AgentEvent[]>([]);
@@ -112,6 +113,7 @@ export function PracticeCopilot({
   const [selectedCitation, setSelectedCitation] = useState<PracticeCitation | null>(null);
   const [status, setStatus] = useState("Agent idle");
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryMessage[]>([]);
   const [voiceStatus, setVoiceStatus] = useState("Voice ready");
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
@@ -128,7 +130,24 @@ export function PracticeCopilot({
   const ttsStopTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    setThreadId(window.localStorage.getItem(THREAD_STORAGE_KEY));
+    const storedThread = window.localStorage.getItem(THREAD_STORAGE_KEY);
+    setThreadId(storedThread);
+    if (storedThread) {
+      fetch(`/api/agent/threads/${storedThread}/messages`, {
+        headers: { "content-type": "application/json" },
+      })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((msgs: { role: string; content: string }[]) => {
+          const loaded: HistoryMessage[] = msgs.map((m) => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+          }));
+          setHistory(loaded);
+          const lastAssistant = [...loaded].reverse().find((m) => m.role === "assistant");
+          if (lastAssistant) setAnswer(lastAssistant.content);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -227,10 +246,11 @@ export function PracticeCopilot({
   }
 
   async function streamAnswer(message: string): Promise<string> {
+    setHistory((prev) => [...prev, { role: "user", content: message }]);
     resetResponseState();
     setStatus("Streaming grounded answer");
     const response = await fetch("/api/agent/stream", {
-      body: JSON.stringify({ message, thread_id: threadId }),
+      body: JSON.stringify({ message, thread_id: threadId, current_page: window.location.pathname }),
       headers: { "content-type": "application/json" },
       method: "POST"
     });
@@ -261,6 +281,9 @@ export function PracticeCopilot({
       }
     }
     setStatus("Complete");
+    if (finalAnswer) {
+      setHistory((prev) => [...prev, { role: "assistant", content: finalAnswer }]);
+    }
     return finalAnswer;
   }
 
@@ -663,6 +686,17 @@ export function PracticeCopilot({
             ))}
           </div>
         </section>
+
+        {history.length > 0 ? (
+          <section className={styles.contextCard} aria-label="Conversation history">
+            {history.slice(0, -1).map((msg, i) => (
+              <p key={i} className={styles.meta} style={{ fontWeight: msg.role === "user" ? 600 : 400 }}>
+                {msg.role === "user" ? "You: " : "Denta: "}
+                {msg.content}
+              </p>
+            ))}
+          </section>
+        ) : null}
 
         {supervisorPlan && answer ? (
           <section className={styles.contextCard} aria-label="Supervisor plan">

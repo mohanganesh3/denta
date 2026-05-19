@@ -1,6 +1,9 @@
+"use client";
+
 import { Button, EmptyState, ProductShell } from "@denta/ui";
 import type { ConnectionStatus, NavItem } from "@denta/ui";
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { PracticeCopilot } from "./PracticeCopilot";
 
@@ -22,6 +25,48 @@ export const productStatuses: ConnectionStatus[] = [
   { label: "QuickBooks sandbox", state: "local" },
   { label: "Agent", state: "sarvam" }
 ];
+
+const defaultStatuses = productStatuses;
+
+export function useIntegrationStatuses(): ConnectionStatus[] {
+  const [statuses, setStatuses] = useState<ConnectionStatus[]>(defaultStatuses);
+  useEffect(() => {
+    fetch("/api/health/integrations")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const next: ConnectionStatus[] = [];
+        if (data.clinical) {
+          const patients = data.clinical.patients ?? 0;
+          next.push({
+            label: `Clinical (${patients.toLocaleString()} patients)`,
+            state: data.clinical.status === "connected" ? "connected" : "offline",
+          });
+        }
+        if (data.accounting) {
+          next.push({
+            label: data.accounting.label ?? "Accounting",
+            state: data.accounting.status === "connected" ? "connected" : "offline",
+          });
+        }
+        if (data.payroll) {
+          next.push({
+            label: data.payroll.label ?? "Payroll",
+            state: data.payroll.status === "preview" ? "local" : "connected",
+          });
+        }
+        if (data.agent) {
+          next.push({
+            label: "Agent",
+            state: data.agent.mode === "live" ? "sarvam" : "local",
+          });
+        }
+        setStatuses(next);
+      })
+      .catch(() => {});
+  }, []);
+  return statuses;
+}
 
 const pageSuggestions: Record<string, string> = {
   "/claims": "I can see this claims queue context. Select claims to draft a HITL posting proposal.",
@@ -45,11 +90,12 @@ export function ProductPageShell({
   description: string;
   title: string;
 }) {
+  const statuses = useIntegrationStatuses();
   return (
     <ProductShell
       currentPath={currentPath}
       navItems={productNavItems}
-      statuses={productStatuses}
+      statuses={statuses}
       copilot={
         <PracticeCopilot
           context={pageSuggestions[currentPath] ?? "Ask a practice-data question from this surface."}

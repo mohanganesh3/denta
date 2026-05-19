@@ -11,7 +11,7 @@ import {
   sendCopilotCommand,
   type PracticeCitation
 } from "./PracticeCopilot";
-import { productNavItems, productStatuses } from "./ProductPageShell";
+import { productNavItems, useIntegrationStatuses } from "./ProductPageShell";
 import styles from "./clinical-workbench.module.css";
 
 type Provider = {
@@ -692,11 +692,12 @@ function WorkbenchFrame({
   selectedResourceLabel?: string | null;
   title: string;
 }) {
+  const statuses = useIntegrationStatuses();
   return (
     <ProductShell
       currentPath={currentPath}
       navItems={productNavItems}
-      statuses={productStatuses}
+      statuses={statuses}
       copilot={
         <PracticeCopilot
           context={context}

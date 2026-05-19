@@ -50,9 +50,28 @@ from denta_api.observability import emit_agent_event
 from denta_api.rbac import role_allowed
 from denta_api.schemas import AgentMutationRequest, AgentStreamRequest, ApprovalResumeRequest
 from denta_api.services.qbo import QuickBooksJournalEntryPoster
-from denta_api.settings import Settings, get_settings
+from denta_api.settings import Settings, get_settings, sync_database_url
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
+
+
+def _get_checkpointer():
+    """Module-level lazy singleton for the LangGraph Postgres checkpointer."""
+    try:
+        from langgraph.checkpoint.postgres import PostgresSaver
+        import psycopg
+        settings = get_settings()
+        url = settings.agent_read_database_url or sync_database_url(settings.database_url)
+        pg_url = url.replace("postgresql+psycopg://", "postgresql://", 1)
+        conn = psycopg.connect(pg_url, autocommit=True)
+        checkpointer = PostgresSaver(conn)
+        checkpointer.setup()
+        return checkpointer
+    except Exception:
+        return None
+
+
+_checkpointer = _get_checkpointer()
 ID_STRIP_CHARS = ".,;:()[]{}<>\"'"
 DEMO_DENIED_CLAIM_NUMBERS = {
     "4473": 210_000,
@@ -99,8 +118,6 @@ def stream_agent(
         yield f"data: {json.dumps(thread_event)}\n\n"
         for event in result["events"]:
             yield f"data: {json.dumps(serialize_event(event))}\n\n"
-            if getattr(event, "type", "") == "on_chat_model_stream":
-                time.sleep(0.08)
 
     return StreamingResponse(events(), media_type="text/event-stream")
 
@@ -303,6 +320,8 @@ def execute_agent_run(
         tenant_id=user.tenant_id,
         thread_id=thread.id,
         user_id=user.id,
+        checkpointer=_checkpointer,
+        current_page=payload.current_page,
     )
     citations = [citation.model_dump() for citation in result["retrieved"]]
     db.add(
@@ -357,6 +376,42 @@ def resolve_thread(db: Session, *, user: User, thread_id: str | None) -> AgentTh
     db.add(thread)
     db.flush()
     return thread
+
+
+@router.get("/threads/{thread_id}/messages")
+def get_thread_messages(
+    thread_id: str,
+    user: Annotated[User, Depends(tenant_scoped_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[dict[str, Any]]:
+    thread = db.scalar(
+        select(AgentThread).where(
+            AgentThread.id == thread_id,
+            AgentThread.tenant_id == user.tenant_id,
+            AgentThread.user_id == user.id,
+        )
+    )
+    if thread is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="thread not found")
+    messages = db.scalars(
+        select(AgentMessage)
+        .where(
+            AgentMessage.thread_id == thread_id,
+            AgentMessage.tenant_id == user.tenant_id,
+            AgentMessage.deleted_at.is_(None),
+        )
+        .order_by(AgentMessage.created_at.asc())
+    ).all()
+    return [
+        {
+            "id": msg.id,
+            "role": msg.role,
+            "content": msg.content,
+            "citations": msg.citations or [],
+            "created_at": msg.created_at.isoformat() if msg.created_at else None,
+        }
+        for msg in messages
+    ]
 
 
 def serialize_event(event: Any) -> dict[str, Any]:

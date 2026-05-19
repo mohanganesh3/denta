@@ -378,9 +378,9 @@ def ar_aging_preview(db: Session, *, tenant_id: str, as_of: str) -> list[ARAging
             """
             select
               case
-                when julianday(:as_of) - julianday(c.submitted_at) <= 30 then '0-30'
-                when julianday(:as_of) - julianday(c.submitted_at) <= 60 then '31-60'
-                when julianday(:as_of) - julianday(c.submitted_at) <= 90 then '61-90'
+                when EXTRACT(EPOCH FROM (:as_of - c.submitted_at)) / 86400 <= 30 then '0-30'
+                when EXTRACT(EPOCH FROM (:as_of - c.submitted_at)) / 86400 <= 60 then '31-60'
+                when EXTRACT(EPOCH FROM (:as_of - c.submitted_at)) / 86400 <= 90 then '61-90'
                 else '90+'
               end as bucket,
               count(*) as claim_count,

@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { PracticeCopilot, sendCopilotCommand } from "../PracticeCopilot";
-import { productNavItems, productStatuses } from "../ProductPageShell";
+import { productNavItems, useIntegrationStatuses } from "../ProductPageShell";
 import styles from "./DashboardClient.module.css";
 
 type PrimitiveValue = number | string | Record<string, number>;
@@ -507,11 +507,12 @@ function DashboardSurface() {
 }
 
 function DashboardFrame({ children, context }: { children: ReactNode; context: string }) {
+  const statuses = useIntegrationStatuses();
   return (
     <ProductShell
       currentPath="/dashboard"
       navItems={productNavItems}
-      statuses={productStatuses}
+      statuses={statuses}
       copilot={
         <PracticeCopilot context={context} currentPath="/dashboard" />
       }
