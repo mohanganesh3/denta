@@ -14,7 +14,7 @@
 
 import { uid, nowIso } from '../util.ts'
 import { publish } from '../events.ts'
-import { settings } from '../settings.ts'
+
 import { db } from '../db.ts'
 import { getApproval, approveApproval } from '../approvals.ts'
 import { getCheckpointer } from './checkpointer.ts'
@@ -47,6 +47,8 @@ export interface SseFrame {
 export interface AgentRunRequest {
   userText: string
   sessionId?: string
+  currentPage?: string
+  workflow?: string
   history?: Array<{ role: 'user' | 'assistant'; content: string }>
 }
 
@@ -105,9 +107,7 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
   const threadId = uid('thread')
   const startedAt = nowIso()
 
-  if (!settings.sarvamKey && !settings.openaiKey) {
-    throw new Error('No live AI model configured. Autonomous agent cannot operate without a brain.')
-  }
+  // Local mode: deterministic intent classifier + data-backed answers — no LLM required
 
   if (req.sessionId) {
     db.prepare(
@@ -129,6 +129,7 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
     runId,
     sessionId: req.sessionId,
     userQuestion: req.userText,
+    currentPage: req.currentPage,
   })
 
   const graph = buildDentaGraph()
@@ -144,6 +145,13 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
     },
   }
 
+  // Persist user message for history reload
+  if (req.sessionId) {
+    db.prepare(
+      'INSERT INTO session_messages (id,session_id,ts,kind,payload) VALUES (?,?,?,?,?)'
+    ).run(uid('msg'), req.sessionId, startedAt, 'user', JSON.stringify({ text: req.userText }))
+  }
+
   yield statusFrame('thinking')
 
   for await (const result of compiled.stream(initialState, ctx)) {
@@ -155,7 +163,27 @@ export async function* runAgent(req: AgentRunRequest): AsyncGenerator<SseFrame, 
     const state = result.state
 
     if (result.stopReason === 'complete') {
+      // Stream answer text progressively for natural feel
+      if (state.finalText) {
+        const words = state.finalText.split(/(\s+)/)
+        let accumulated = ''
+        for (let i = 0; i < words.length; i++) {
+          accumulated += words[i]
+          if (i % 3 === 2 || i === words.length - 1) {
+            yield answerFrame(accumulated)
+            await new Promise(r => setTimeout(r, 18))
+          }
+        }
+      }
+
       yield statusFrame('complete')
+
+      // Persist agent answer for history reload
+      if (req.sessionId && state.finalText) {
+        db.prepare(
+          'INSERT INTO session_messages (id,session_id,ts,kind,payload) VALUES (?,?,?,?,?)'
+        ).run(uid('msg'), req.sessionId, nowIso(), 'agent-text', JSON.stringify({ text: state.finalText }))
+      }
 
       finalizeRun(runId, state)
       publish('agent-run-finished', { runId, status: 'ok' }, req.sessionId)
@@ -266,6 +294,7 @@ async function classifyIntentNode(
 ): Promise<Partial<DentalPracticeState>> {
   const agentIntent = classifyIntent({
     text: state.userQuestion,
+    currentPage: state.currentPage,
   })
 
   if (agentIntent.riskLevel === 'blocked') {
@@ -501,6 +530,7 @@ async function synthesizeAnswerNode(
   const answer = state.resolvedIntent === 'refused' && state.finalText
     ? state.finalText
     : composeAnswerText(intent, reasonOverEvidence(intent, buildEvidenceBundle(intent, state)))
+
   ctx.emit('internal_answer', { fullText: answer })
 
   return {

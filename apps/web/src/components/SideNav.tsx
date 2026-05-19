@@ -12,13 +12,13 @@
  */
 
 import {
-  LayoutGrid,
+  LayoutDashboard,
   FileText,
   Calendar,
-  PhoneCall,
-  Wallet,
-  Boxes,
-  BookOpen,
+  Phone,
+  DollarSign,
+  Package,
+  BarChart3,
   type LucideIcon,
 } from 'lucide-react'
 import { useStore, type PageId } from '@/lib/store'
@@ -33,13 +33,13 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'overview',  label: 'Overview',   sublabel: 'Dashboard',     icon: LayoutGrid, isLive: true },
+  { id: 'overview',  label: 'Overview',   sublabel: 'Dashboard',     icon: LayoutDashboard, isLive: true },
   { id: 'claims',    label: 'Claims',     sublabel: 'Auto-posting',  icon: FileText,   isLive: true },
   { id: 'schedule',  label: 'Schedule',   sublabel: 'Cancellations', icon: Calendar,   isLive: true },
-  { id: 'phone',     label: 'Phone',      sublabel: 'Voice ops',     icon: PhoneCall  },
-  { id: 'payroll',   label: 'Payroll',    sublabel: 'Cross-source',  icon: Wallet     },
-  { id: 'inventory', label: 'Inventory',  sublabel: 'Par levels',    icon: Boxes      },
-  { id: 'reports',   label: 'Reports',    sublabel: 'Monthly close', icon: BookOpen   },
+  { id: 'phone',     label: 'Phone',      sublabel: 'Voice ops',     icon: Phone,      isLive: true },
+  { id: 'payroll',   label: 'Payroll',    sublabel: 'Cross-source',  icon: DollarSign, isLive: true },
+  { id: 'inventory', label: 'Inventory',  sublabel: 'Par levels',    icon: Package     },
+  { id: 'reports',   label: 'Reports',    sublabel: 'Monthly close', icon: BarChart3,  isLive: true },
 ]
 
 export function SideNav() {

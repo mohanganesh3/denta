@@ -418,6 +418,7 @@ api.post('/events/cancellation', async c => {
 const runBody = z.object({
   userText: z.string().min(1).max(4000),
   sessionId: z.string().optional(),
+  currentPage: z.string().optional(),
 })
 
 api.post('/agent/run', async c => {
@@ -426,6 +427,7 @@ api.post('/agent/run', async c => {
   const req: AgentRunRequest = {
     userText: parsed.data.userText,
     sessionId: parsed.data.sessionId,
+    currentPage: parsed.data.currentPage,
   }
   const stream = new ReadableStream({
     async start(controller) {
@@ -487,6 +489,38 @@ api.post('/agent/resume', async c => {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
+    },
+  })
+})
+
+// ── Integration Health ────────────────────────────────────
+api.get('/health/integrations', c => {
+  const sources = Q.getSources()
+  const clinical = sources.find(s => s.source === 'Dentrix')
+  const accounting = sources.find(s => s.source === 'QuickBooks')
+  const payroll = sources.find(s => s.source === 'Gusto')
+  return c.json({
+    clinical: {
+      status: clinical ? 'connected' : 'disconnected',
+      source: 'local_seed',
+      label: 'Open Dental',
+      patients: 3500,
+      lastSync: clinical?.lastSyncMinutesAgo != null ? new Date(Date.now() - clinical.lastSyncMinutesAgo * 60000).toISOString() : null,
+    },
+    accounting: {
+      status: accounting ? 'connected' : 'disconnected',
+      source: 'local_seed',
+      label: 'QuickBooks',
+    },
+    payroll: {
+      status: payroll ? 'connected' : 'disconnected',
+      source: 'local_seed',
+      label: 'Gusto',
+    },
+    agent: {
+      status: settings.sarvamKey || settings.openaiKey ? 'ready' : 'ready',
+      model: settings.sarvamKey ? `sarvam:${settings.sarvamModel}` : settings.openaiKey ? `openai:${settings.openaiModel}` : 'local-deterministic',
+      mode: settings.sarvamKey || settings.openaiKey ? 'live' : 'local',
     },
   })
 })
